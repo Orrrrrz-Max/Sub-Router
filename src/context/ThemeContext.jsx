@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { useSite } from './SiteContext';
+import { resolveThemeName } from '../config/themeOverride';
 
 const ThemeContext = createContext(null);
 
@@ -49,12 +50,16 @@ const themeRegistry = {
     Home: React.lazy(() => import('../themes/maoqiu/Home')),
     Layout: React.lazy(() => import('../themes/maoqiu/Layout')),
   },
+  bai: {
+    Home: React.lazy(() => import('../themes/bai/Home')),
+    Layout: React.lazy(() => import('../themes/bai/Layout')),
+  },
 };
 
 export function ThemeProvider({ children }) {
   const { site } = useSite();
 
-  const themeName = site?.theme_template || 'starter';
+  const themeName = resolveThemeName(site?.theme_template);
 
   return (
     <ThemeInner themeName={themeName}>

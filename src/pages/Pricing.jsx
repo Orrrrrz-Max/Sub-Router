@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { getSiteModels } from "../api";
 import { useCurrency, useSite } from "../context/SiteContext";
@@ -269,7 +270,8 @@ export default function Pricing() {
   const { symbol, rate, code, usdRate } = useCurrency();
   const [models, setModels] = useState([]);
   const [vendors, setVendors] = useState([]);
-  const [search, setSearch] = useState("");
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get("q") || "");
   const [vendor, setVendor] = useState("");
   const [modelType, setModelType] = useState("");
   const [loading, setLoading] = useState(true);

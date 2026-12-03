@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext';
 import { SiteProvider } from './context/SiteContext';
 import './i18n';
 import './index.css';
+import './styles/bai.css';
 import './modal.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(

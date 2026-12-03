@@ -9,6 +9,9 @@ import UserMenu from '../../components/UserMenu';
 import { FooterLegalLinks } from '../../components/LegalLinks';
 import NodeStatusRail from '../../components/NodeStatusRail';
 import maoqiuAiImage from '../../assets/maoqiu-ai.png';
+import BaiPromoBar from '../bai/PromoBar';
+import BaiHeader from '../bai/BaiHeader';
+import BaiFooter from '../bai/BaiFooter';
 import {
   getHeaderNavItems,
   getSiteNavItems,
@@ -189,6 +192,24 @@ const configs = {
     footer: 'mt-auto border-t border-slate-200 bg-white',
     logoImage: maoqiuAiImage,
   },
+  bai: {
+    root: 'theme-light theme-bai min-h-screen flex flex-col bg-white text-[#111318]',
+    main: 'theme-page-shell bai-page-shell flex-1',
+    announcement:
+      'border-b border-white/10 bg-black px-4 py-2 text-center text-[12px] font-medium text-white/85',
+    header: 'sticky top-0 z-50 bg-white/85 backdrop-blur-xl',
+    logo: 'bg-black text-white shadow-none',
+    navWrap: 'hidden items-center gap-1 xl:flex',
+    navActive: 'text-[#111318]',
+    navIdle: 'text-[#5C5C5C] hover:text-[#111318]',
+    language: 'text-[#5C5C5C] hover:text-[#111318]',
+    menu: 'border-[#E5E5E5] bg-white text-[#5C5C5C] shadow-black/[0.06]',
+    menuItem: 'hover:bg-[#F5F5F3] hover:text-[#111318]',
+    primary: 'bg-black text-white hover:bg-[#252525]',
+    mobileActive: 'bg-[#F5F5F3] text-[#111318]',
+    mobileIdle: 'text-[#5C5C5C] hover:bg-[#F5F5F3] hover:text-[#111318]',
+    footer: 'mt-auto border-t border-[#EDEDED] bg-white',
+  },
 };
 
 export default function BrandLayout({ variant }) {
@@ -229,122 +250,133 @@ export default function BrandLayout({ variant }) {
 
   return (
     <div className={cfg.root} data-theme={variant}>
+      {variant === 'bai' && <BaiPromoBar />}
       {site?.announcement && <div className={`${cfg.announcement} break-words`}>{site.announcement}</div>}
 
-      <header className={cfg.header}>
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            <Link to="/" className="group flex min-w-0 items-center gap-3">
-              {site?.logo ? (
-                <img
-                  src={site.logo}
-                  alt={siteName}
-                  className="h-8 w-auto max-w-[110px] object-contain sm:max-w-[150px]"
-                  onError={(event) => {
-                    if (!cfg.logoImage || event.currentTarget.src === cfg.logoImage) return;
-                    event.currentTarget.src = cfg.logoImage;
-                  }}
-                />
-              ) : cfg.logoImage ? (
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl ${cfg.logo}`}>
-                  <img src={cfg.logoImage} alt={siteName} className="h-full w-full object-cover" />
-                </div>
-              ) : (
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-black ${cfg.logo}`}>
-                  {siteName.charAt(0)}
-                </div>
-              )}
-              {!site?.logo && (
-                <span className="truncate text-base font-black tracking-tight sm:text-lg">{siteName}</span>
-              )}
-            </Link>
-          </div>
-
-          <nav aria-label={t('nav.main')} className={cfg.navWrap}>
-            {headerNavItems.map((n) => (
-              <Link
-                key={n.to}
-                to={n.to}
-                aria-current={isNavActive(n.to) ? 'page' : undefined}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
-                  isNavActive(n.to) ? cfg.navActive : cfg.navIdle
-                }`}
-              >
-                {n.label}
+      {variant === 'bai' ? (
+        <BaiHeader
+          navItems={headerNavItems}
+          site={site}
+          siteName={siteName}
+          user={user}
+          onLogout={handleLogout}
+        />
+      ) : (
+        <header className={cfg.header}>
+          <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-3 px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              <Link to="/" className="group flex min-w-0 items-center gap-3">
+                {site?.logo ? (
+                  <img
+                    src={site.logo}
+                    alt={siteName}
+                    className="h-8 w-auto max-w-[110px] object-contain sm:max-w-[150px]"
+                    onError={(event) => {
+                      if (!cfg.logoImage || event.currentTarget.src === cfg.logoImage) return;
+                      event.currentTarget.src = cfg.logoImage;
+                    }}
+                  />
+                ) : cfg.logoImage ? (
+                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl ${cfg.logo}`}>
+                    <img src={cfg.logoImage} alt={siteName} className="h-full w-full object-cover" />
+                  </div>
+                ) : (
+                  <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-black ${cfg.logo}`}>
+                    {siteName.charAt(0)}
+                  </div>
+                )}
+                {!site?.logo && (
+                  <span className="truncate text-base font-black tracking-tight sm:text-lg">{siteName}</span>
+                )}
               </Link>
-            ))}
-          </nav>
+            </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <LanguageSwitch className={cfg.language} />
-            {user ? (
-              <UserMenu
-                user={user}
-                items={userMenuItems}
-                onLogout={handleLogout}
-                logoutLabel={t('nav.logout')}
-                buttonClassName="border-current/10 bg-current/[0.04] hover:bg-current/10"
-                menuClassName={cfg.menu}
-                itemClassName={cfg.menuItem}
-              />
-            ) : (
-              <div className="hidden items-center gap-2 sm:flex">
-                <Link to="/login" className="rounded-full px-3 py-2 text-sm font-semibold opacity-75 hover:opacity-100">
-                  {t('nav.login')}
-                </Link>
-                <Link to="/register" className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold shadow-sm transition-colors ${cfg.primary}`}>
-                  {t('nav.signUp')}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            )}
-            <button
-              type="button"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-current/10 xl:hidden"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              aria-label={t('common.toggleMenu')}
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
-        </div>
-
-        {mobileMenuOpen && (
-          <div className="border-t border-current/10 bg-inherit shadow-lg shadow-black/[0.03] xl:hidden">
-            <nav
-              aria-label={t('nav.main')}
-              className='mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3 sm:px-6'
-            >
-              {mobileNavItems.map((n) => (
+            <nav aria-label={t('nav.main')} className={cfg.navWrap}>
+              {headerNavItems.map((n) => (
                 <Link
                   key={n.to}
                   to={n.to}
-                  onClick={() => setMobileMenuOpen(false)}
                   aria-current={isNavActive(n.to) ? 'page' : undefined}
-                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    isNavActive(n.to) ? cfg.mobileActive : cfg.mobileIdle
+                  className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+                    isNavActive(n.to) ? cfg.navActive : cfg.navIdle
                   }`}
                 >
                   {n.label}
                 </Link>
               ))}
-              {!user && (
-                <div className="mt-2 border-t border-current/10 pt-3 sm:hidden">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="rounded-lg border border-current/10 px-3 py-2 text-center text-sm font-semibold">
-                      {t('nav.login')}
-                    </Link>
-                    <Link to="/register" onClick={() => setMobileMenuOpen(false)} className={`rounded-lg px-3 py-2 text-center text-sm font-bold ${cfg.primary}`}>
-                      {t('nav.signUp')}
-                    </Link>
-                  </div>
+            </nav>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <LanguageSwitch className={cfg.language} />
+              {user ? (
+                <UserMenu
+                  user={user}
+                  items={userMenuItems}
+                  onLogout={handleLogout}
+                  logoutLabel={t('nav.logout')}
+                  buttonClassName="border-current/10 bg-current/[0.04] hover:bg-current/10"
+                  menuClassName={cfg.menu}
+                  itemClassName={cfg.menuItem}
+                />
+              ) : (
+                <div className="hidden items-center gap-2 sm:flex">
+                  <Link to="/login" className="rounded-full px-3 py-2 text-sm font-semibold opacity-75 hover:opacity-100">
+                    {t('nav.login')}
+                  </Link>
+                  <Link to="/register" className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold shadow-sm transition-colors ${cfg.primary}`}>
+                    {t('nav.signUp')}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
                 </div>
               )}
-            </nav>
+              <button
+                type="button"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-current/10 xl:hidden"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label={t('common.toggleMenu')}
+                aria-expanded={mobileMenuOpen}
+              >
+                {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+            </div>
           </div>
-        )}
-      </header>
+
+          {mobileMenuOpen && (
+            <div className="border-t border-current/10 bg-inherit shadow-lg shadow-black/[0.03] xl:hidden">
+              <nav
+                aria-label={t('nav.main')}
+                className='mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3 sm:px-6'
+              >
+                {mobileNavItems.map((n) => (
+                  <Link
+                    key={n.to}
+                    to={n.to}
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={isNavActive(n.to) ? 'page' : undefined}
+                    className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                      isNavActive(n.to) ? cfg.mobileActive : cfg.mobileIdle
+                    }`}
+                  >
+                    {n.label}
+                  </Link>
+                ))}
+                {!user && (
+                  <div className="mt-2 border-t border-current/10 pt-3 sm:hidden">
+                    <div className="grid grid-cols-2 gap-2">
+                      <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="rounded-lg border border-current/10 px-3 py-2 text-center text-sm font-semibold">
+                        {t('nav.login')}
+                      </Link>
+                      <Link to="/register" onClick={() => setMobileMenuOpen(false)} className={`rounded-lg px-3 py-2 text-center text-sm font-bold ${cfg.primary}`}>
+                        {t('nav.signUp')}
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </nav>
+            </div>
+          )}
+        </header>
+      )}
 
       <main className={cfg.main || 'flex-1'}>
         {showDashboardBack && (
@@ -363,22 +395,26 @@ export default function BrandLayout({ variant }) {
         <Outlet />
       </main>
 
-      <footer className={cfg.footer}>
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 text-sm opacity-75 sm:px-6 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
-            <p className="break-words font-semibold opacity-100">&copy; {new Date().getFullYear()} {siteName}</p>
-            <p className="mt-1 break-words text-xs">{t('legal.footerNotice')}</p>
+      {variant === 'bai' ? (
+        <BaiFooter navItems={headerNavItems} site={site} siteName={siteName} />
+      ) : (
+        <footer className={cfg.footer}>
+          <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8 text-sm opacity-75 sm:px-6 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0">
+              <p className="break-words font-semibold opacity-100">&copy; {new Date().getFullYear()} {siteName}</p>
+              <p className="mt-1 break-words text-xs">{t('legal.footerNotice')}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <FooterLegalLinks className="flex flex-wrap items-center gap-2" linkClassName="font-semibold hover:opacity-100" hideNotice />
+              {site?.contact_email && (
+                <a href={`mailto:${site.contact_email}`} className="break-all font-semibold hover:opacity-100">
+                  {t('nav.contact')}
+                </a>
+              )}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <FooterLegalLinks className="flex flex-wrap items-center gap-2" linkClassName="font-semibold hover:opacity-100" hideNotice />
-            {site?.contact_email && (
-              <a href={`mailto:${site.contact_email}`} className="break-all font-semibold hover:opacity-100">
-                {t('nav.contact')}
-              </a>
-            )}
-          </div>
-        </div>
-      </footer>
+        </footer>
+      )}
       <NodeStatusRail />
     </div>
   );

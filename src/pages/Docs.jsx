@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { getSiteModels } from '../api';
-import { PUBLIC_API_ENDPOINT } from '../constants/apiEndpoints';
+import { PUBLIC_API_ENDPOINT, SHARED_API_ENDPOINTS } from '../constants/apiEndpoints';
 import {
   AlertCircle,
   ArrowRight,

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { getSiteInfo } from "../api";
+import { resolveThemeName } from "../config/themeOverride";
 
 const SiteContext = createContext(null);
 const SITE_CACHE_KEY = "dist-site-info";
@@ -46,9 +47,11 @@ const themeClassMap = {
   terminal: "theme-terminal",
   market: "theme-light theme-market",
   maoqiu: "theme-light theme-maoqiu",
+  bai: "theme-light theme-bai",
 };
 
-function applyThemeClass(themeName) {
+function applyThemeClass(backendTheme) {
+  const themeName = resolveThemeName(backendTheme);
   const cls = themeClassMap[themeName] || "";
   document.body.className = cls + (cls ? " " : "") + "antialiased";
   try {

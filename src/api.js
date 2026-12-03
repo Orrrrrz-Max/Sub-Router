@@ -262,6 +262,17 @@ const shouldSkipErrorHandler = (config) => Boolean(config?.skipErrorHandler);
 // Global error handler
 api.interceptors.response.use(
   (res) => {
+    // Some deployments (wetoken.lol) return a bare `{ data: ... }` payload with
+    // no `success` flag. Treat any payload-bearing 2xx as success so the many
+    // `res.data.success` checks across the app keep working.
+    if (
+      res.data &&
+      typeof res.data === "object" &&
+      !Array.isArray(res.data) &&
+      !("success" in res.data)
+    ) {
+      res.data.success = true;
+    }
     // Handle success:false responses with user-visible errors
     if (
       res.data &&
