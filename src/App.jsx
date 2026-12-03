@@ -6,6 +6,7 @@ import { useSite } from "./context/SiteContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle } from "lucide-react";
+import { allowMainlandAccess } from './config/regionAccess';
 
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
@@ -73,6 +74,7 @@ function MainlandChinaUnavailable() {
 function RegionGuard({ children }) {
   const { site, siteResolved } = useSite();
   const blocked =
+    !allowMainlandAccess &&
     siteResolved &&
     (site?.dist_site_mainland_china_access_block_enabled === true ||
       site?.mainland_china_access_block_enabled === true) &&
