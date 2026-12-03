@@ -8,6 +8,7 @@ export function getSiteNavItems({ t, site }) {
   return [
     { to: "/", label: t("nav.home"), auth: false },
     { to: "/pricing", label: t("nav.pricing"), auth: false },
+    { to: "/docs", label: t("nav.docs"), auth: false },
     ...(fullMode
       ? [{ to: "/marketplace", label: t("nav.marketplace"), auth: false }]
       : []),
@@ -39,6 +40,7 @@ export function getSiteNavItems({ t, site }) {
     // Keep the console as the final primary-navigation action. AuthGuard
     // redirects signed-out visitors to login while preserving their target.
     { to: "/dashboard", label: t("nav.dashboard"), auth: false },
+    { to: "/affiliate", label: t("nav.affiliate"), auth: true },
     { to: "/tokens", label: t("nav.apiKeys"), auth: true },
     ...(fullMode && site?.allow_provider_registration
       ? [
@@ -62,6 +64,7 @@ export function getVisibleNavItems(navItems, user) {
 }
 
 const userMenuNavItems = [
+  "/affiliate",
   "/tokens",
   "/logs",
   "/topup",

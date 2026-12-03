@@ -53,6 +53,36 @@ function normalizePaymentLabel(value) {
   return Array.from(label).slice(0, 32).join('');
 }
 
+const PAYMENT_METHOD_LABELS = {
+  alipay: '支付宝',
+  wxpay: '微信支付',
+  stripe: 'Stripe',
+  creem: 'Creem',
+  crypto: 'USDT/USDC',
+  redemption: '兑换码',
+  epay_alipay: '易支付支付宝',
+  epay_wxpay: '易支付微信支付',
+  epay_qqpay: '易支付QQ钱包',
+  epay_bank: '易支付网银支付',
+  epay2_alipay: '易支付2支付宝',
+  epay2_wxpay: '易支付2微信支付',
+  epay2_qqpay: '易支付2 QQ钱包',
+  epay2_bank: '易支付2网银支付',
+  platform_epay_alipay: '平台易支付支付宝',
+  platform_epay_wxpay: '平台易支付微信支付',
+  platform_epay_qqpay: '平台易支付QQ钱包',
+  platform_epay_bank: '平台易支付网银支付',
+  platform_epay2_alipay: '平台易支付2支付宝',
+  platform_epay2_wxpay: '平台易支付2微信支付',
+  platform_epay2_qqpay: '平台易支付2 QQ钱包',
+  platform_epay2_bank: '平台易支付2网银支付',
+};
+
+function getPaymentMethodLabel(value, fallback = '') {
+  const method = String(value || '').trim().toLowerCase();
+  return PAYMENT_METHOD_LABELS[method] || fallback || value;
+}
+
 function normalizeCreemProducts(value) {
   if (!value) return [];
   try {
@@ -207,6 +237,7 @@ export default function Topup() {
   const enableStripe = topupInfo?.enable_stripe_topup;
   const enableCreem = topupInfo?.enable_creem_topup;
   const enableCrypto = topupInfo?.enable_crypto_topup;
+  const cryptoPaymentName = topupInfo?.crypto_payment_name || t('topup.cryptoPayment');
   const redeemCodeShopUrl = useMemo(
     () => normalizeExternalUrl(site?.top_up_link || topupConfig?.top_up_link || topupInfo?.top_up_link),
     [site?.top_up_link, topupConfig?.top_up_link, topupInfo?.top_up_link],
@@ -269,9 +300,17 @@ export default function Topup() {
     setAmount(String(tier.amount));
   };
 
+  const isEpayPayment = (method) => {
+    const normalized = String(method || '').toLowerCase();
+    return normalized.startsWith('epay_') ||
+      normalized.startsWith('epay2_') ||
+      normalized.startsWith('platform_epay_') ||
+      normalized.startsWith('platform_epay2_');
+  };
+
   // Determine if a payment method is Stripe-based
   const isStripePayment = (method) =>
-    ['stripe', 'alipay', 'wxpay'].includes(method) && !method.startsWith('epay_');
+    ['stripe', 'alipay', 'wxpay'].includes(method) && !isEpayPayment(method);
 
   const isCreemPayment = (method) => method === 'creem';
 
@@ -742,7 +781,7 @@ export default function Topup() {
                   }`}
                 >
                   <Coins size={16} aria-hidden="true" />
-                  {t('topup.cryptoPayment')}
+                  {cryptoPaymentName}
                 </button>
               )}
               {redeemCodeShopUrl && (
@@ -773,7 +812,7 @@ export default function Topup() {
                     <Coins size={18} aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-page">{t('topup.cryptoPayment')}</p>
+                    <p className="text-sm font-semibold text-page">{cryptoPaymentName}</p>
                     <p className="mt-1 text-xs leading-relaxed text-page-muted">{t('topup.cryptoSelectionHint')}</p>
                   </div>
                 </div>
@@ -891,7 +930,7 @@ export default function Topup() {
               <CryptoNetworkIcon chain={cryptoOrder.chain || selectedChain} size={42} />
               <CryptoTokenIcon token={cryptoOrder.token || selectedToken} size={32} />
               <div className="min-w-0">
-                <h3 className="text-lg font-semibold text-page">{t('topup.cryptoPayment')}</h3>
+                <h3 className="text-lg font-semibold text-page">{cryptoPaymentName}</h3>
                 <p className="mt-0.5 truncate text-xs text-page-muted">{selectedCryptoLabel}</p>
               </div>
             </div>
@@ -904,6 +943,11 @@ export default function Topup() {
                 <p className="text-xs font-semibold text-page-warning mb-2">{t('topup.exactAmountLabel')}</p>
                 <p className="text-2xl font-bold text-page-warning font-mono break-all">{cryptoOrder.amount} {cryptoOrder.token}</p>
                 <p className="mt-2 text-xs leading-relaxed text-page-warning">{t('topup.exactAmountNotice')}</p>
+                {Number(cryptoOrder.discount_rate) > 0 && (
+                  <p className="mt-2 border-t border-amber-400/30 pt-2 text-xs leading-relaxed text-page-warning">
+                    {t('充值面值')} ${Number(cryptoOrder.display_amount || 0).toFixed(2)} · {t('优惠')} {Number(cryptoOrder.discount_rate).toFixed(2).replace(/\.00$/, '')}% · {t('到账')} ${Number(cryptoOrder.display_amount || 0).toFixed(2)}
+                  </p>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="glass-sm rounded-xl p-3">
@@ -969,7 +1013,12 @@ export default function Topup() {
                       )}
                     </p>
                     <p className="text-xs text-page-muted">
-                      {new Date(item.create_time * 1000).toLocaleString()} · {item.payment_method === 'redemption' || !item.payment_method ? t('topup.redeemCode') : item.payment_method}
+                      {new Date(item.create_time * 1000).toLocaleString()} · {item.payment_method === 'redemption' || !item.payment_method ? t('topup.redeemCode') : getPaymentMethodLabel(
+                        item.payment_method,
+                        item.payment_method === 'crypto'
+                          ? cryptoPaymentName
+                          : payMethods.find((method) => method.type === item.payment_method)?.name,
+                      )}
                     </p>
                     {item.trade_no && (
                       <p className="mt-1 truncate font-mono text-[11px] text-page-muted" title={item.trade_no}>

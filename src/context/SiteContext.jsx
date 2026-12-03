@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { getSiteInfo } from "../api";
+import { resolveThemeName } from "../config/themeOverride";
 
 const SiteContext = createContext(null);
 const SITE_CACHE_KEY = "dist-site-info";
@@ -11,7 +12,10 @@ function readCachedSite() {
     const cached = JSON.parse(localStorage.getItem(SITE_CACHE_KEY) || "null");
     if (!cached?.site || typeof cached.cachedAt !== "number") return null;
     if (Date.now() - cached.cachedAt > SITE_CACHE_TTL) return null;
-    return cached.site;
+    // Country is request-specific; do not trust a value cached by another network.
+    const site = { ...cached.site };
+    delete site.client_country;
+    return site;
   } catch (e) {
     return null;
   }
@@ -20,9 +24,12 @@ function readCachedSite() {
 function writeCachedSite(site) {
   if (typeof window === "undefined" || !site) return;
   try {
+    // Country is request-specific; never reuse it for another network.
+    const cacheableSite = { ...site };
+    delete cacheableSite.client_country;
     localStorage.setItem(
       SITE_CACHE_KEY,
-      JSON.stringify({ site, cachedAt: Date.now() }),
+      JSON.stringify({ site: cacheableSite, cachedAt: Date.now() }),
     );
   } catch (e) {}
 }
@@ -40,9 +47,11 @@ const themeClassMap = {
   terminal: "theme-terminal",
   market: "theme-light theme-market",
   maoqiu: "theme-light theme-maoqiu",
+  bai: "theme-light theme-bai",
 };
 
-function applyThemeClass(themeName) {
+function applyThemeClass(backendTheme) {
+  const themeName = resolveThemeName(backendTheme);
   const cls = themeClassMap[themeName] || "";
   document.body.className = cls + (cls ? " " : "") + "antialiased";
   try {

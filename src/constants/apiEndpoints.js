@@ -4,7 +4,7 @@ export const SHARED_API_ENDPOINTS = [
     labelKey: 'home.apiEndpointOverseasDirect',
     nameKey: 'config.apiEndpointOverseasDirectName',
     descKey: 'config.apiEndpointOverseasDirectDesc',
-    url: 'https://api.43-161-200-52.sslip.io',
+    url: 'https://hk.orbitlink.me',
   },
   {
     id: 'overseas-cdn',
@@ -44,3 +44,4 @@ export const SHARED_API_ENDPOINTS = [
 ];
 
 export const PUBLIC_API_ENDPOINT_COUNT = SHARED_API_ENDPOINTS.length;
+export const PUBLIC_API_ENDPOINT = SHARED_API_ENDPOINTS[0]?.url || '';

@@ -109,7 +109,7 @@ const previewPackages = [
   },
   {
     id: "preview-pro",
-    name: "Pro Relay",
+    name: "Pro Plan",
     description_key: "preview.proDesc",
     price: 99,
     original_price: 149,
@@ -165,7 +165,7 @@ const previewOfficialChannels = [
   {
     official_channel_id: 2,
     name: "Anthropic Official",
-    description: "Claude official models with station-level price caps.",
+    description: "Claude official models with site-level price caps.",
     max_final_discount: 0.6,
     min_allowed_final_discount: 0.4,
     min_final_price_discount: 0.4,
@@ -262,6 +262,17 @@ const shouldSkipErrorHandler = (config) => Boolean(config?.skipErrorHandler);
 // Global error handler
 api.interceptors.response.use(
   (res) => {
+    // Some deployments (wetoken.lol) return a bare `{ data: ... }` payload with
+    // no `success` flag. Treat any payload-bearing 2xx as success so the many
+    // `res.data.success` checks across the app keep working.
+    if (
+      res.data &&
+      typeof res.data === "object" &&
+      !Array.isArray(res.data) &&
+      !("success" in res.data)
+    ) {
+      res.data.success = true;
+    }
     // Handle success:false responses with user-visible errors
     if (
       res.data &&
@@ -274,9 +285,7 @@ api.interceptors.response.use(
     return res;
   },
   (err) => {
-    const msg =
-      err.response?.data?.message ||
-      i18n.t("common.requestFailed");
+    const msg = err.response?.data?.message || i18n.t("common.requestFailed");
     if (err.response?.status === 401) {
       localStorage.removeItem("dist_user_id");
       // Emit event so AuthContext can clear React state
@@ -334,6 +343,11 @@ export const getSiteModels = (params = {}) =>
         api.get("/api/dist/site/models", { params }),
       );
 export const getSitePricing = () => api.get("/api/dist/site/pricing");
+export const getNodeStatus = (period = "24h") =>
+  api.get("/api/dist/node-status", {
+    params: { period },
+    skipErrorHandler: true,
+  });
 export const getSiteOfficialChannels = (params = {}) =>
   getPreviewTheme()
     ? previewResponse(
@@ -423,8 +437,18 @@ export const getAppReviews = (params) =>
 // ===== Auth =====
 export const sendRegistrationEmailVerification = (email) =>
   api.post("/api/dist/user/email-verification", { email });
-export const register = (data) => api.post("/api/dist/user/register", data);
-export const login = (data) => api.post("/api/dist/user/login", data);
+export const register = (data, turnstileToken = "") =>
+  api.post(
+    "/api/dist/user/register",
+    data,
+    turnstileToken ? { params: { turnstile: turnstileToken } } : undefined,
+  );
+export const login = (data, turnstileToken = "") =>
+  api.post(
+    "/api/dist/user/login",
+    data,
+    turnstileToken ? { params: { turnstile: turnstileToken } } : undefined,
+  );
 export const logout = () => api.post("/api/dist/user/logout");
 export const completeOAuth = (provider, params) =>
   api.get(`/api/dist/oauth/${encodeURIComponent(provider)}/callback`, {
@@ -631,7 +655,9 @@ export const createCreemOrder = (data) =>
 export const createCryptoOrder = (data) =>
   api.post("/api/dist/topup/crypto/pay", data);
 export const getCryptoOrderStatus = (tradeNo) =>
-  api.get(`/api/dist/topup/crypto/status?trade_no=${encodeURIComponent(tradeNo)}`);
+  api.get(
+    `/api/dist/topup/crypto/status?trade_no=${encodeURIComponent(tradeNo)}`,
+  );
 export const reconcileCryptoOrder = (tradeNo) =>
   api.post("/api/dist/topup/crypto/reconcile", { trade_no: tradeNo });
 export const claimCryptoOrderTransfer = (tradeNo, txHash) =>
@@ -650,6 +676,8 @@ export const createInvoice = (data) => api.post("/api/dist/invoice", data);
 
 // ===== Affiliate / Invitation =====
 export const getAffCode = () => api.get("/api/dist/aff");
+export const getAffDashboard = (params) =>
+  api.get("/api/dist/aff_dashboard", { params });
 export const transferAffQuota = (data) =>
   api.post("/api/dist/aff_transfer", data);
 export const getAffEarnings = (params) =>

@@ -15,6 +15,10 @@ import sourceLocaleTranslations from "./sourceLocaleTranslations";
 import longTailTranslations from "./longTailTranslations";
 import pageGapTranslations from "./pageGapTranslations";
 import subDistributorTranslations from "./subDistributorTranslations";
+import affiliateTranslations from "./affiliateTranslations";
+import apiDocsTranslations from "./apiDocsTranslations";
+import nodeStatusTranslations from "./nodeStatusTranslations";
+import baiThemeTranslations from "./baiThemeTranslations";
 import {
   APP_LANGUAGE_CODES,
   DIST_SITE_LANGUAGE_STORAGE_KEY,
@@ -57,11 +61,25 @@ const localeBackend = {
           ...(journeyGapTranslations[normalizedLanguage] || {}),
           ...(legalPageTranslations[normalizedLanguage] || {}),
           ...(appMarketTranslations[normalizedLanguage] || {}),
-          ...(sharedSubscriptionTranslations[normalizedLanguage] || sharedSubscriptionTranslations.en || {}),
+          ...(sharedSubscriptionTranslations[normalizedLanguage] ||
+            sharedSubscriptionTranslations.en ||
+            {}),
           ...(sourceLocaleTranslations[normalizedLanguage] || {}),
           ...(longTailTranslations[normalizedLanguage] || {}),
           ...(pageGapTranslations[normalizedLanguage] || {}),
           ...(subDistributorTranslations[normalizedLanguage] || {}),
+          ...(affiliateTranslations[normalizedLanguage] ||
+            affiliateTranslations.en ||
+            {}),
+          ...(apiDocsTranslations[normalizedLanguage] ||
+            apiDocsTranslations.en ||
+            {}),
+          ...(nodeStatusTranslations[normalizedLanguage] ||
+            nodeStatusTranslations.en ||
+            {}),
+          ...(baiThemeTranslations[normalizedLanguage] ||
+            baiThemeTranslations.en ||
+            {}),
         }),
       )
       .catch((error) => callback(error, false));
@@ -91,6 +109,10 @@ i18n
           ...(longTailTranslations.zh || {}),
           ...(pageGapTranslations.zh || {}),
           ...(subDistributorTranslations.zh || {}),
+          ...(affiliateTranslations.zh || {}),
+          ...(apiDocsTranslations.zh || {}),
+          ...(nodeStatusTranslations.zh || {}),
+          ...(baiThemeTranslations.zh || baiThemeTranslations.en || {}),
         },
       },
       en: {
@@ -108,6 +130,10 @@ i18n
           ...(longTailTranslations.en || {}),
           ...(pageGapTranslations.en || {}),
           ...(subDistributorTranslations.en || {}),
+          ...(affiliateTranslations.en || {}),
+          ...(apiDocsTranslations.en || {}),
+          ...(nodeStatusTranslations.en || {}),
+          ...(baiThemeTranslations.en || {}),
         },
       },
     },

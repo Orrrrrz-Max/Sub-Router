@@ -60,11 +60,33 @@ curl -X PUT /api/distributor/self \
   -d '{"theme_template": "dark"}'
 ```
 
-可选值：`starter`、`default`、`dark`、`minimal`
+可选值：`starter`、`default`、`dark`、`minimal`、`clean`、`corporate`、`claude`、`aurora`、`terminal`、`market`、`maoqiu`、`bai`
+
+> **`bai` 主题**：对齐 b.ai 的真实页面结构与交互——纯白画布、`DM Sans` 正文、顶部 36px 黑色模型跑马灯、随滚动变色的透明导航、首屏逐字打出的品牌字与自动增高输入框（回车跳转 `/pricing?q=`）、奶油色三段能力卡、点阵地球轮播、点阵世界地图与四栏页脚；移动端为全屏侧滑菜单。
+> 开发环境预览：`http://localhost:3001/?preview_theme=bai`
+
+### 部署到 Cloudflare Pages（wetoken.lol）
+
+```bash
+VITE_FORCE_THEME=bai npm run build
+npx wrangler pages deploy dist --project-name wetoken-my --branch main
+```
+
+部署前必须知道的三件事：
+
+1. **`functions/` 是 API 代理，不能丢**。`functions/api/[[path]].js` 与 `functions/v1/[[path]].js`
+   把请求转发到 `https://ai.orbitlink.me`，并补上 `X-Forwarded-Host: wetoken.lol`
+   —— 后端靠这个头识别站点。`npm run build` 会自动把 `functions/` 复制进 `dist/`，所以
+   **不要跳过 build 直接部署旧 dist**。
+2. **`VITE_FORCE_THEME=bai` 用来覆盖后端主题**。该后端 `theme_template` 仍是 `market`，
+   不设这个变量，部署上去显示的是 market 主题。想改回由后端控制，去掉变量重新构建即可。
+3. **中国大陆访问会被后端拦截**（`dist_site_mainland_china_access_block_enabled: true`），
+   这是后端配置，与本前端无关。需要放行请在后台关闭该开关。
+> 字体：`public/fonts/dm-sans-*.woff2`、`public/fonts/instrument-serif-400.woff2`（均为 OFL 授权，可商用）。
 
 ### 工作原理
 
-所有 4 套主题编译到同一个构建中。dist-site 从 `/api/dist/site/info` 接口读取 `theme_template` 字段，通过 React lazy loading 动态加载对应的 Layout 和 Home 组件。共享页面（登录、注册、控制台、令牌、定价、套餐）在所有主题中保持一致。
+所有 13 套主题编译到同一个构建中。dist-site 从 `/api/dist/site/info` 接口读取 `theme_template` 字段，通过 React lazy loading 动态加载对应的 Layout 和 Home 组件。共享页面（登录、注册、控制台、令牌、定价、套餐）在所有主题中保持一致，配色由 `index.css` 里各 `theme-*` 的 `--page-*` / `--brand-*` 令牌统一驱动。
 
 ## 国际化（i18n）
 

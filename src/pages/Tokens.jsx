@@ -36,6 +36,40 @@ import toast from 'react-hot-toast';
 const DEFAULT_SUBROUTER_ROUTE_PREFERENCE =
   'first_token_first,stability_first,authenticity_first,price_first';
 
+const ROUTING_SORT_MODES = [
+  { value: 'token_price_first', label: 'tokens.tokenPriceFirst' },
+  { value: 'per_call_price_first', label: 'tokens.perCallPriceFirst' },
+];
+
+const RoutingSortModeSelector = ({ value, onChange, t }) => {
+  return (
+    <div
+      className='grid grid-cols-2 gap-1 rounded-lg border border-page-divider bg-page-surface p-1'
+      role='group'
+      aria-label={t('tokens.routeSortMode')}
+    >
+      {ROUTING_SORT_MODES.map((option) => {
+        const isSelected = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type='button'
+            aria-pressed={isSelected}
+            onClick={() => onChange(option.value)}
+            className={`flex min-h-11 items-center justify-center rounded-md px-2 py-2 text-center text-xs font-medium leading-snug transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/40 ${
+              isSelected
+                ? 'bg-brand-500 text-white shadow-sm'
+                : 'text-page-secondary hover:bg-page-surface-hover hover:text-page'
+            }`}
+          >
+            <span>{t(option.label)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
 const normalizeOfficialKeyMaxDiscount = (value) => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.min(n, 1) : 0;
@@ -72,6 +106,7 @@ const emptyControlForm = () => ({
 	subrouter_model_providers: '',
 	subrouter_model_price_limits: '',
 	include_provider_self: true,
+	include_cache_hit_rate: true,
 	include_official_channels: true,
 	official_key_max_discount: '',
 	include_shared_subscriptions: true,
@@ -145,6 +180,7 @@ const buildTokenControlPayload = (
     remain_quota: remainQuota,
     allow_ips: String(form.allow_ips || '').trim(),
     subrouter_sort_mode: form.subrouter_sort_mode || 'token_price_first',
+    include_cache_hit_rate: Boolean(form.include_cache_hit_rate),
   };
 	if (includeModelLimits) {
 	  payload.model_limits = parseModelLimits(form.model_limits).join(',');
@@ -177,6 +213,7 @@ const tokenToEditForm = (token, rate) => ({
 	subrouter_model_providers: token?.subrouter_model_providers || '',
 	subrouter_model_price_limits: token?.subrouter_model_price_limits || '',
 	include_provider_self: token?.include_provider_self !== false,
+	include_cache_hit_rate: token?.include_cache_hit_rate !== false,
 	include_official_channels: Boolean(token?.include_official_channels),
   official_key_max_discount: token?.include_official_channels
     ? normalizeOfficialKeyMaxDiscount(token?.official_key_max_discount) || ''
@@ -342,6 +379,8 @@ export default function Tokens() {
 		subrouter_route_preference:
 		  site?.subrouter_route_preference || DEFAULT_SUBROUTER_ROUTE_PREFERENCE,
 		include_provider_self: fullMode ? true : site?.include_provider_self !== false,
+		include_cache_hit_rate:
+		  fullMode ? true : site?.include_cache_hit_rate !== false,
 		subrouter_providers: [],
 	  });
     setCreateModelSearch('');
@@ -358,6 +397,8 @@ export default function Tokens() {
 		subrouter_route_preference:
 		  site?.subrouter_route_preference || DEFAULT_SUBROUTER_ROUTE_PREFERENCE,
 		include_provider_self: fullMode ? true : site?.include_provider_self !== false,
+		include_cache_hit_rate:
+		  fullMode ? true : site?.include_cache_hit_rate !== false,
 		subrouter_providers: [],
 	  });
     setCreateModelSearch('');
@@ -1584,18 +1625,33 @@ function TokenControlFields({
             <label className='block text-sm font-medium text-page-label mb-1.5'>
               {t('tokens.routeSortMode')}
             </label>
-            <select
-              className='input'
+            <RoutingSortModeSelector
               value={form.subrouter_sort_mode || 'token_price_first'}
-              onChange={(e) => onChange('subrouter_sort_mode', e.target.value)}
-            >
-              <option value='token_price_first'>
-                {t('tokens.tokenPriceFirst')}
-              </option>
-              <option value='per_call_price_first'>
-                {t('tokens.perCallPriceFirst')}
-              </option>
-            </select>
+              onChange={(sortMode) =>
+                onChange('subrouter_sort_mode', sortMode)
+              }
+              t={t}
+            />
+            {fullMode && (
+              <label className='mt-3 flex items-start justify-between gap-4 rounded-xl border border-page-divider bg-page-surface px-3 py-2.5'>
+                <span className='min-w-0'>
+                  <span className='block text-sm font-medium text-page'>
+                    {t('tokens.includeCacheHitRate')}
+                  </span>
+                  <span className='mt-1 block break-words text-xs text-page-secondary'>
+                    {t('tokens.includeCacheHitRateDesc')}
+                  </span>
+                </span>
+                <input
+                  type='checkbox'
+                  className='mt-0.5 h-4 w-4 shrink-0 accent-brand-500'
+                  checked={Boolean(form.include_cache_hit_rate)}
+                  onChange={(event) =>
+                    onChange('include_cache_hit_rate', event.target.checked)
+                  }
+                />
+              </label>
+            )}
           </div>
           {fullMode && (
             <div className='min-w-0'>
@@ -2013,7 +2069,11 @@ function GroupPricingModal({
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-sm leading-5 text-page-secondary">
-                        {item.billing_type === 'per_call' ? t('pricing.perCall') : t('按量计费')}
+                        {item.billing_type === 'per_call'
+                          ? t('pricing.perCall')
+                          : item.billing_type === 'tiered_expr'
+                            ? t('pricing.expressionPricing')
+                            : t('按量计费')}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-right font-mono text-sm font-semibold leading-5 tabular-nums text-page-label">
                         {item.status !== 'healthy'

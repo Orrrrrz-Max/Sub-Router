@@ -1,10 +1,84 @@
 import React from "react";
 import { Copy, X } from "lucide-react";
 import { Q } from "../api";
+import {
+  getSiteBillingLines,
+  getSitePricingDetails,
+  hasSitePricingSnapshot,
+} from "../utils/logBilling";
 
 const n = (value) => Number(value || 0).toLocaleString();
 
-function LogDetailsModal({ open, onClose, log, t, symbol, rate }) {
+const tierPriceVariables = [
+  { key: "p", label: "输入" },
+  { key: "c", label: "输出" },
+  { key: "cr", label: "缓存读取" },
+  { key: "cc", label: "缓存创建" },
+  { key: "cc1h", label: "缓存创建 (1h)" },
+  { key: "img", label: "图片输入" },
+  { key: "img_o", label: "图片输出" },
+  { key: "ai", label: "音频输入" },
+  { key: "ao", label: "音频输出" },
+];
+
+function decodeBase64Utf8(value) {
+  if (!value || typeof globalThis.atob !== "function") return "";
+  try {
+    const binary = globalThis.atob(value);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    if (typeof TextDecoder !== "undefined") {
+      return new TextDecoder().decode(bytes);
+    }
+    return String.fromCharCode(...bytes);
+  } catch (e) {
+    return "";
+  }
+}
+
+function parseTieredExpression(value) {
+  const expression = decodeBase64Utf8(value).replace(/^v\d+:/, "");
+  if (!expression) return [];
+
+  const tiers = [];
+  const marker = /tier\(\s*"([^"]*)"\s*,/g;
+  let match;
+  while ((match = marker.exec(expression)) !== null) {
+    let depth = 1;
+    let end = marker.lastIndex;
+    for (; end < expression.length; end += 1) {
+      if (expression[end] === "(") depth += 1;
+      if (expression[end] === ")") {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    if (depth !== 0) break;
+
+    const prices = {};
+    const pricePattern =
+      /\b(p|c|cr|cc|cc1h|img|img_o|ai|ao)\s*\*\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)/gi;
+    let priceMatch;
+    const body = expression.slice(marker.lastIndex, end);
+    while ((priceMatch = pricePattern.exec(body)) !== null) {
+      const key = priceMatch[1].toLowerCase();
+      if (!(key in prices)) prices[key] = Number(priceMatch[2]);
+    }
+    tiers.push({ label: match[1], prices });
+    marker.lastIndex = end + 1;
+  }
+  return tiers;
+}
+
+function LogDetailsModal({
+  open,
+  onClose,
+  log,
+  t,
+  symbol,
+  rate,
+  currencyCode = "CNY",
+  usdRate = 7,
+}) {
   if (!open || !log) return null;
   let other = {};
   try {
@@ -30,10 +104,8 @@ function LogDetailsModal({ open, onClose, log, t, symbol, rate }) {
   // Prefer the customer-facing site snapshot whenever it is available so the
   // detail view still reflects the price that was actually offered to users.
   const siteBillingMode = String(other.site_billing_mode || "").trim();
-  const basePrice =
-    Number(other.site_input_price || 0) > 0
-      ? Number(other.site_input_price)
-      : Number(other.model_ratio || 0) * 2;
+  const useSiteSnapshot = hasSitePricingSnapshot(other);
+  const basePrice = Number(other.model_ratio || 0) * 2;
   const groupRatio = Number.isFinite(Number(other.site_group_ratio))
     ? other.site_group_ratio
     : other.user_group_ratio !== undefined &&
@@ -53,26 +125,97 @@ function LogDetailsModal({ open, onClose, log, t, symbol, rate }) {
     : isPerCallBilling
       ? t("按次计费")
       : t("按 Token");
-  const outputPrice =
-    Number(other.site_output_price || 0) > 0
-      ? Number(other.site_output_price)
-      : basePrice * Number(other.completion_ratio || 0);
-  const cacheReadPrice =
-    Number(other.site_cache_read_price || 0) > 0
-      ? Number(other.site_cache_read_price)
-      : basePrice * Number(other.cache_ratio || 1);
-  const cacheCreatePrice =
-    Number(other.site_cache_creation_price || 0) > 0
-      ? Number(other.site_cache_creation_price)
-      : basePrice * Number(other.cache_creation_ratio || 1);
-  const cacheCreate5mPrice =
-    Number(other.site_cache_creation_price_5m || 0) > 0
-      ? Number(other.site_cache_creation_price_5m)
-      : basePrice * Number(other.cache_creation_ratio_5m || 1);
-  const cacheCreate1hPrice =
-    Number(other.site_cache_creation_price_1h || 0) > 0
-      ? Number(other.site_cache_creation_price_1h)
-      : basePrice * Number(other.cache_creation_ratio_1h || 1);
+  const billingSourceLabel = (() => {
+    if (other.billing_source === "subscription") {
+      if (other.subscription_source === "dist_package") return t("分站套餐");
+      if (other.subscription_source === "order") return t("主站订阅");
+      if (other.subscription_source === "admin") return t("后台订阅");
+      return t("订阅");
+    }
+    if (other.billing_source === "wallet") return t("钱包");
+    return "";
+  })();
+  const dynamicTier = (() => {
+    if (!isTieredBilling) return null;
+    const tiers = parseTieredExpression(other.expr_b64);
+    if (tiers.length === 0) return null;
+    const matched = String(other.matched_tier || "")
+      .trim()
+      .toLowerCase();
+    if (!matched) return null;
+    return (
+      tiers.find((tier) => tier.label.trim().toLowerCase() === matched) || null
+    );
+  })();
+  const formatDynamicPrice = (value) => {
+    const sourceCurrency = String(other.expr_currency || "USD").toUpperCase();
+    let displayValue = Number(value || 0);
+    if (sourceCurrency === "CNY") {
+      if (String(currencyCode || "CNY").toUpperCase() !== "CNY") {
+        displayValue =
+          (displayValue / Number(usdRate || 7)) * Number(rate || 1);
+      }
+    } else {
+      displayValue *= Number(rate || 1);
+    }
+    return `${symbol}${displayValue.toLocaleString(undefined, {
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 6,
+    })}/M`;
+  };
+  const dynamicUsageParts = [
+    `${t("输入 Token")} ${n(log.prompt_tokens)}`,
+    `${t("输出 Token")} ${n(log.completion_tokens)}`,
+    cacheReadTokens > 0 && `${t("缓存读取")} ${n(cacheReadTokens)}`,
+    !hasSplitCacheWrites &&
+      cacheWriteTokens > 0 &&
+      `${t("缓存写入")} ${n(cacheWriteTokens)}`,
+    cacheWrite5mTokens > 0 && `${t("缓存写入 (5m)")} ${n(cacheWrite5mTokens)}`,
+    cacheWrite1hTokens > 0 && `${t("缓存写入 (1h)")} ${n(cacheWrite1hTokens)}`,
+  ].filter(Boolean);
+  const billingBasis = isTieredBilling
+    ? t("按真实用量计费")
+    : isPerCallBilling
+      ? t("按次计费")
+      : t("按实际 Token 和缓存用量计费");
+  const dynamicPricingRows = isTieredBilling
+    ? [
+        [t("结算依据"), billingBasis],
+        [t("计算维度"), dynamicUsageParts.join(" · ")],
+        ...(other.matched_tier ? [[t("命中档位"), other.matched_tier]] : []),
+        ...(other.expr_currency
+          ? [[t("定价币种"), String(other.expr_currency).toUpperCase()]]
+          : []),
+        ...(dynamicTier
+          ? tierPriceVariables
+              .filter(
+                (variable) => Number(dynamicTier.prices[variable.key]) > 0,
+              )
+              .map((variable) => [
+                t(variable.label),
+                formatDynamicPrice(dynamicTier.prices[variable.key]),
+              ])
+          : []),
+      ]
+    : [];
+  const inputPrice = useSiteSnapshot
+    ? Number(other.site_input_price || 0)
+    : basePrice;
+  const outputPrice = useSiteSnapshot
+    ? Number(other.site_output_price || 0)
+    : basePrice * Number(other.completion_ratio || 0);
+  const cacheReadPrice = useSiteSnapshot
+    ? Number(other.site_cache_read_price || 0)
+    : basePrice * Number(other.cache_ratio || 1);
+  const cacheCreatePrice = useSiteSnapshot
+    ? Number(other.site_cache_creation_price || 0)
+    : basePrice * Number(other.cache_creation_ratio || 1);
+  const cacheCreate5mPrice = useSiteSnapshot
+    ? Number(other.site_cache_creation_price_5m || 0)
+    : basePrice * Number(other.cache_creation_ratio_5m || 1);
+  const cacheCreate1hPrice = useSiteSnapshot
+    ? Number(other.site_cache_creation_price_1h || 0)
+    : basePrice * Number(other.cache_creation_ratio_1h || 1);
   const rows = [
     [t("时间"), new Date(Number(log.created_at || 0) * 1000).toLocaleString()],
     [t("请求 ID"), log.request_id, true],
@@ -106,9 +249,11 @@ function LogDetailsModal({ open, onClose, log, t, symbol, rate }) {
       ? [[t("缓存写入 (1h)"), n(cacheWrite1hTokens)]]
       : []),
     [t("计费模式"), billingMode],
+    ...(!isTieredBilling ? [[t("结算依据"), billingBasis]] : []),
+    ...dynamicPricingRows,
     ...(!isTieredBilling && !isPerCallBilling
       ? [
-          [t("输入"), price(basePrice)],
+          [t("输入"), price(inputPrice)],
           [t("输出"), price(outputPrice)],
           ...(cacheReadTokens > 0
             ? [[t("缓存读取价格"), price(cacheReadPrice)]]
@@ -124,18 +269,28 @@ function LogDetailsModal({ open, onClose, log, t, symbol, rate }) {
             : []),
         ]
       : []),
+    ...(isPerCallBilling && Number(other.site_fixed_price || 0) > 0
+      ? [
+          [
+            t("价格"),
+            `${money(Number(other.site_fixed_price) * Q)} / ${t("次")}`,
+          ],
+        ]
+      : []),
     [
       t("专属倍率"),
       Number.isFinite(Number(groupRatio))
         ? `${Number(groupRatio).toFixed(4)}x`
         : "-",
     ],
-    [t("总费用"), money(log.quota)],
+    [t("最终结算价格"), money(log.quota)],
+    [t("实际扣费来源"), billingSourceLabel],
   ];
   const providerPricing = (() => {
     if (other.provider_billing_mode === "per_call") {
       return `${t("按次计费")} · ${symbol}${(Number(other.provider_fixed_price || 0) * Number(rate || 1)).toFixed(6)} / ${t("次")}`;
     }
+    if (other.provider_billing_mode === "tiered_expr") return t("动态定价");
     if (other.provider_billing_mode !== "per_token") return "";
     const providerCacheCreate5m = Number(
       other.provider_cache_creation_price_5m || 0,
@@ -164,29 +319,10 @@ function LogDetailsModal({ open, onClose, log, t, symbol, rate }) {
     ].filter(Boolean);
     return `${t("按量计费")} · ${parts.join(" · ")}`;
   })();
-  const sitePricing = (() => {
-    if (other.site_billing_mode === "per_call") {
-      return `${t("按次计费")} · ${symbol}${(Number(other.site_fixed_price || 0) * Number(rate || 1)).toFixed(6)} / ${t("次")}`;
-    }
-    if (other.site_billing_mode !== "per_token") return "";
-    const parts = [
-      Number(other.site_input_price || 0) > 0 &&
-        `${t("输入")} ${price(other.site_input_price)}`,
-      Number(other.site_output_price || 0) > 0 &&
-        `${t("输出")} ${price(other.site_output_price)}`,
-      Number(other.site_cache_read_price || 0) > 0 &&
-        `${t("缓存读取")} ${price(other.site_cache_read_price)}`,
-      Number(other.site_cache_creation_price_5m || 0) > 0 &&
-        `${t("缓存创建 (5m)")} ${price(other.site_cache_creation_price_5m)}`,
-      Number(other.site_cache_creation_price_1h || 0) > 0 &&
-        `${t("缓存创建 (1h)")} ${price(other.site_cache_creation_price_1h)}`,
-      Number(other.site_cache_creation_price_5m || 0) <= 0 &&
-        Number(other.site_cache_creation_price_1h || 0) <= 0 &&
-        Number(other.site_cache_creation_price || 0) > 0 &&
-        `${t("缓存创建")} ${price(other.site_cache_creation_price)}`,
-    ].filter(Boolean);
-    return `${t("按量计费")} · ${parts.join(" · ")}`;
-  })();
+  const sitePricing = getSitePricingDetails(other, symbol, rate, t)
+    .map(({ key, value }) => `${key}: ${value}`)
+    .join(" · ");
+  const siteBillingLines = getSiteBillingLines(log, other, symbol, rate, t);
   const copyValue = async (event, value) => {
     event.stopPropagation();
     if (!value) return;
@@ -259,6 +395,21 @@ function LogDetailsModal({ open, onClose, log, t, symbol, rate }) {
         <div className="space-y-4">
           <Section title={t("概览")} values={rows} />
           <Section title={t("令牌消耗与计费")} values={billingRows} />
+          {siteBillingLines.length > 0 && (
+            <Section
+              title={t("计费过程")}
+              values={[
+                [
+                  t("计算明细"),
+                  <div key="billing-process" className="space-y-1">
+                    {siteBillingLines.map((line, index) => (
+                      <p key={index}>{line}</p>
+                    ))}
+                  </div>,
+                ],
+              ]}
+            />
+          )}
           {(other.provider_name ||
             providerPricing ||
             sitePricing ||
