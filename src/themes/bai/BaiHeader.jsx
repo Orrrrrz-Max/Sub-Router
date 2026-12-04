@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, Menu, X, ArrowUpRight } from 'lucide-react';
 import LanguageSwitch from '../../components/LanguageSwitch';
+import BrandMark from './BrandMark';
 import { isSiteNavActive } from '../../utils/navigation';
 
 /* Groups are built from routes that actually exist, so no menu item dead-ends. */
@@ -93,7 +94,7 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
             {site?.logo ? (
               <img src={site.logo} alt={siteName} className="h-[26px] w-auto max-w-[120px] object-contain" />
             ) : (
-              <span className="bai-logo__mark">{siteName.charAt(0)}</span>
+              <BrandMark className="bai-mark" title={siteName} />
             )}
           </Link>
 
@@ -164,7 +165,7 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
       <div className={`bai-drawer ${drawerOpen ? 'is-open' : ''}`} aria-hidden={!drawerOpen}>
         <div className="bai-drawer__top">
           <Link to="/" className="bai-logo" onClick={() => setDrawerOpen(false)}>
-            <span className="bai-logo__mark">{siteName.charAt(0)}</span>
+            <BrandMark className="bai-mark" title={siteName} />
           </Link>
           <button type="button" className="bai-burger" onClick={() => setDrawerOpen(false)} aria-label={t('common.close')}>
             <X className="h-5 w-5" />

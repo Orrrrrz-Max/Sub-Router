@@ -160,6 +160,15 @@
   padding-bottom: 2px;
 }
 
+/* Site mark. The artwork carries ~7.8% transparent padding, so a 40px box
+   lands the visible tile at roughly the 34px of the old letter chip. */
+.bai-mark {
+  display: block;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
 .bai-nav {
   align-items: center;
   gap: 2px;

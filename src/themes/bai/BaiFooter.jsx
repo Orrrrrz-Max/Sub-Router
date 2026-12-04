@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandMark from './BrandMark';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -28,7 +29,7 @@ export default function BaiFooter({ navItems = [], site, siteName = 'B.AI' }) {
     <footer className="bai-footer">
       <div className="bai-footer__inner">
         <div className="bai-footer__brand">
-          <span className="bai-logo__mark">{siteName.charAt(0)}</span>
+          <BrandMark className="bai-mark" title={siteName} />
           <p className="bai-footer__name">{siteName}</p>
           <p className="bai-footer__tagline">{t('bai.footer.tagline')}</p>
         </div>
