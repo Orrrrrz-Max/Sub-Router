@@ -11,21 +11,44 @@
  */
 const KEY_STORAGE = 'dist_api_key';
 
+/**
+ * A pasted key often arrives wrapped in "Bearer ", quotes, or a trailing
+ * newline. Strip all of it — otherwise the request looks authorised but the
+ * relay rejects it as invalid.
+ */
+export const normalizeKey = (raw) =>
+  String(raw || '')
+    .trim()
+    .replace(/^Bearer\s+/i, '')
+    .replace(/^["']|["']$/g, '')
+    .trim();
+
+/* localStorage is unavailable in some private modes; keep a session fallback
+   so the studio still works for the current tab. */
+let memoryKey = '';
+
 export const getApiKey = () => {
   try {
-    return localStorage.getItem(KEY_STORAGE) || '';
+    const stored = localStorage.getItem(KEY_STORAGE);
+    if (stored) return stored;
+  } catch (e) {}
+  return memoryKey;
+};
+
+/** Returns false when the key only survives in memory (storage blocked). */
+export const saveApiKey = (key) => {
+  const value = normalizeKey(key);
+  memoryKey = value;
+  try {
+    localStorage.setItem(KEY_STORAGE, value);
+    return true;
   } catch (e) {
-    return '';
+    return false;
   }
 };
 
-export const saveApiKey = (key) => {
-  try {
-    localStorage.setItem(KEY_STORAGE, String(key || '').trim());
-  } catch (e) {}
-};
-
 export const clearApiKey = () => {
+  memoryKey = '';
   try {
     localStorage.removeItem(KEY_STORAGE);
   } catch (e) {}

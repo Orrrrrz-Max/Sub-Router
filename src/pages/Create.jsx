@@ -125,6 +125,17 @@ export default function Create() {
     event?.preventDefault?.();
     const text = prompt.trim();
     if (!text || busy || !activeModel) return;
+
+    // A key that was pasted but never saved still counts. Demanding a click on
+    // "save" before the first prompt is a trap — people type the key and go
+    // straight to the box.
+    if (!getApiKey() && keyDraft.trim()) {
+      saveApiKey(keyDraft);
+      setKey(getApiKey());
+      setKeyDraft('');
+      setShowKey(false);
+    }
+
     if (!getApiKey()) {
       setShowKey(true);
       setError(t('create.errorNoKey'));
@@ -199,13 +210,12 @@ export default function Create() {
   };
 
   const saveKey = () => {
-    const value = keyDraft.trim();
-    if (!value) return;
-    saveApiKey(value);
-    setKey(value);
+    if (!keyDraft.trim()) return;
+    const persisted = saveApiKey(keyDraft);
+    setKey(getApiKey());
     setKeyDraft('');
     setShowKey(false);
-    setError('');
+    setError(persisted ? '' : t('create.keyMemoryOnly'));
   };
 
   const resetKey = () => {
@@ -254,8 +264,15 @@ export default function Create() {
             <input
               value={keyDraft}
               onChange={(e) => setKeyDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  saveKey();
+                }
+              }}
               placeholder="sk-..."
               spellCheck={false}
+              autoComplete="off"
               className="h-11 flex-1 rounded-xl border border-[var(--page-input-border)] bg-[var(--page-select-bg)] px-3 font-mono text-[13px] text-[var(--page-text)] outline-none focus:border-[var(--page-text)]/40"
             />
             <button
