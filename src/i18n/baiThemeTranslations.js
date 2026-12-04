@@ -34,7 +34,7 @@ const baiThemeTranslations = {
         note: '限时优惠',
       },
       search: {
-        placeholder: '你想了解哪个模型？',
+        placeholder: '你想知道什么？',
         action: '搜索',
       },
       models: {
