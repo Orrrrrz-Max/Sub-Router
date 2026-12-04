@@ -70,7 +70,7 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
   };
 
   const ctaHref = user ? '/dashboard' : '/register';
-  const ctaLabel = user ? t('nav.console') : t('nav.signUp');
+  const ctaLabel = user ? t('nav.dashboard') : t('nav.signUp');
 
   return (
     <header className={`bai-header ${scrolled ? 'is-solid' : ''}`}>
