@@ -170,12 +170,73 @@
 }
 
 .bai-nav {
+  display: flex;
   align-items: center;
   gap: 2px;
 }
 
+/* Desktop collapses groups into dropdowns; phones show the same links flat. */
 .bai-nav__slot {
   position: relative;
+  display: none;
+}
+
+.bai-nav__item.bai-nav__item--flat {
+  display: inline-flex;
+}
+
+@media (min-width: 1280px) {
+  .bai-nav__slot {
+    display: block;
+  }
+
+  .bai-nav__item.bai-nav__item--flat {
+    display: none;
+  }
+}
+
+/*
+  Below xl there is no hover, so the drawer is gone: the nav becomes a second
+  row that scrolls sideways. Every destination stays one tap away.
+*/
+@media (max-width: 1279px) {
+  .bai-header__row {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    padding-block: 8px;
+    row-gap: 2px;
+  }
+
+  .theme-bai header .bai-nav {
+    order: 3;
+    flex: 1 0 100%;
+    /* Without this the scroll container is sized by its content and pushes the
+       whole page sideways instead of scrolling. */
+    min-width: 0;
+    margin-right: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* Fade the edge so it reads as scrollable rather than clipped. */
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 22px), transparent 100%);
+  }
+
+  .bai-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bai-nav__item {
+    flex: none;
+    height: 36px;
+    padding-inline: 10px;
+    font-size: 13.5px;
+  }
+
+  .bai-header__actions {
+    margin-left: auto;
+  }
 }
 
 .bai-nav__item {
