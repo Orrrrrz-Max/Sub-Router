@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowUp, Boxes, Gauge, Receipt, KeyRound, Globe2, ShieldCheck, ScanLine,
+  ArrowUp, Boxes, Gauge, Receipt, KeyRound, Globe2, ShieldCheck, ScanLine, Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSite } from '../../context/SiteContext';
@@ -102,6 +102,14 @@ export default function BaiHome() {
               </button>
             </div>
           </form>
+
+          <Link
+            to="/create"
+            className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] px-3.5 py-1.5 text-[12.5px] text-[#6E6A63] transition-colors hover:border-black/20 hover:text-[#111318]"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {t('create.entry')}
+          </Link>
         </div>
 
         <p className="bai-hero__foot">
