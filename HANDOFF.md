@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 00:52
+最后更新：2026-12-06 01:00
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 
 ---
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://ffc4b6b0.wetoken-my.pages.dev（wetoken.lol 已生效）
+- 最近一次部署：https://b9d0dce8.wetoken-my.pages.dev（2026-12-06 01:00，含控制台去外壳；wetoken.lol 已生效，线上入口为 `assets/index-C9eD4VjS.js`）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -124,6 +124,7 @@
 13. `/dashboard` 现在不渲染站点外壳（`BrandLayout` 的 `isConsole`）。以后再加任何全局浮层（客服球、公告、提示条），要么同样按路径跳过，要么进 `ChatNav`，否则会压住输入框。
 14. `chat.css` 的 `--chat-h` 回退值已改成 `100svh`（不再是 `100svh - 107px`）。若哪天把顶栏加回控制台，必须把这个回退值和手机分支一起改回去，否则会多出/少掉 107px。
 15. 左栏导航是 `.chat-nav`，历史列表 `.chat-rail__list` 才是 `flex:1`；别给 `.chat-nav` 加 `flex:1`，否则历史区被挤没。
+16. 部署依赖 wrangler 的 OAuth 登录态，token 有效期约 24h。过期后 `npm run deploy` 会在上传前报 `In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN`——**这不是代码问题**。修法：`npx wrangler login`（会开浏览器，链接 2 分钟内有效）或预先设置 `CLOUDFLARE_API_TOKEN`。注意 `npm run deploy 2>&1 | tee` 会把失败伪装成 exit 0，看输出末尾的 `[deploy] 失败于`。
 
 ## 5. 待办（按优先级）
 
