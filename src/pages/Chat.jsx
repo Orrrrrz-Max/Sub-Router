@@ -1239,17 +1239,6 @@ export default function Chat() {
             )}
           </div>
 
-          <textarea
-            ref={areaRef}
-            rows={1}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder={imageMode ? t('chat.imagePlaceholder') : t('chat.placeholder')}
-            aria-label={t('chat.placeholder')}
-            className="chat-box__input"
-          />
-
           {imageMode && (
             <div className="chat-params__anchor" ref={paramBoxRef}>
               <button
@@ -1346,6 +1335,17 @@ export default function Chat() {
               )}
             </div>
           )}
+
+          <textarea
+            ref={areaRef}
+            rows={1}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={imageMode ? t('chat.imagePlaceholder') : t('chat.placeholder')}
+            aria-label={t('chat.placeholder')}
+            className="chat-box__input"
+          />
 
           <span className="chat-box__spacer" />
 

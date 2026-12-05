@@ -1697,6 +1697,26 @@
   .chat-box__row {
     gap: 2px;
     align-items: flex-end;
+    /* 生图参数胶囊在窄屏独占上排（见下方 .chat-params__anchor 规则）。
+       390px 实测：胶囊 153 + 模型 114 + 加号 38 + 发送 38 + 间距 8 = 351 > 行宽 348，
+       textarea 被压到 65px，且 .chat-model 收缩到 44px 后子胶囊溢出压住发送按钮。 */
+    flex-wrap: wrap;
+  }
+
+  .chat-box__row > .chat-params__anchor {
+    order: -1;
+    flex: 1 1 100%;
+  }
+
+  /* 折行是按 flex-basis 算的：textarea 的 basis 是 auto（≈ 占位文案宽度），
+     留着它会把发送按钮挤到第三行。改成 0 basis + 撑满，spacer 退化成 0。 */
+  .chat-box__row .chat-box__input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .chat-box__spacer {
+    flex: 0 0 0;
   }
 
   /* 30px is a mouse target. A thumb needs ~38–40. */
@@ -1735,6 +1755,17 @@
   .chat-params__pill {
     height: 30px;
     font-size: 11.5px;
+  }
+
+  /* 独占一行后可以吃满行宽；被压缩时也不许溢出到邻居身上。 */
+  .chat-params__anchor .chat-params__pill {
+    max-width: 100%;
+  }
+
+  /* 参数胶囊折到上排后输入栏高了 35px，浮层是 bottom 定位、会向上顶出屏幕：
+     360×740 实测顶端 -6px。把上限压到 56vh（内部本来就能滚）。 */
+  .chat-params {
+    max-height: min(56vh, 420px);
   }
 
   .chat-suggests {
