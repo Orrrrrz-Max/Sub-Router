@@ -1,7 +1,8 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 02:05
+最后更新：2026-12-06 02:10
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
+本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
 ---
 
@@ -146,9 +147,9 @@
 15. 左栏导航是 `.chat-nav`，历史列表 `.chat-rail__list` 才是 `flex:1`；别给 `.chat-nav` 加 `flex:1`，否则历史区被挤没。
 16. 部署依赖 wrangler 的 OAuth 登录态，token 有效期约 24h。过期后 `npm run deploy` 会在上传前报 `In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN`——**这不是代码问题**。修法：`npx wrangler login`（会开浏览器，链接 2 分钟内有效）或预先设置 `CLOUDFLARE_API_TOKEN`。注意 `npm run deploy 2>&1 | tee` 会把失败伪装成 exit 0，看输出末尾的 `[deploy] 失败于`。
 17. **部署产物可能与源码不一致**：2026-12-06 01:00 那次部署上传的是“被回退到无外壳版”的构建——线上 `chat-nav` 计数为 0，而 HEAD 源码里有。根因是两个会话在同一目录互相覆盖：某次整文件写回把 3.6 的改动写掉了，随后 `vite build` 就基于回退版出包。**部署后必须验证产物，而不是验证源码**：`curl -s https://wetoken.lol/ | grep -o 'assets/index-[^"]*\.js'` 得到入口名，与 `grep -o 'assets/index-[^"]*\.js' dist/index.html` 对比；再 `curl` 该 chunk 的 CSS/JS 里 `grep -c 'chat-rail__utils'` 是否为 1。若不一致，说明部署的是旧构建或源码被回退。
+18. 工作区出现“回退型未提交改动”（内容比 HEAD 旧、mtime 还更早）时，**不要 `git checkout -- .`**：先 `git stash push -m "<原因>" -- <文件列表>` 留档，工作区就回到 HEAD，改动仍可从 `git stash list` 取回。2026-12-06 就是这么恢复 3.6 的。
 19. 无头浏览器 `page.screenshot()` 默认 `captureBeyondViewport: true`，会改动视口尺寸，React 侧监听 resize 的浮层随即关闭 —— 截图里看到的永远是“弹层消失了”。取证要传 `captureBeyondViewport: false`，且**截图必须是最后一步**（截完再点元素会点空）。这不是产品 bug。
 20. 模型弹层的宽度在 `toggleModel()` 里定（多品牌 452 / 单品牌 322），改品牌栏宽度时要一起改这里，否则右侧列表会被压得只剩几十像素。
-18. 工作区出现“回退型未提交改动”（内容比 HEAD 旧、mtime 还更早）时，**不要 `git checkout -- .`**：先 `git stash push -m "<原因>" -- <文件列表>` 留档，工作区就回到 HEAD，改动仍可从 `git stash list` 取回。2026-12-06 就是这么恢复 3.6 的。
 
 ## 5. 待办（按优先级）
 
