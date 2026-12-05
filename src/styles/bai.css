@@ -198,8 +198,9 @@
 /*
   Below xl there is no hover, so the drawer is gone: the nav becomes a second
   row that scrolls sideways. Every destination stays one tap away.
+  Below 1024 the second row is gone too — see the sheet rules further down.
 */
-@media (max-width: 1279px) {
+@media (min-width: 1024px) and (max-width: 1279px) {
   .bai-header__row {
     flex-wrap: wrap;
     height: auto;
@@ -236,6 +237,180 @@
 
   .bai-header__actions {
     margin-left: auto;
+  }
+}
+
+/* ── Phone header: one row, nav in a sheet ─────────────────
+   A 390px screen cannot hold five links plus a language switch and a CTA on
+   one line, and stacking them made the bar 133px tall — 16% of the viewport
+   gone before any content. Below 1024 the nav folds into a sheet and the bar
+   collapses to a single 60px row. */
+.bai-burger {
+  display: none;
+}
+
+.bai-sheet {
+  display: none;
+}
+
+.bai-sheet__scrim {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .bai-promo {
+    display: none;
+  }
+
+  .bai-header {
+    top: 0;
+    /* viewport-fit=cover exposes the notch; the bar grows into it instead of
+       letting the logo sit under the status bar. */
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .bai-header.is-solid {
+    background: rgba(255, 253, 247, 0.94);
+  }
+
+  .bai-header__row {
+    flex-wrap: nowrap;
+    height: 60px;
+    min-height: 60px;
+    padding: 0 16px;
+    padding-block: 0;
+    row-gap: 0;
+    gap: 10px;
+  }
+
+  .bai-header .bai-nav {
+    display: none;
+  }
+
+  .bai-logo {
+    margin-right: 0;
+  }
+
+  .bai-header__actions {
+    gap: 6px;
+  }
+
+  /* The CTA duplicates the sheet's primary button; the sheet owns it now. */
+  .bai-header__actions .bai-pill {
+    display: none;
+  }
+
+  .bai-burger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    color: #111318;
+    transition: background-color 0.16s ease;
+  }
+
+  .bai-burger:hover,
+  .bai-burger.is-open {
+    background: rgba(17, 19, 24, 0.06);
+  }
+
+  .bai-sheet__scrim {
+    display: block;
+    position: fixed;
+    inset: calc(60px + env(safe-area-inset-top)) 0 0;
+    z-index: 48;
+    background: rgba(17, 19, 24, 0.22);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s;
+  }
+
+  .bai-sheet__scrim.is-open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .bai-sheet {
+    display: block;
+    position: fixed;
+    top: calc(60px + env(safe-area-inset-top));
+    left: 0;
+    right: 0;
+    z-index: 49;
+    max-height: calc(100dvh - 60px - env(safe-area-inset-top));
+    overflow-y: auto;
+    padding: 10px 14px calc(18px + env(safe-area-inset-bottom));
+    background: #FFFDF8;
+    border-bottom: 1px solid rgba(17, 19, 24, 0.08);
+    box-shadow: 0 22px 50px rgba(17, 19, 24, 0.13);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.2, 0.7, 0.3, 1), visibility 0.2s;
+  }
+
+  .bai-sheet.is-open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+
+  .bai-sheet__nav {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bai-sheet__link {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 11px;
+    font-size: 15.5px;
+    font-weight: 500;
+    color: #111318;
+  }
+
+  .bai-sheet__link.is-current {
+    background: rgba(17, 19, 24, 0.05);
+  }
+
+  .bai-sheet__auth {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(17, 19, 24, 0.08);
+  }
+
+  .bai-sheet__ghost,
+  .bai-sheet__primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 46px;
+    border-radius: 12px;
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+
+  .bai-sheet__ghost {
+    border: 1px solid rgba(17, 19, 24, 0.14);
+    color: #111318;
+  }
+
+  .bai-sheet__primary {
+    background: #111318;
+    color: #FFFDF8;
+  }
+
+  /* Header is 60px, not the desktop 36 + 71. */
+  .bai-hero {
+    min-height: calc(100svh - 60px - env(safe-area-inset-top));
+    padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
   }
 }
 
@@ -534,6 +709,38 @@
   -webkit-user-drag: none;
 }
 
+/* Typed wordmark: the PNG is revealed one letter at a time, and the visible
+   part stays centred so a lone first letter does not sit off to the left.
+   The image keeps its full box, so the composer below never shifts. */
+.bai-logo-type {
+  display: block;
+  /* The image slides right while only the first letters are revealed; the
+     revealed run always stays inside this box, so clipping here removes the
+     hidden remainder without touching the visible word and keeps the slide
+     from widening the page. */
+  overflow: hidden;
+}
+
+.bai-logo-type .bai-hero__logo {
+  opacity: 0;
+  transition:
+    clip-path 90ms cubic-bezier(0.2, 0.7, 0.3, 1),
+    transform 90ms cubic-bezier(0.2, 0.7, 0.3, 1),
+    opacity 280ms ease;
+  will-change: clip-path, transform, opacity;
+}
+
+.bai-logo-type.is-entered .bai-hero__logo {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bai-logo-type .bai-hero__logo {
+    opacity: 1;
+    transition: none;
+  }
+}
+
 .bai-search {
   width: 100%;
   max-width: 800px;
@@ -550,6 +757,8 @@
   padding-right: 9px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  /* Handed to the console composer during the hero → chat transition. */
+  view-transition-name: wt-composer;
 }
 
 .bai-search__box:hover {
@@ -578,6 +787,16 @@
   overflow-y: auto;
 }
 
+/* The global sheet draws a focus ring on `textarea:focus-visible`, which is a
+   more specific selector than the plain `.bai-search__input { outline: none }`
+   above, so the ring came back the moment the field was focused and painted a
+   rectangle inside the rounded box. The focused state is already carried by
+   `.bai-search__box:focus-within` (border + shadow), so suppress the ring here
+   at equal-or-higher specificity. */
+.bai-search__input:focus-visible {
+  outline: none;
+}
+
 .bai-search__input::placeholder {
   color: #8F8F8F;
   letter-spacing: -0.5px;
@@ -591,6 +810,7 @@
   flex: none;
   border: 0;
   border-radius: 999px;
+  view-transition-name: wt-send;
   background: #111318;
   color: #FFFDF7;
   opacity: 0.32;
@@ -993,7 +1213,8 @@
     flex-direction: column;
     gap: 8px;
     font-size: 14px;
-    padding-bottom: 72px;
+    /* Clears the floating node-status pill at the bottom edge. */
+    padding-bottom: 108px;
   }
 
   .bai-vision__line--bottom {
@@ -1002,5 +1223,94 @@
 
   .bai-vision__globe {
     opacity: 0.7;
+  }
+}
+
+/* ── Hero → console morph ──────────────────────────────────────────────
+   The search box and its send puck keep their identity across the route
+   change, so the console composer grows out of the one the visitor was
+   already typing in instead of a hard page swap.
+
+   The GROUP is what actually moves and resizes the snaphot — Chrome ships a
+   250ms default for it. Lengthening only old/new (the cross-fade) leaves the
+   geometry snapping in a quarter second, which is exactly what makes a
+   morph feel abrupt. Both layers are paced together here.
+
+   The page behind dissolves faster than the composer travels: a long
+   cross-fade between two light pages shows both sets of text at once, and
+   the eye reads that as a glitch rather than as a transition. */
+::view-transition-group(wt-composer),
+::view-transition-group(wt-send) {
+  animation-duration: 640ms;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+}
+
+/* Content inside the travelling box settles quickly; only the geometry keeps
+   moving. A cross-fade as slow as the travel leaves the composer looking
+   washed out for half a second. */
+::view-transition-old(wt-composer),
+::view-transition-new(wt-composer),
+::view-transition-old(wt-send),
+::view-transition-new(wt-send) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.4, 0.1, 0.3, 1);
+}
+
+::view-transition-group(root) {
+  animation-duration: 640ms;
+}
+
+::view-transition-old(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.7, 1);
+}
+
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+}
+
+/* On a phone the two composers are nearly the same size — the travel is a
+   few dozen pixels, not a cross-screen glide — so the desktop 640ms reads as
+   lag rather than as motion. */
+@media (max-width: 1023px) {
+  ::view-transition-group(wt-composer),
+  ::view-transition-group(wt-send) {
+    animation-duration: 380ms;
+    animation-timing-function: cubic-bezier(0.32, 0.72, 0.24, 1);
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: 380ms;
+  }
+
+  ::view-transition-old(root) {
+    animation-duration: 150ms;
+  }
+
+  ::view-transition-new(root) {
+    animation-duration: 200ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(wt-composer),
+  ::view-transition-group(wt-send),
+  ::view-transition-old(wt-composer),
+  ::view-transition-new(wt-composer),
+  ::view-transition-old(wt-send),
+  ::view-transition-new(wt-send),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms;
+  }
+}
+
+/* The burger is a phone-only affordance. It has to sit after the shared
+   .bai-burger rule (which is display:grid) to win the cascade at desktop
+   widths, where the nav row is visible and a menu button would be dead. */
+@media (min-width: 1024px) {
+  .bai-burger {
+    display: none;
   }
 }

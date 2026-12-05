@@ -228,6 +228,7 @@ export default function BrandLayout({ variant }) {
   const userMenuItems = getUserMenuNavItems(siteNavItems, user);
   const isNavActive = (to) => isSiteNavActive(location.pathname, to);
   const consoleSubpagePrefixes = [
+    '/dashboard/overview',
     '/tokens',
     '/shared-subscriptions',
     '/provider-application',
@@ -415,7 +416,9 @@ export default function BrandLayout({ variant }) {
           </div>
         </footer>
       )}
-      <NodeStatusRail />
+      {/* The console chat owns every pixel of its viewport — the floating
+          node rail would sit on top of the composer and the transcript. */}
+      {location.pathname !== '/dashboard' && <NodeStatusRail />}
     </div>
   );
 }

@@ -12,11 +12,11 @@ const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
 const OAuthCallback = lazy(() => import("./pages/OAuthCallback"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Chat = lazy(() => import("./pages/Chat"));
 const AffiliateCenter = lazy(() => import("./pages/AffiliateCenter"));
 const Tokens = lazy(() => import("./pages/Tokens"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const Docs = lazy(() => import("./pages/Docs"));
-const Create = lazy(() => import("./pages/Create"));
 const OfficialChannels = lazy(() => import("./pages/OfficialChannels"));
 const AppMarket = lazy(() => import("./pages/AppMarket"));
 const Topup = lazy(() => import("./pages/Topup"));
@@ -145,7 +145,6 @@ function ThemedRoutes() {
           <Route path="/" element={<Home />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/docs" element={<Docs />} />
-          <Route path="/create" element={<Create />} />
           <Route
             path="/marketplace"
             element={
@@ -187,7 +186,8 @@ function ThemedRoutes() {
 
           {/* Protected pages */}
           <Route element={<AuthGuard />}>
-            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/dashboard" element={<Chat />} />
+            <Route path="/dashboard/overview" element={<Dashboard />} />
             <Route path="/affiliate" element={<AffiliateCenter />} />
             <Route path="/tokens" element={<Tokens />} />
             <Route

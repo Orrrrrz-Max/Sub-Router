@@ -65,7 +65,7 @@ class RelayError extends Error {
   }
 }
 
-async function post(path, body, { contentType = 'application/json' } = {}) {
+async function post(path, body, { contentType = 'application/json', signal } = {}) {
   const key = getApiKey();
   if (!key) {
     throw new RelayError('NO_KEY', 0, null);
@@ -73,6 +73,13 @@ async function post(path, body, { contentType = 'application/json' } = {}) {
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+
+  /* Requests started from the chat composer can be cancelled by the user;
+     keep the timeout as an independent reason to give up. */
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
 
   try {
     const res = await fetch(path, {
@@ -125,10 +132,10 @@ export async function chatCompletion({ model, messages, maxTokens = 2048 }) {
   );
 }
 
-export async function generateImage({ model, prompt, size }) {
-  const payload = { model, prompt, n: 1 };
+export async function generateImage({ model, prompt, size, n = 1, signal }) {
+  const payload = { model, prompt, n };
   if (size) payload.size = size;
-  return post('/v1/images/generations', JSON.stringify(payload));
+  return post('/v1/images/generations', JSON.stringify(payload), { signal });
 }
 
 /** Image-to-image / edit. Uses multipart because that is what the endpoint expects. */

@@ -36,9 +36,12 @@ export default function Login() {
   }, [location.pathname, location.search]);
 
   // If already logged in, redirect via component (not navigate in render)
+  // Keep the query string: the console chat consumes ?q= as the first prompt.
+  const fromPath = location.state?.from
+    ? `${location.state.from.pathname}${location.state.from.search || ''}`
+    : '/dashboard';
   if (user) {
-    const from = location.state?.from?.pathname || '/dashboard';
-    return <Navigate to={from} replace />;
+    return <Navigate to={fromPath} replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -60,8 +63,7 @@ export default function Login() {
       const result = await login(form.username, form.password, turnstileToken);
       if (result.success) {
         toast.success(t('login.welcomeBackToast'));
-        const from = location.state?.from?.pathname || '/dashboard';
-        navigate(from, { replace: true });
+        navigate(fromPath, { replace: true });
         return; // component may unmount — skip setLoading
       }
       // error toast is handled by api interceptor for success:false

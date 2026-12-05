@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ArrowUpRight } from 'lucide-react';
+import { ChevronDown, ArrowUpRight, Menu, X } from 'lucide-react';
 import LanguageSwitch from '../../components/LanguageSwitch';
 import BrandMark from './BrandMark';
 import { isSiteNavActive } from '../../utils/navigation';
@@ -17,6 +17,7 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [openKey, setOpenKey] = useState(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const closeTimer = useRef(null);
 
   /* Transparent over the hero, opaque once the page moves — b.ai behaviour. */
@@ -29,7 +30,22 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
 
   useEffect(() => {
     setOpenKey(null);
+    setSheetOpen(false);
   }, [location.pathname]);
+
+  /* The sheet is the only nav surface on a phone, so it has to close on
+     Escape and on a tap outside its own bounds. */
+  useEffect(() => {
+    if (!sheetOpen) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setSheetOpen(false);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [sheetOpen]);
 
   const groups = GROUP_ROUTES.map((g) => ({
     ...g,
@@ -73,6 +89,7 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
   const ctaLabel = user ? t('nav.dashboard') : t('nav.signUp');
 
   return (
+    <>
     <header className={`bai-header ${scrolled ? 'is-solid' : ''}`}>
       <div className="bai-header__row">
         <Link to="/" className="bai-logo" aria-label={siteName}>
@@ -152,8 +169,59 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
             {ctaLabel}
             <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
+          <button
+            type="button"
+            className={`bai-burger ${sheetOpen ? 'is-open' : ''}`}
+            onClick={() => setSheetOpen((v) => !v)}
+            aria-label={t('nav.main')}
+            aria-expanded={sheetOpen}
+          >
+            {sheetOpen ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
+          </button>
         </div>
       </div>
     </header>
+
+    {/*
+      Both live outside <header>: once the bar turns solid it gets a
+      backdrop-filter, which makes it a containing block for fixed children
+      and would anchor the sheet to the bar instead of the viewport.
+
+      Below 1024px the horizontal nav is gone — five links plus a language
+      switch and a CTA do not fit 390px without clipping the last item, so
+      they fold into a sheet instead of scrolling out of sight.
+    */}
+    <button
+      type="button"
+      className={`bai-sheet__scrim ${sheetOpen ? 'is-open' : ''}`}
+      aria-hidden="true"
+      tabIndex={-1}
+      onClick={() => setSheetOpen(false)}
+    />
+    <div className={`bai-sheet ${sheetOpen ? 'is-open' : ''}`} aria-hidden={!sheetOpen}>
+      <nav className="bai-sheet__nav" aria-label={t('nav.main')}>
+        {navItems.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            className={`bai-sheet__link ${isSiteNavActive(location.pathname, item.to) ? 'is-current' : ''}`}
+            tabIndex={sheetOpen ? 0 : -1}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+      {!user && (
+        <div className="bai-sheet__auth">
+          <Link to="/login" className="bai-sheet__ghost" tabIndex={sheetOpen ? 0 : -1}>
+            {t('nav.login')}
+          </Link>
+          <Link to="/register" className="bai-sheet__primary" tabIndex={sheetOpen ? 0 : -1}>
+            {t('nav.signUp')}
+          </Link>
+        </div>
+      )}
+    </div>
+  </>
   );
 }

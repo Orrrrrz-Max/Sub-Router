@@ -133,12 +133,12 @@ const NodeStatusRail = () => {
   };
 
   return (
-    <div ref={railRef} className="fixed bottom-4 right-4 z-40 md:right-5 md:top-1/2 md:bottom-auto md:-translate-y-1/2">
+    <div ref={railRef} className="fixed bottom-3 right-3 z-40 lg:bottom-4 lg:right-5 lg:top-1/2 lg:bottom-auto lg:-translate-y-1/2">
       {expanded && (
         <div
           role="dialog"
           aria-label={t('nodeStatus.title')}
-          className={`absolute bottom-14 right-0 flex max-h-[min(72vh,560px)] w-[min(380px,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border border-page-divider bg-[var(--page-bg)]/95 text-page shadow-2xl backdrop-blur-md md:bottom-auto md:top-1/2 md:-translate-y-1/2 ${isRtl ? 'md:left-12 md:right-auto' : 'md:right-12'}`}
+          className={`absolute bottom-14 right-0 flex max-h-[min(72vh,560px)] w-[min(380px,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border border-page-divider bg-[var(--page-bg)]/95 text-page shadow-2xl backdrop-blur-md lg:bottom-auto lg:top-1/2 lg:-translate-y-1/2 ${isRtl ? 'lg:left-12 lg:right-auto' : 'lg:right-12'}`}
         >
           <div className="flex items-center justify-between border-b border-[rgb(var(--page-text)/0.1)] px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -223,9 +223,9 @@ const NodeStatusRail = () => {
         </div>
       )}
 
-      <button type="button" onClick={() => setExpanded((value) => !value)} className="flex items-center gap-2 rounded-full border border-[rgb(var(--page-text)/0.14)] bg-[var(--page-bg)]/95 px-3 py-2 text-page shadow-lg backdrop-blur transition hover:border-emerald-400/60 md:rounded-l-xl md:rounded-r-none md:px-2 md:py-3" aria-expanded={expanded} aria-label={t('nodeStatus.title')} title={t('nodeStatus.title')}>
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${overallMeta.dot}`} aria-hidden="true" />
-        <span className="max-w-[11rem] truncate text-xs font-semibold md:max-w-none md:[writing-mode:vertical-rl]">{t('nodeStatus.title')}</span>
+      <button type="button" onClick={() => setExpanded((value) => !value)} className="flex items-center gap-1.5 rounded-full border border-[rgb(var(--page-text)/0.14)] bg-[var(--page-bg)]/95 px-2.5 py-1.5 text-[11px] font-medium text-page shadow-lg backdrop-blur transition hover:border-emerald-400/60 lg:gap-2 lg:rounded-l-xl lg:rounded-r-none lg:px-2 lg:py-3 lg:text-xs" aria-expanded={expanded} aria-label={t('nodeStatus.title')} title={t('nodeStatus.title')}>
+        <span className={`h-2 w-2 shrink-0 rounded-full lg:h-2.5 lg:w-2.5 ${overallMeta.dot}`} aria-hidden="true" />
+        <span className="max-w-[11rem] truncate font-semibold lg:max-w-none lg:[writing-mode:vertical-rl]">{t('nodeStatus.title')}</span>
       </button>
     </div>
   );

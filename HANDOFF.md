@@ -1,0 +1,150 @@
+# HANDOFF — wetoken.lol 前端（Sub-Router）
+
+最后更新：2026-12-06 00:12
+给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
+
+---
+
+## 0. 串行编辑约定（本目录同一时间只允许一个会话动手）
+
+原因：两个会话共享同一份 `src/`，各自只持有开工时读到的旧快照；一方整文件重写，就会把另一方刚改好的内容静默覆盖回去（已实际发生过一次）。
+
+**占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
+
+```
+占用：<会话名 / 任务> ｜ 开始：<时间> ｜ 范围：<本轮允许改的路径>
+状态：空闲            ← 收工时必须改回这一行
+```
+
+**开工五步**
+1. `git status --porcelain` —— 若不是空，说明上一个会话没提交，先问用户：接着做，还是先给它 commit。
+2. 读第 0 节占用行 —— 不是「空闲」就不要动手。
+3. 写占用行：任务 + 时间 + **允许改的路径白名单**（例：`src/pages/Chat.jsx`, `src/styles/chat.css`）。
+4. 只在这个白名单内改；要越界先改占用行再动手。
+5. 改任何文件**前**重新 `Read` 一遍，不许用上下文里的旧内容整文件重写。
+
+**收工五步**
+1. 构建/验证通过（第 6 节）。
+2. `git add -A && git commit -m "<任务>：<结果>"` —— **串行的关键**，下一个会话靠它拿到干净基线。
+3. 更新本文件：第 3 节补改动、第 5 节改待办、第 4 节补新踩的坑、刷新「最后更新」。
+4. 占用行改回「状态：空闲」。
+5. 关掉 dev server（`--strictPort 4399` 只留一个实例，否则新会话起不来）。
+
+**纪律**
+- 禁 `git checkout -- .` / `git reset --hard` / 批量删除未提交文件——会抹掉另一个会话的成果。
+- 禁在一个会话里同时跑 `npm run deploy` 和 `vite dev` 改同一批文件后再部署，容易把半成品推上线。
+- 想并行 → 用 `git worktree add ../wt-x`，不要在同一目录开两个会话。
+
+---
+
+## 1. 项目与运行
+
+- 目录：`E:/新建文件夹 (2)/2026-12-02-21-13-56/Sub-Router`
+- 栈：React 18 + Vite 5 + Tailwind + react-router 6，Cloudflare Pages（`functions/` 为 API 代理）
+- 主题：`bai`（b.ai 风格）。后端仍上报 `theme_template: market`，所以**必须**用构建变量强制：
+  - `VITE_FORCE_THEME=bai`
+  - `VITE_ALLOW_MAINLAND=1`
+  两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
+- 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
+- 最近一次部署：https://ffc4b6b0.wetoken-my.pages.dev（wetoken.lol 已生效）
+- 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
+- 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
+
+## 2. 页面地图
+
+| 路径 | 组件 | 说明 |
+|---|---|---|
+| `/` | `themes/bai/Home.jsx` | 字标打字动画 + 搜索框，提交 → `/dashboard?q=`（只预填，不自动发送） |
+| `/dashboard` | `pages/Chat.jsx` | 对话控制台（AuthGuard 保护，未登录 → `/login`） |
+| `/dashboard/overview` | `pages/Dashboard.jsx` | 概览：余额、额度、已用、邀请、兑换 |
+| `/register?aff=CODE` | `pages/Register.jsx` | 抓 `aff` → localStorage → 注册带 `aff_code` |
+| `/create` | 已删除 | 2026-12-05 移除，旧链接回落 `/` |
+
+其它：`/affiliate` 代理中心、`/tokens`、`/logs`、`/topup`、`/account`、`/pricing`、`/docs`。
+
+## 3. 已完成（按主题）
+
+### 3.1 首页与品牌
+- `themes/bai/LogoWordmark.jsx`：用 `clip-path` 逐字母揭示 `public/wetoken-logo.png`，节奏 105ms/字母，`translateX((1-reveal)*50%)` 保持居中。切点 `[322,650,848,1077,1446,1660]`（2016px 原图）。
+- 搜索框焦点交给 `.bai-search__box:focus-within`，并追加 `.bai-search__input:focus-visible{outline:none}` 压过 `index.css` 的全局 outline。
+- 2026-12-05 删除了搜索框下方指向 `/create` 的入口胶囊。
+
+### 3.2 对话控制台（`pages/Chat.jsx` + `styles/chat.css`）
+- 流式：`fetch('/v1/chat/completions',{stream:true})` 解析 SSE；对“整段到达”的上游做了打字机兜底（36ms tick，约 1s 展开）。
+- 密钥：`dist_api_key` 优先 → 否则取 `getTokens()` 中第一个 `status===1` 的 key 自动写入；都没有时显示 `.chat-keycard`（**不自动建 key**）。
+- 会话持久化：`wetoken_chat_sessions_v1` / `wetoken_chat_active_v1` / `wetoken_chat_model_v1`，`MAX_SESSIONS=60`，`RETENTION_DAYS=7`，写盘 debounce 400ms。
+- 生图：`+` 菜单开启/关闭；参数 = 比例(智能/16:9/4:3/1:1/3:4/9:16) + 分辨率(1K/2K/4K 长边) + 数量 1–10 + 自定义宽高，`buildImageSize()` 换算成 8 对齐的 `size`。串行 n=1，逐张落地。
+- **生图模式不再持久化**（2026-12-05）：每次打开都从对话模式开始，`newChat()` 也重置。只有 `wetoken_chat_image_opts_v1`（比例/分辨率/数量）保留。
+- Lightbox：`createPortal` 到 body、z-index 2000、点图 1:1、`←/→/Esc`、下载走 `fetch→blob→a[download]`。
+- 图片存储：`src/lib/imageStore.js`（IndexedDB `wetoken_chat/images`），消息里存 `{id,url}`，localStorage 只存 `{id}`，boot 时 hydrate 成 objectURL，7 天后 `pruneImages`。
+
+### 3.3 首页 → 控制台转场
+- `document.startViewTransition` + 同名 `view-transition-name`（`wt-composer` / `wt-send`）。
+- **时长由 `::view-transition-group(name)` 决定**，只设 `old/new` 无效。现为 group 640ms `cubic-bezier(.45,.05,.25,1)`，old/new(composer) 220ms，root 交叉 180/220ms；手机 380ms。
+- 回调里 `navigate()` 后必须等 `.chat-box` 出现 **且** `.chat-page` 内联 `--chat-h` 已写入 + 24ms 再 resolve，否则快照到半布局页面。用 `setTimeout` 轮询，**不能用 rAF**（后台标签被节流会 timeout）。
+- 已知副作用：转场窗口约 0.4–0.6s 内 Chrome 不接收点击，非 bug。
+
+### 3.4 移动端（<1024）
+- header 单行 60px + `env(safe-area-inset-top)`；导航收进 `.bai-burger` + `.bai-sheet`（scrim、Esc 关闭、body 锁滚）。**sheet 必须在 `<header>` 外**：`is-solid` 的 `backdrop-filter` 会给 fixed 子元素造 containing block。
+- `index.html` viewport 已加 `viewport-fit=cover`。
+- `fit()` 用 `visualViewport` 判断键盘：`vv.height < innerHeight*0.82` 才算，高度 `viewH - (top - vv.offsetTop)`，下限 320。
+- 输入框字号 16px（防 iOS 聚焦缩放），`chat-box` 圆角 22，`plus/send` 38，消息 15px，隐藏 `chat-msg__who`。
+- 对话侧栏在手机上变 absolute 抽屉（不能 fixed，会被站点 header 压住）；关闭态加 `pointer-events:none`。
+- 顶部余额 `.chat-balance` 在手机上被 `display:none`（**这是当前待办，见第 5 节**）。
+
+### 3.5 删除创作台（2026-12-05）
+- 删 `pages/Create.jsx`、`/create` 路由、`themes/bai/Home.jsx` 的入口、`baiThemeTranslations.js` 的 zh/en `create` 块。
+- 教训：删 i18n 块时连带吃掉了 `zh` 的闭合 `},`；改完用 node 导入验证 `zh.bai` / `en.bai` 存在、`zh.create === undefined`。
+- 保留：`api/generation.js`（`getApiKey/saveApiKey/generateImage/readImageResult`）仍被 Chat 使用。
+
+## 4. 必须遵守的坑（都踩过）
+
+1. 转场时长写 `::view-transition-group`，不是 `old/new`。
+2. 转场回调要等真正布局完成，且用 `setTimeout` 而非 rAF。
+3. `backdrop-filter` 元素内的 fixed 子元素会以它为包含块 → sheet / 浮层放到 header 外。
+4. 对话页的浮层（模型、参数、`+` 菜单）必须 `fixed` + `placeAbove()`：空态 composer 在 `overflow-y:auto` 容器里，absolute 会被裁。
+5. 手机上站点 header 自成层叠上下文 → 抽屉用 `absolute`，不用 `fixed`。
+6. 任何主题内自定义输入框都要写 `:focus-visible` 版本，否则被 `index.css` 全局 outline 覆盖。
+7. `http://127.0.0.1` 连不上 dev server（只监听 localhost）；验证脚本用 `http://localhost:4399`。
+8. 项目未安装 puppeteer。验证用临时目录 `npm i puppeteer-core` + 本机 Chrome（`C:/Program Files/Google/Chrome/Application/chrome.exe`）。
+9. mock `/api/dist/site/models` 必须返回 `{success:true,data:[...]}`，**不要再套一层 data**。
+10. 想用 `?preview_theme=bai` 时会走 `api.js` 的内置 preview 模型（全部是 chat，没有 image），会干扰生图验证 → 改用 `VITE_FORCE_THEME=bai` + 自己拦截 `/api/dist/*`。
+11. i18n 删除块后必须做结构校验（见 3.5）。
+12. `.bai-burger` 有旧样式残留 `display:grid`，桌面靠文件末尾 `@media(min-width:1024px){display:none}` 覆盖。
+
+## 5. 待办（按优先级）
+
+**P0 — 概览页入口（用户 2026-12-06 提出）**
+现象：用户觉得“显示余额的界面不见了”。实际 `/dashboard/overview` 完好，但入口太深。
+- 桌面：只能从对话页左栏底部「概览」进；顶栏「余额 ¥xx」胶囊只是展示，不可点。
+- 手机：余额胶囊被 `display:none` 隐藏，入口只在左上抽屉底部。
+建议改法（待用户确认范围）：余额胶囊变 `<Link to="/dashboard/overview">`；手机恢复紧凑余额；用户菜单补「概览」。
+注意 `utils/navigation.js` 的 `userMenuNavItems` 目前没有 `/dashboard/overview`。
+
+**P1 — 对话页缺“上传图片提问 / 图生图”**
+删除创作台后，这条能力没有替代入口：Chat 的 `+` 菜单只有生图开关，没有 `<input type=file>`，也没有粘贴图片。
+若要补齐：在 `.chat-box__row` 加入上传按钮 + 缩略图预览，发送时把图片放进消息 `images`（`imageStore` 已有 blob 存储能力），走 vision/chat completions 的多模态消息体。
+
+**P2 — 邀请双向赠额（只做了可行性论证，未实现）**
+现有底座：`/api/dist/aff` 发邀请码，`/api/dist/aff_dashboard` 有邀请统计，`aff_transfer` 有返佣账本；注册页抓 `?aff=` 并提交 `aff_code`。
+缺：注册页输入框、双向发额事务、防刷（自邀/同 IP/邮箱域/幂等/封顶）、奖励展示。
+两条路线：A 用后端原生 `QuotaForInviter/QuotaForInvitee`（1–2 天，抗刷弱）；B 自建奖励事务（3–5 天，推荐“首消后发放 + 封顶 + 赠送额度不可提现”）。
+**先确认后端是否有这两个配置项，再定路线。**
+
+**P3 — Git 未提交**
+`src/pages/Chat.jsx`、`src/styles/chat.css`、`src/lib/`、`chatConsoleTranslations.js`、`LogoWordmark.jsx` 仍是 untracked；`Create.jsx` 是 deleted 未提交。`dist/` 也被跟踪且每次部署都会变脏。
+
+## 6. 验证方法（照做即可）
+
+1. 本地：`VITE_FORCE_THEME=bai VITE_ALLOW_MAINLAND=1 npx vite --port 4399 --strictPort`
+2. 用 puppeteer-core 拦截 `/api/dist/*`：`user/self`、`site/info`、`site/models`（chat+image 各一）、`user/usage`；登录态靠 `localStorage.dist_user_id = '1'`。
+3. 必查项：`.chat-box` 存在、无 `is-image` 类、`+` 菜单两项单选态、390px 下 `scrollWidth == innerWidth`、console 无 error。
+4. 线上只读检查：`/` 无创作台入口、`/create` → `/`、未登录 `/dashboard` → `/login`。
+
+## 7. 不要做
+
+- 不要恢复 `/create` 页面。
+- 不要把生图模式改成默认开启或持久化（用户明确要求默认关闭）。
+- 不要手删 `dist/`（git 跟踪，且 safe-delete 会拦）。
+- 不要在转场回调里用 rAF 轮询。
+- 不要把用户 API key、上游地址或后台凭据写进代码、日志或本文件。

@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowUp, Boxes, Gauge, Receipt, KeyRound, Globe2, ShieldCheck, ScanLine, Sparkles,
+  ArrowUp, Boxes, Gauge, Receipt, KeyRound, Globe2, ShieldCheck, ScanLine,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSite } from '../../context/SiteContext';
 import DotSphere from './DotSphere';
 import DotMap from './DotMap';
+import LogoWordmark from './LogoWordmark';
 
 const CARDS = [
   { key: 'endpoint', icon: Boxes, tone: '#E9D9B4' },
@@ -54,10 +55,54 @@ export default function BaiHome() {
     return () => clearTimeout(id);
   }, [slide, paused]);
 
+  /* The search box is the console's front door. The query is carried to the
+     chat page, which drops it into the composer — it is not sent on arrival,
+     so the user can still edit it there. */
   const submit = (event) => {
     event?.preventDefault();
     const value = query.trim();
-    navigate(value ? `/pricing?q=${encodeURIComponent(value)}` : '/pricing');
+    const target = value ? `/dashboard?q=${encodeURIComponent(value)}` : '/dashboard';
+
+    if (!value || !user || typeof document.startViewTransition !== 'function') {
+      navigate(target);
+      return;
+    }
+
+    /* Morph the hero composer into the console composer. The transition
+       callback must not resolve until the console has actually painted its
+       own composer, otherwise the browser snapshots a blank page.
+       It also waits for the shell to measure itself: the console writes its
+       height from JS after the first paint, and snapshotting before that
+       freezes a half-laid-out page — the composer then jumps at the end of
+       the morph. A timer poll (not rAF) is used because frames are throttled
+       in background tabs and would let the API's own DOM-update budget
+       expire. */
+    const view = document.startViewTransition(async () => {
+      navigate(target);
+      const deadline = performance.now() + 900;
+      const settle = () => {
+        const shell = document.querySelector('.chat-page');
+        const box = document.querySelector('.chat-box');
+        if (!box) return false;
+        // Either the shell has measured itself, or it is not a shell we track.
+        return !shell || shell.style.getPropertyValue('--chat-h').length > 0;
+      };
+      while (!settle() && performance.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 16));
+      }
+      // One more frame so the measured layout is what gets snapshotted.
+      await new Promise((r) => setTimeout(r, 24));
+    });
+    view.finished.catch(() => {});
+  };
+
+  /* Pulling the console chunk in while the user is still typing means the
+     morph above never has to wait on the network. */
+  const warmedRef = useRef(false);
+  const warmConsole = () => {
+    if (warmedRef.current) return;
+    warmedRef.current = true;
+    import('../../pages/Chat').catch(() => {});
   };
 
   const onKeyDown = (event) => {
@@ -76,14 +121,7 @@ export default function BaiHome() {
       <section className="bai-section bai-hero">
         <div className="bai-hero__center">
           <h1 className="bai-hero__title">
-            <img
-              src="/wetoken-logo.png"
-              alt={siteName}
-              width={2016}
-              height={526}
-              className="bai-hero__logo"
-              draggable={false}
-            />
+            <LogoWordmark src="/wetoken-logo.png" alt={siteName} />
           </h1>
 
           <form className="bai-search" onSubmit={submit}>
@@ -93,7 +131,10 @@ export default function BaiHome() {
                 rows={1}
                 maxLength={300}
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  warmConsole();
+                }}
                 onKeyDown={onKeyDown}
                 placeholder={t('bai.search.placeholder')}
                 aria-label={t('bai.search.placeholder')}
@@ -109,13 +150,6 @@ export default function BaiHome() {
             </div>
           </form>
 
-          <Link
-            to="/create"
-            className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-black/[0.08] px-3.5 py-1.5 text-[12.5px] text-[#6E6A63] transition-colors hover:border-black/20 hover:text-[#111318]"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            {t('create.entry')}
-          </Link>
         </div>
 
         <p className="bai-hero__foot">
