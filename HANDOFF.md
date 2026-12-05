@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 02:22
+最后更新：2026-12-06 03:05
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -47,7 +47,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://d9e13181.wetoken-my.pages.dev（2026-12-06 02:02，单行输入栏 + 品牌图标 + 两级模型选择；wetoken.lol 线上入口为 `assets/index-DyVRaaZM.js`）
+- 最近一次部署：https://034e3e39.wetoken-my.pages.dev（2026-12-06 03:0x，概览一屏 + 输入栏去滚动条 + 暖纸底色 + 转场恢复；wetoken.lol 线上入口为 `assets/index-B9-KL-jy.js`）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -139,6 +139,16 @@
 - 实测（puppeteer-core 拦截 `/api/dist/*`，`dist_user_id=1`）：1440×720 / 1280×800 / 390×844 **收起态 `pageScroll=0`**、`overflowX=false`、console 0 error；1440 下三行顶端 230/339/447；手机为 2×2 指标 + 2 列胶囊 + 折叠行，整屏到 726px。展开后桌面面板 631px、手机 687px（**展开态允许滚动**，这是预期）。
 - 构建产物校验（临时目录 `--outDir`，未部署）：`Dashboard-DJyQd7ph.css` 内 3 条 `html.wt-overview*` 规则齐全，`Chat-*.css` 不受影响。
 
+### 3.10 输入栏「灰竖杠」+ 暖纸底色 + 转场恢复（2026-12-06 03:0x）
+用户给了两张图（输入栏截图 + 一个色块）并追加一句「首页到对话页的动画也不见了」。
+
+- **灰竖杠不是 DOM 元素**。逐像素量用户截图：宽 7px、圆角、`#d3d3d3`、位置在 textarea 右边缘（输入栏 46% 处）。源码与线上 CSS 都没有 divider 类。真凶是 `.chat-box__input{overflow-y:auto}` + 全局 `::-webkit-scrollbar{width:6px}` + `.theme-bai` 的 `thumb: rgba(10,10,10,.18)`：Windows/非整数缩放下 `scrollHeight` 常比 `clientHeight` 多 1px，Chrome 就画一条 6px 圆角滚动条。修法：`.chat-box__input{scrollbar-width:none}` + `::-webkit-scrollbar{width:0;height:0}`（滚轮仍可滚长草稿）。
+- **底色**：用户色块实测 **#FFFDF7**（不是纯白，肉眼几乎看不出，但取样一致）。写成 `.chat-page{--wt-chat-bg:#fffdf7}`，`.chat-page`/`.chat-rail` 用这个变量。**不要覆写 `--page-bg`**：chat.css 里有两处 `color: var(--page-bg)`（深色胶囊文字），覆写会把白字染成米色。
+- **转场"消失"有两个原因**：① 线上产物根本没有 `startViewTransition`——`wetoken.lol` 的三个 Home chunk 计数全是 0，`dist/` 里只有 `Home-CX6eCpti.js` 有；即线上跑的是不含转场的旧构建（第 17 条同款）。② 源码里 `if (!value || !user || ...)` 提前返回：**空输入点箭头就纯跳转**，而空点箭头是最常见的进站方式，看起来就是「动画没了」。已删掉 `!value`，只保留 `!user`（未登录会去 `/login`，没有 composer 可 morph）。
+- 验证：1280×800 与 390×844、空输入与有输入四种组合都触发 VT，`ready 67–110ms / finished 466–768ms`（手机 380ms 档）；中途帧能抓到双影 morph；`pageScroll=0`、`overflowX=false`、console 0 error；i18n 611/14。
+- **部署**：`npm run deploy` 又卡在 safe-delete（`dist/functions` 的 trash 被 abort，且它已经先把 `dist/assets` 清空了——已 `git checkout -- dist` 复原）。改用第 1 节的手动三步：`vite build --outDir ../.deploy-out --emptyOutDir` → 手动镜像 `functions/` 进去 → `npx wrangler pages deploy ../.deploy-out ...`，成功后 `cp -r ../.deploy-out/. dist/` 同步本地快照（不删除，`.gitignore` 已忽略 `dist`，只有 3 个历史跟踪文件会变）。
+  线上：https://034e3e39.wetoken-my.pages.dev，入口 `assets/index-B9-KL-jy.js`（与 `dist/index.html` 一致）；线上 `Home-B9r8JSfB.js` 含 `startViewTransition` ×1，`Chat-BFjUZcZE.css` 含 `--wt-chat-bg` 与 `scrollbar-width:none`。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -163,6 +173,9 @@
 20. 模型弹层的宽度在 `toggleModel()` 里定（多品牌 452 / 单品牌 322），改品牌栏宽度时要一起改这里，否则右侧列表会被压得只剩几十像素。
 21. 「一屏」类需求先算外壳账再动样式：`/dashboard/overview` 在 bai 主题下固定吃 445px（跑马条 36 + 顶栏 72 + 返回条 54 + 页脚 283），1440×720 只剩 275px 正文，任何 7 卡布局都塞不进。解法是**只在本路由隐藏页脚**（`html.wt-overview .bai-footer`），且必须同时处理 `.theme-page-shell{min-height:calc(100vh - 4rem)}` 的 656px 保底，否则还多 44px 滚动（见 3.9）。
 22. 折叠卡不要用 `{affLink && ...}` 整卡包住：邀请码接口失败时会把同一张卡里的「去充值 / 提现」一起吃掉。条件只包「邀请链接」块，折叠头与充值入口保持无条件渲染。
+23. 用户报「输入栏中间一条灰竖杠」时先想到滚动条：`textarea` 的 `scrollHeight` 比 `clientHeight` 多 1px，配合全局 `::-webkit-scrollbar{width:6px}` + `rounded-full` thumb，就是一条 6px 圆角灰杠，位置正好在输入框右边缘。**不要去找 divider 元素**——源码里没有。
+24. `npm run deploy` 现在会在 `vite build` 的 emptyDir 阶段失败（`dist/functions` 的 trash abort），而且**失败前已经把 `dist/assets` 清空**：先 `git checkout -- dist` 复原，再用第 1 节的三步手动部署。别连跑两次 `npm run deploy`。
+25. 转场"没了"先查两件事：① 线上 Home chunk 是否含 `startViewTransition`（线上常是旧构建）；② 触发路径是否被 `!value` 一类条件挡住——空输入点箭头是用户最常走的路径。
 
 ## 5. 待办（按优先级）
 
