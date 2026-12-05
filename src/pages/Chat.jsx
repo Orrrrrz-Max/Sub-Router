@@ -47,7 +47,13 @@ import {
   saveApiKey,
 } from '../api/generation';
 import { useAuth } from '../context/AuthContext';
-import { useCurrency } from '../context/SiteContext';
+import { useCurrency, useSite } from '../context/SiteContext';
+import {
+  getHeaderNavItems,
+  getSiteNavItems,
+  getVisibleNavItems,
+} from '../utils/navigation';
+import ChatNav from '../components/chat/ChatNav';
 import '../styles/chat.css';
 
 /* ── Image mode ────────────────────────────────────────────────────────────
@@ -293,8 +299,16 @@ export default function Chat() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { symbol, rate } = useCurrency();
+  const { site } = useSite();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+
+  /* The site chrome is not rendered on this route, so its nav is rebuilt here
+     and handed to the rail. Hide rules stay identical to the header's. */
+  const railNavItems = useMemo(
+    () => getVisibleNavItems(getHeaderNavItems(getSiteNavItems({ t, site })), user),
+    [t, site, user],
+  );
 
   const [models, setModels] = useState([]);
   const [model, setModel] = useState(readModel);
@@ -1414,6 +1428,8 @@ export default function Chat() {
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        <ChatNav navItems={railNavItems} />
 
         <div className="chat-rail__list">
           {sessions.length === 0 && (

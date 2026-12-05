@@ -7,9 +7,11 @@
    ═══════════════════════════════════════════════════════════════ */
 
 .chat-page {
-  /* 36px promo strip + 71px nav row on desktop; the phone override lives in
-     the 1023 media query below. */
-  --chat-h: calc(100svh - 107px);
+  /* This route renders no site chrome (promo strip, nav row, footer), so the
+     console owns the whole viewport; Chat.jsx rewrites --chat-h inline from
+     the measured visual viewport. The phone override lives in the 1023 media
+     query below. */
+  --chat-h: 100svh;
   height: var(--chat-h);
   display: flex;
   position: relative;
@@ -183,6 +185,76 @@
 .chat-rail__link:hover {
   background: var(--page-surface);
   color: rgb(var(--page-text));
+}
+
+/* ── Site nav inside the rail ─────────────────────────────────
+   The console hides the site header, so the header's links live here.
+   Groups stay collapsed by default to leave room for the history. */
+.chat-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 2px 10px;
+  border-bottom: 1px solid var(--page-divider);
+}
+
+.chat-nav__link,
+.chat-nav__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgb(var(--page-text-secondary));
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.chat-nav__link:hover,
+.chat-nav__toggle:hover {
+  background: var(--page-surface);
+  color: rgb(var(--page-text));
+}
+
+.chat-nav__link.is-current {
+  background: var(--page-surface);
+  color: rgb(var(--page-text));
+  font-weight: 600;
+}
+
+.chat-nav__toggle > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-nav__chev {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: rgb(var(--page-text-muted));
+  transition: transform 0.18s ease;
+}
+
+.chat-nav__chev.is-open {
+  transform: rotate(180deg);
+}
+
+.chat-nav__sub {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 1px 0 3px 17px;
+  padding-left: 6px;
+  border-left: 1px solid var(--page-divider);
+}
+
+.chat-nav__link--sub {
+  padding: 6px 8px;
+  font-weight: 400;
+  color: rgb(var(--page-text-muted));
 }
 
 .chat-rail__scrim {
@@ -1363,9 +1435,11 @@
    behind it. */
 @media (max-width: 1023px) {
   /* Only a fallback: Chat.jsx measures the shell from the real visual
-     viewport (keyboard included) and writes an inline --chat-h. */
+     viewport (keyboard included) and writes an inline --chat-h. Without the
+     site header the console starts at y=0, so only the notch is kept clear. */
   .chat-page {
-    --chat-h: calc(100svh - 60px - env(safe-area-inset-top));
+    --chat-h: calc(100svh - env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
   }
 
   .chat-top {

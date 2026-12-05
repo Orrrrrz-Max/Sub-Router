@@ -227,6 +227,7 @@ export default function BrandLayout({ variant }) {
   const mobileNavItems = getVisibleNavItems(getHeaderNavItems(siteNavItems), user);
   const userMenuItems = getUserMenuNavItems(siteNavItems, user);
   const isNavActive = (to) => isSiteNavActive(location.pathname, to);
+  const isConsole = location.pathname === '/dashboard';
   const consoleSubpagePrefixes = [
     '/dashboard/overview',
     '/tokens',
@@ -251,10 +252,12 @@ export default function BrandLayout({ variant }) {
 
   return (
     <div className={cfg.root} data-theme={variant}>
-      {variant === 'bai' && <BaiPromoBar />}
-      {site?.announcement && <div className={`${cfg.announcement} break-words`}>{site.announcement}</div>}
+      {/* The console is a full-viewport app surface: no promo strip, no site
+          nav, no footer. Its own rail carries the navigation instead. */}
+      {variant === 'bai' && !isConsole && <BaiPromoBar />}
+      {!isConsole && site?.announcement && <div className={`${cfg.announcement} break-words`}>{site.announcement}</div>}
 
-      {variant === 'bai' ? (
+      {!isConsole && (variant === 'bai' ? (
         <BaiHeader
           navItems={headerNavItems}
           site={site}
@@ -377,7 +380,7 @@ export default function BrandLayout({ variant }) {
             </div>
           )}
         </header>
-      )}
+      ))}
 
       <main className={cfg.main || 'flex-1'}>
         {showDashboardBack && (
@@ -396,7 +399,7 @@ export default function BrandLayout({ variant }) {
         <Outlet />
       </main>
 
-      {variant === 'bai' ? (
+      {!isConsole && (variant === 'bai' ? (
         <BaiFooter navItems={headerNavItems} site={site} siteName={siteName} />
       ) : (
         <footer className={cfg.footer}>
@@ -415,7 +418,7 @@ export default function BrandLayout({ variant }) {
             </div>
           </div>
         </footer>
-      )}
+      ))}
       {/* The console chat owns every pixel of its viewport — the floating
           node rail would sit on top of the composer and the transcript. */}
       {location.pathname !== '/dashboard' && <NodeStatusRail />}

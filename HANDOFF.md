@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 00:18
+最后更新：2026-12-06 00:52
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 
 ---
@@ -55,7 +55,7 @@
 | 路径 | 组件 | 说明 |
 |---|---|---|
 | `/` | `themes/bai/Home.jsx` | 字标打字动画 + 搜索框，提交 → `/dashboard?q=`（只预填，不自动发送） |
-| `/dashboard` | `pages/Chat.jsx` | 对话控制台（AuthGuard 保护，未登录 → `/login`） |
+| `/dashboard` | `pages/Chat.jsx` | 对话控制台（AuthGuard 保护，未登录 → `/login`）。**不渲染站点外壳**：无跑马条/顶栏/页脚/通知浮球，导航在左栏 `ChatNav` |
 | `/dashboard/overview` | `pages/Dashboard.jsx` | 概览：余额、额度、已用、邀请、兑换 |
 | `/register?aff=CODE` | `pages/Register.jsx` | 抓 `aff` → localStorage → 注册带 `aff_code` |
 | `/create` | 已删除 | 2026-12-05 移除，旧链接回落 `/` |
@@ -97,6 +97,16 @@
 - 教训：删 i18n 块时连带吃掉了 `zh` 的闭合 `},`；改完用 node 导入验证 `zh.bai` / `en.bai` 存在、`zh.create === undefined`。
 - 保留：`api/generation.js`（`getApiKey/saveApiKey/generateImage/readImageResult`）仍被 Chat 使用。
 
+### 3.6 控制台去外壳 + 左栏导航（2026-12-06）
+用户诉求：概览/信息一屏看完不必下拉；删页脚；把「首页/服务/开发者」搬到左边；删上方黑色跑马条；**不得改首页**。
+
+- `themes/shared/BrandLayout.jsx`：`isConsole = pathname === '/dashboard'`，命中时跳过 `BaiPromoBar`、`site.announcement`、`BaiHeader`、`BaiFooter`（非 bai 主题的 `<header>`/`<footer>` 两支同样被 `{!isConsole && (...)}` 包住）。其它路由零变化。
+- `components/chat/ChatNav.jsx`（新增）：把 `getVisibleNavItems(getHeaderNavItems(...))` 的结果按 `BaiHeader` 同一规则分组（services=`/pricing,/packages,/apps`，developers=`/docs,/marketplace`，**故意不含 `/dashboard` 自身**），组默认折叠、当前路由所在组自动展开，当前页链接过滤掉。只用既有 i18n 键（`nav.*`、`bai.nav.services|developers`），**未新增 key**（audit 仍 611/14）。
+- `pages/Chat.jsx`：`useSite()` + 上述 navItems memo，在 `.chat-rail__top` 之后渲染 `<ChatNav />`（+18 行）。
+- `styles/chat.css`：`.chat-page` 的 `--chat-h` 回退从 `calc(100svh - 107px)` 改 `100svh`；手机回退 `calc(100svh - env(safe-area-inset-top))` 且 `.chat-page` 加 `padding-top: env(safe-area-inset-top)`（preflight 是 border-box，height 含 padding）。新增 `.chat-nav*` 样式（12.5px 行高 7px/10px、子项左侧 1px 导引线）。
+- `App.jsx`：`NotificationBell` 与既有 `NodeStatusRail` 同规则，`/dashboard` 不渲染（右下角浮球会压输入框，正是截图里那个黑圆＋红点）。
+- 验证：1280×800 与 390×844 下 `document.scrollingElement.scrollHeight === innerHeight`（无下拉）、无 header/promo/footer/bell、`.chat-nav` 4 行（首页/服务/开发者/官方渠道）、展开「服务」得 定价/套餐/应用市场、点「定价」真的跳到 `/pricing` 且那里的顶栏回来了、`/dashboard/overview` 外壳与 7 张卡片原样、console 无 error。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -111,6 +121,9 @@
 10. 想用 `?preview_theme=bai` 时会走 `api.js` 的内置 preview 模型（全部是 chat，没有 image），会干扰生图验证 → 改用 `VITE_FORCE_THEME=bai` + 自己拦截 `/api/dist/*`。
 11. i18n 删除块后必须做结构校验（见 3.5）。
 12. `.bai-burger` 有旧样式残留 `display:grid`，桌面靠文件末尾 `@media(min-width:1024px){display:none}` 覆盖。
+13. `/dashboard` 现在不渲染站点外壳（`BrandLayout` 的 `isConsole`）。以后再加任何全局浮层（客服球、公告、提示条），要么同样按路径跳过，要么进 `ChatNav`，否则会压住输入框。
+14. `chat.css` 的 `--chat-h` 回退值已改成 `100svh`（不再是 `100svh - 107px`）。若哪天把顶栏加回控制台，必须把这个回退值和手机分支一起改回去，否则会多出/少掉 107px。
+15. 左栏导航是 `.chat-nav`，历史列表 `.chat-rail__list` 才是 `flex:1`；别给 `.chat-nav` 加 `flex:1`，否则历史区被挤没。
 
 ## 5. 待办（按优先级）
 
