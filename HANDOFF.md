@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 00:12
+最后更新：2026-12-06 00:18
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 
 ---
@@ -131,8 +131,9 @@
 两条路线：A 用后端原生 `QuotaForInviter/QuotaForInvitee`（1–2 天，抗刷弱）；B 自建奖励事务（3–5 天，推荐“首消后发放 + 封顶 + 赠送额度不可提现”）。
 **先确认后端是否有这两个配置项，再定路线。**
 
-**P3 — Git 未提交**
-`src/pages/Chat.jsx`、`src/styles/chat.css`、`src/lib/`、`chatConsoleTranslations.js`、`LogoWordmark.jsx` 仍是 untracked；`Create.jsx` 是 deleted 未提交。`dist/` 也被跟踪且每次部署都会变脏。
+**P3 — Git 未提交（2026-12-06 00:18 已解决）**
+基线已提交 `0d216b9`（19 files, +4379/−541），工作区干净。以后每轮收工都要 commit（见第 0 节）。
+遗留：`dist/` 仍被 git 跟踪，每次 `npm run deploy` 都会让它变脏。若想摆脱，需 `git rm -r --cached dist` + 写进 `.gitignore`（磁盘文件不动），且 Cloudflare 部署不受影响——**做之前需用户确认**。
 
 ## 6. 验证方法（照做即可）
 
