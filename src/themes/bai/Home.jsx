@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSite } from '../../context/SiteContext';
-import TypedWordmark from './TypedWordmark';
 import DotSphere from './DotSphere';
 import DotMap from './DotMap';
 
@@ -77,7 +76,14 @@ export default function BaiHome() {
       <section className="bai-section bai-hero">
         <div className="bai-hero__center">
           <h1 className="bai-hero__title">
-            <TypedWordmark name={siteName} className="bai-wordmark--hero" />
+            <img
+              src="/wetoken-logo.png"
+              alt={siteName}
+              width={2016}
+              height={526}
+              className="bai-hero__logo"
+              draggable={false}
+            />
           </h1>
 
           <form className="bai-search" onSubmit={submit}>

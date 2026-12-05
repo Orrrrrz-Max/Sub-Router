@@ -523,6 +523,17 @@
   white-space: nowrap;
 }
 
+/* Hand-drawn wordmark. The PNG is background-keyed to transparency, so it sits
+   on the paper colour without a plate behind it. */
+.bai-hero__logo {
+  display: block;
+  width: clamp(176px, 23vw, 304px);
+  height: auto;
+  margin-inline: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
 .bai-search {
   width: 100%;
   max-width: 800px;
