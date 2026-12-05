@@ -55,6 +55,8 @@ import {
   getVisibleNavItems,
 } from '../utils/navigation';
 import ChatNav from '../components/chat/ChatNav';
+import ModelIcon from '../components/chat/modelIcons';
+import { groupByVendor, vendorOf } from '../lib/modelVendors';
 import '../styles/chat.css';
 
 /* ── Image mode ────────────────────────────────────────────────────────────
@@ -315,6 +317,7 @@ export default function Chat() {
   const [model, setModel] = useState(readModel);
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
+  const [modelPane, setModelPane] = useState('');
 
   const [sessions, setSessions] = useState(readSessions);
   const [activeId, setActiveId] = useState(readActive);
@@ -971,6 +974,18 @@ export default function Chat() {
     return pool.filter((m) => String(m.model_name).toLowerCase().includes(q));
   }, [models, modelQuery, imageMode]);
 
+  const modelGroups = useMemo(
+    () => groupByVendor(visibleModels, t('chat.otherModels')),
+    [visibleModels, t],
+  );
+
+  /* Two-pane picker: the left column lists brands, the right one the models of
+     the selected brand. The pane follows the current model unless the operator
+     clicks another brand; a brand filtered out by the search box falls back to
+     the first remaining group. */
+  const activeGroup =
+    modelGroups.find((g) => g.id === modelPane) || modelGroups[0] || null;
+
   const groupedSessions = useMemo(() => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -1029,7 +1044,13 @@ export default function Chat() {
       setModelOpen(false);
       return;
     }
-    setModelPos(placeAbove(modelBoxRef, 320, 10, 'right'));
+    const pool = models.filter(
+      (m) => m.category === (imageMode ? 'image' : 'chat'),
+    );
+    const multiBrand = new Set(pool.map((m) => vendorOf(m.model_name))).size > 1;
+    setModelPos(placeAbove(modelBoxRef, multiBrand ? 452 : 322, 10, 'right'));
+    setModelPane(vendorOf(model || activeModel?.model_name));
+    setModelQuery('');
     setPlusOpen(false);
     setParamOpen(false);
     setModelOpen(true);
@@ -1228,9 +1249,7 @@ export default function Chat() {
             aria-label={t('chat.placeholder')}
             className="chat-box__input"
           />
-        </div>
 
-        <div className="chat-box__foot">
           {imageMode && (
             <div className="chat-params__anchor" ref={paramBoxRef}>
               <button
@@ -1338,6 +1357,11 @@ export default function Chat() {
               aria-expanded={modelOpen}
               title={modelLabel}
             >
+              <ModelIcon
+                vendor={vendorOf(modelLabel)}
+                label={modelLabel}
+                className="model-ico chat-model__pill-ico"
+              />
               <span className="chat-model__pill-name">{modelLabel}</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 chat-model__pill-chev ${modelOpen ? 'is-open' : ''}`}
@@ -1360,26 +1384,72 @@ export default function Chat() {
                     autoFocus
                   />
                 </div>
-                <div className="chat-model__list">
-                  {visibleModels.length === 0 && (
-                    <p className="chat-model__empty">{t('chat.noModel')}</p>
+                <div className="chat-model__cols">
+                  {/* One brand means one column: a lone "Claude" rail would just
+                      be a label for the list next to it. */}
+                  {modelGroups.length > 1 && (
+                    <div className="chat-model__brands">
+                      <div className="chat-model__brand-list">
+                        {modelGroups.map((group) => {
+                          const holdsCurrent = group.models.some(
+                            (m) => m.model_name === model,
+                          );
+                          return (
+                            <button
+                              key={group.id}
+                              type="button"
+                              className={`chat-model__brand ${
+                                group.id === activeGroup?.id ? 'is-open' : ''
+                              }`}
+                              onClick={() => setModelPane(group.id)}
+                            >
+                              <ModelIcon
+                                vendor={group.id}
+                                label={group.label}
+                                className="model-ico chat-model__brand-ico"
+                              />
+                              <span className="chat-model__brand-name">
+                                {group.label}
+                                {holdsCurrent && <i className="chat-model__brand-dot" />}
+                              </span>
+                              <ChevronRight className="h-3.5 w-3.5 chat-model__brand-chev" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
-                  {visibleModels.map((m) => (
-                    <button
-                      key={m.model_name}
-                      type="button"
-                      className={`chat-model__item ${m.model_name === model ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setModel(m.model_name);
-                        setModelOpen(false);
-                        setModelQuery('');
-                        setTimeout(() => areaRef.current?.focus(), 0);
-                      }}
-                    >
-                      <span className="truncate">{m.model_name}</span>
-                      {m.model_name === model && <Check className="h-3.5 w-3.5" />}
-                    </button>
-                  ))}
+
+                  <div className="chat-model__list">
+                    {(activeGroup?.models || []).length === 0 && (
+                      <p className="chat-model__empty">{t('chat.noModel')}</p>
+                    )}
+                    {(activeGroup?.models || []).map((m) => (
+                      <button
+                        key={m.model_name}
+                        type="button"
+                        className={`chat-model__item ${m.model_name === model ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setModel(m.model_name);
+                          setModelOpen(false);
+                          setModelQuery('');
+                          setTimeout(() => areaRef.current?.focus(), 0);
+                        }}
+                      >
+                        <ModelIcon
+                          vendor={vendorOf(m.model_name)}
+                          label={m.model_name}
+                          className="model-ico chat-model__item-ico"
+                        />
+                        <span className="chat-model__item-name truncate">
+                          {m.model_name}
+                        </span>
+                        {m.model_name === model && (
+                          <Check className="h-3.5 w-3.5 chat-model__item-tick" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

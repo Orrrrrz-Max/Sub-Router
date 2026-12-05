@@ -309,32 +309,59 @@
   color: rgb(var(--page-text-muted));
 }
 
+/* Brand mark in front of a model name. Same glyph in the composer pill, the
+   brand column and the model rows; each surface sets its own size. */
+.model-ico {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
+.model-ico--fallback {
+  width: 15px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--page-surface);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: rgb(var(--page-text-secondary));
+}
+
 .chat-model {
   position: relative;
   min-width: 0;
   flex: 0 1 auto;
 }
 
-/* The model picker lives in the composer footer, right of the param pill and
-   left of send. Quiet by default (no border, muted label) so it reads as a
-   setting rather than a button competing with 发送. */
+/* The model picker sits at the right end of the composer, next to send. Quiet
+   by default (no border, muted label) so it reads as a setting rather than a
+   button competing with 发送. */
 .chat-model__pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  max-width: 190px;
-  height: 26px;
-  padding: 0 6px 0 8px;
-  border-radius: 8px;
-  font-size: 11.5px;
-  color: rgb(var(--page-text-muted));
+  gap: 6px;
+  max-width: 210px;
+  height: 30px;
+  padding: 0 6px 0 7px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: rgb(var(--page-text-secondary));
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .chat-model__pill:hover,
 .chat-model__pill.is-open {
   background: var(--page-surface);
-  color: rgb(var(--page-text-secondary));
+  color: rgb(var(--page-text));
+}
+
+.chat-model__pill-ico {
+  width: 16px;
+  height: 16px;
 }
 
 .chat-model__pill-name {
@@ -354,17 +381,31 @@
   transform: rotate(180deg);
 }
 
+/* ── Two-pane picker: brands on the left, their models on the right ──── */
 .chat-model__panel {
   border-radius: 16px;
-  max-height: min(70vh, 420px);
+  max-height: min(72vh, 460px);
   overflow: hidden;
+}
+
+.chat-model__cols {
+  display: flex;
+  align-items: stretch;
+}
+
+.chat-model__brands {
+  flex: 0 0 176px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--page-divider);
 }
 
 .chat-model__search {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 12px;
+  gap: 7px;
+  padding: 9px 10px;
   border-bottom: 1px solid var(--page-divider);
   color: rgb(var(--page-text-muted));
 }
@@ -379,8 +420,71 @@
   color: rgb(var(--page-text));
 }
 
+.chat-model__brand-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.chat-model__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  text-align: left;
+  color: rgb(var(--page-text-secondary));
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.chat-model__brand:hover {
+  background: var(--page-surface);
+  color: rgb(var(--page-text));
+}
+
+.chat-model__brand.is-open {
+  background: var(--page-inset);
+  color: rgb(var(--page-text));
+  font-weight: 600;
+}
+
+.chat-model__brand-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Marks the brand that owns the currently selected model, like the dot in the
+   reference picker. */
+.chat-model__brand-dot {
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.chat-model__brand-chev {
+  flex: none;
+  opacity: 0.4;
+}
+
 .chat-model__list {
-  max-height: 300px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 320px;
   overflow-y: auto;
   padding: 6px;
   display: flex;
@@ -391,7 +495,6 @@
 .chat-model__item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   padding: 8px 9px;
   border-radius: 8px;
@@ -399,6 +502,16 @@
   text-align: left;
   color: rgb(var(--page-text-secondary));
   transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.chat-model__item-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+
+.chat-model__item-tick {
+  flex: none;
 }
 
 .chat-model__item:hover {
@@ -718,9 +831,12 @@
 
 .chat-box {
   border: 1px solid var(--page-input-border);
-  border-radius: 26px;
+  border-radius: 24px;
   background: var(--page-card-bg);
-  padding: 13px 13px 9px;
+  /* One row: 加号 · 输入 · [图片参数] · 模型 · 发送. The composer reads as a
+     single pill, so the padding stays tight and the bottom follows the
+     tallest child (a multi-line draft). */
+  padding: 6px 8px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
@@ -741,20 +857,13 @@
   font-family: inherit;
   font-size: 15px;
   line-height: 1.55;
+  padding: 7px 0;
   max-height: 200px;
   overflow-y: auto;
 }
 
 .chat-box__input::placeholder {
   color: rgb(var(--page-text-muted));
-}
-
-.chat-box__foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  min-height: 28px;
 }
 
 /* Pushes the model pill + send button to the right edge whether or not the
@@ -772,7 +881,9 @@
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: var(--page-surface);
+  /* One step stronger than --page-surface: an idle send button has to read as
+     a control on white, not as a smudge. */
+  background: var(--page-surface-hover);
   color: rgb(var(--page-text-muted));
   transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
 }
@@ -901,7 +1012,7 @@
 .chat-box__row {
   display: flex;
   align-items: flex-end;
-  gap: 4px;
+  gap: 6px;
 }
 
 .chat-box__row .chat-box__input {
@@ -1555,14 +1666,14 @@
      16px is not cosmetic: iOS Safari zooms the whole page when a field
      smaller than 16px takes focus, and never zooms back out. */
   .chat-box {
-    padding: 10px 10px 8px;
+    padding: 6px;
     border-radius: 22px;
   }
 
   .chat-box__input {
     font-size: 16px;
     line-height: 1.5;
-    padding: 3px 2px 0;
+    padding: 8px 2px;
   }
 
   .chat-box__row {
@@ -1574,7 +1685,6 @@
   .chat-plus__btn {
     width: 38px;
     height: 38px;
-    margin-bottom: -2px;
   }
 
   .chat-send {
@@ -1582,17 +1692,26 @@
     height: 38px;
   }
 
-  .chat-box__foot {
-    min-height: 38px;
-    margin-top: 2px;
-    padding-left: 2px;
+  .chat-model__pill {
+    max-width: 30vw;
+    height: 30px;
+    padding: 0 5px 0 6px;
+    font-size: 11.5px;
+    gap: 5px;
   }
 
-  .chat-model__pill {
-    max-width: 40vw;
-    height: 30px;
-    padding: 0 8px;
-    font-size: 12px;
+  .chat-model__pill-ico {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* The two-pane picker keeps its columns on a phone, just narrower. */
+  .chat-model__brands {
+    flex-basis: 42%;
+  }
+
+  .chat-model__panel {
+    max-height: 62vh;
   }
 
   .chat-params__pill {

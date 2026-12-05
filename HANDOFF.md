@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 01:40
+最后更新：2026-12-06 02:05
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 
 ---
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://5350fbea.wetoken-my.pages.dev（2026-12-06 01:38，左栏信息上提 + 余额可点；wetoken.lol 线上入口为 `assets/index-CSoAEl85.js`）
+- 最近一次部署：https://d9e13181.wetoken-my.pages.dev（2026-12-06 02:02，单行输入栏 + 品牌图标 + 两级模型选择；wetoken.lol 线上入口为 `assets/index-DyVRaaZM.js`）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -116,6 +116,17 @@
 - 验证：1280×800 / 1440×720 / 390×844 三种尺寸 `pageScroll=0`、`railScroll=0`、`footBottom ≤ viewportH`；`utils=[概览, API 密钥, 充值]`、`navItems=[首页, 服务, 开发者]`、`balanceHref=/dashboard/overview`、手机 `balanceDisplay=flex` 且宽 68px；console 0 error。
 - 部署：https://5350fbea.wetoken-my.pages.dev（wetoken.lol 入口 `assets/index-CSoAEl85.js`、`Chat-B7nUG7MX.css`，线上 CSS 已含 `chat-rail__utils`）。
 
+### 3.8 单行输入栏 + 品牌图标 + 两级模型选择（2026-12-06 02:0x）
+用户给了两张参考图（b.ai 风格的输入栏、两级模型菜单）：输入栏要收成一条、模型名前要带品牌图标、模型弹层要按厂商分类。
+
+- **输入栏单行化**：删掉 `.chat-box__foot`，`.chat-box__row` 内顺序变为 `加号 → textarea → (生图参数胶囊) → spacer → 模型胶囊 → 发送`；`.chat-box` padding `6px 8px`、圆角 24。生图参数胶囊只在 imageMode 下出现，仍在同一行内（实测 51px 高，不挤压）。手机 `padding:6px`、圆角 22、`.chat-box__input` 16px（iOS 聚焦放大）。
+- **品牌图标**：新增 `components/chat/modelIcons.jsx`（从 @lobehub/icons 取的 24×24 单色路径，`fill=currentColor`，按品牌着色；OpenAI / Kimi / Grok / Midjourney 用 `currentColor` 以适配深色）。图标三处复用：胶囊 16px、品牌栏 15px、模型行 15px。
+- **厂商识别**：新增 `lib/modelVendors.js`：正则从 `model_name` 推品牌（claude/openai/gemini/deepseek/kimi/qwen/glm/grok/mistral/midjourney/doubao），命中不了的归 `other`；`groupByVendor` 按后端模型顺序保留品牌首次出现的位置，不按字母重排。
+- **两级弹层**：搜索框横跨顶部，下面是 `品牌列 | 模型列`（`.chat-model__brands` 176px + `.chat-model__list`）。品牌列带图标、当前品牌选中底色、持有“当前模型”的品牌名后有小圆点；模型列带图标 + 当前模型勾选。点品牌只切换右侧列表，点模型才写入。**只有一个品牌时不渲染品牌列**，弹层宽度同时从 452 收成 322（`toggleModel` 里按 `new Set(pool.map(vendorOf)).size` 判断）。
+- 新增 i18n 键 `chat.otherModels`（zh/en），其它语言回退英文。
+- 验证：1280×820 桌面（胶囊 157×30、图标 #D97757、发送 34px、无滚动）、390×844 与 360×740 手机（胶囊 117/108px、输入框 156/143px、无滚动）、品牌切换切换列表、选模型后胶囊图标与文案同步、搜索 "gpt" 只剩 GPT 一牌两模型、单品牌站点弹层 322px 无品牌列；console 0 error。
+- 部署：https://d9e13181.wetoken-my.pages.dev（线上 `Chat-xk6GKonr.css` 含 `chat-model__brand` / `chat-rail__utils`）。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -135,6 +146,8 @@
 15. 左栏导航是 `.chat-nav`，历史列表 `.chat-rail__list` 才是 `flex:1`；别给 `.chat-nav` 加 `flex:1`，否则历史区被挤没。
 16. 部署依赖 wrangler 的 OAuth 登录态，token 有效期约 24h。过期后 `npm run deploy` 会在上传前报 `In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN`——**这不是代码问题**。修法：`npx wrangler login`（会开浏览器，链接 2 分钟内有效）或预先设置 `CLOUDFLARE_API_TOKEN`。注意 `npm run deploy 2>&1 | tee` 会把失败伪装成 exit 0，看输出末尾的 `[deploy] 失败于`。
 17. **部署产物可能与源码不一致**：2026-12-06 01:00 那次部署上传的是“被回退到无外壳版”的构建——线上 `chat-nav` 计数为 0，而 HEAD 源码里有。根因是两个会话在同一目录互相覆盖：某次整文件写回把 3.6 的改动写掉了，随后 `vite build` 就基于回退版出包。**部署后必须验证产物，而不是验证源码**：`curl -s https://wetoken.lol/ | grep -o 'assets/index-[^"]*\.js'` 得到入口名，与 `grep -o 'assets/index-[^"]*\.js' dist/index.html` 对比；再 `curl` 该 chunk 的 CSS/JS 里 `grep -c 'chat-rail__utils'` 是否为 1。若不一致，说明部署的是旧构建或源码被回退。
+19. 无头浏览器 `page.screenshot()` 默认 `captureBeyondViewport: true`，会改动视口尺寸，React 侧监听 resize 的浮层随即关闭 —— 截图里看到的永远是“弹层消失了”。取证要传 `captureBeyondViewport: false`，且**截图必须是最后一步**（截完再点元素会点空）。这不是产品 bug。
+20. 模型弹层的宽度在 `toggleModel()` 里定（多品牌 452 / 单品牌 322），改品牌栏宽度时要一起改这里，否则右侧列表会被压得只剩几十像素。
 18. 工作区出现“回退型未提交改动”（内容比 HEAD 旧、mtime 还更早）时，**不要 `git checkout -- .`**：先 `git stash push -m "<原因>" -- <文件列表>` 留档，工作区就回到 HEAD，改动仍可从 `git stash list` 取回。2026-12-06 就是这么恢复 3.6 的。
 
 ## 5. 待办（按优先级）
