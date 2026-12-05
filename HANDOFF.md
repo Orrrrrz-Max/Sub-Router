@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 02:10
+最后更新：2026-12-06 02:22
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -14,7 +14,7 @@
 
 ```
 占用：<会话名 / 任务> ｜ 开始：<时间> ｜ 范围：<本轮允许改的路径>
-状态：空闲            ← 收工时必须改回这一行
+占用：overview 压缩 ｜ 开始：2026-12-06 02:12 ｜ 范围：src/pages/Dashboard.jsx, src/styles/（相关 css）
 ```
 
 **开工五步**
@@ -128,6 +128,17 @@
 - 验证：1280×820 桌面（胶囊 157×30、图标 #D97757、发送 34px、无滚动）、390×844 与 360×740 手机（胶囊 117/108px、输入框 156/143px、无滚动）、品牌切换切换列表、选模型后胶囊图标与文案同步、搜索 "gpt" 只剩 GPT 一牌两模型、单品牌站点弹层 322px 无品牌列；console 0 error。
 - 部署：https://d9e13181.wetoken-my.pages.dev（线上 `Chat-xk6GKonr.css` 含 `chat-model__brand` / `chat-rail__utils`）。
 
+### 3.9 概览页压缩为一屏（2026-12-06 02:2x）
+诉求：`/dashboard/overview` 的 7 张卡片压成一屏（2 行网格），邀请/充值收进折叠区，三档 `pageScroll=0`；**不动对话页 `/dashboard`、不动首页**。
+
+- **外壳取舍（关键前提）**：站点外壳固定吃 445px（跑马条 36 + 顶栏 72 + 返回条 54 + 页脚 283），1440×720 下正文只剩 275px，任何 7 卡布局都放不进去。故新增 `src/styles/dashboard.css`，用 `html.wt-overview .bai-footer{display:none}` **只在本路由隐藏页脚**；跑马条/顶栏/返回条保留，离开路由由 `useEffect` 清理，`/pricing` 页脚仍 283px。
+- **第二处 44px**：`index.css` 的 `.theme-page-shell{min-height:calc(100vh - 4rem)}`（656px）是按「顶栏 64 + 页脚」估的；没有页脚时 656+108(跑马条+顶栏)=764 仍溢出，补 `html.wt-overview .theme-page-shell{min-height:0}` 交回 `flex-1`。
+- `pages/Dashboard.jsx` 新结构：标题行（手机竖排，桌面标题左 + 副标题右）→ 4 张指标卡 `grid-cols-2 lg:grid-cols-4`（`px-4 py-3`、数值 `text-2xl`、额度单位 11px，第 4 张用 `&nbsp;` 占位对齐）→ 第二行 `lg:grid-cols-3`（兑换码 1 栏，输入框 `flex-1 items-center` 垂直居中；快捷入口 2 栏，8 个入口改成 `grid sm:grid-cols-3` 胶囊）→ 邀请/充值折叠卡。
+- **折叠区**：`[aria-controls="wt-invite-panel"]` 头部显示「邀请奖励 + 邀请人数/可用奖励 + 佣金率」，展开后原内容（3 个数字、里程碑、邀请链接、划转、提现、奖励明细）全部保留；「去充值」入口移进面板底部，**快捷入口里不再有充值**。`{affLink && ...}` 改为只包住邀请链接块，折叠卡本身无条件渲染（否则没拿到邀请码时充值入口也没了）。
+- 未新增 i18n key（复用 `topup.*` / `dashboard.*` / `nav.topup`），audit 仍 611/14。
+- 实测（puppeteer-core 拦截 `/api/dist/*`，`dist_user_id=1`）：1440×720 / 1280×800 / 390×844 **收起态 `pageScroll=0`**、`overflowX=false`、console 0 error；1440 下三行顶端 230/339/447；手机为 2×2 指标 + 2 列胶囊 + 折叠行，整屏到 726px。展开后桌面面板 631px、手机 687px（**展开态允许滚动**，这是预期）。
+- 构建产物校验（临时目录 `--outDir`，未部署）：`Dashboard-DJyQd7ph.css` 内 3 条 `html.wt-overview*` 规则齐全，`Chat-*.css` 不受影响。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -150,12 +161,14 @@
 18. 工作区出现“回退型未提交改动”（内容比 HEAD 旧、mtime 还更早）时，**不要 `git checkout -- .`**：先 `git stash push -m "<原因>" -- <文件列表>` 留档，工作区就回到 HEAD，改动仍可从 `git stash list` 取回。2026-12-06 就是这么恢复 3.6 的。
 19. 无头浏览器 `page.screenshot()` 默认 `captureBeyondViewport: true`，会改动视口尺寸，React 侧监听 resize 的浮层随即关闭 —— 截图里看到的永远是“弹层消失了”。取证要传 `captureBeyondViewport: false`，且**截图必须是最后一步**（截完再点元素会点空）。这不是产品 bug。
 20. 模型弹层的宽度在 `toggleModel()` 里定（多品牌 452 / 单品牌 322），改品牌栏宽度时要一起改这里，否则右侧列表会被压得只剩几十像素。
+21. 「一屏」类需求先算外壳账再动样式：`/dashboard/overview` 在 bai 主题下固定吃 445px（跑马条 36 + 顶栏 72 + 返回条 54 + 页脚 283），1440×720 只剩 275px 正文，任何 7 卡布局都塞不进。解法是**只在本路由隐藏页脚**（`html.wt-overview .bai-footer`），且必须同时处理 `.theme-page-shell{min-height:calc(100vh - 4rem)}` 的 656px 保底，否则还多 44px 滚动（见 3.9）。
+22. 折叠卡不要用 `{affLink && ...}` 整卡包住：邀请码接口失败时会把同一张卡里的「去充值 / 提现」一起吃掉。条件只包「邀请链接」块，折叠头与充值入口保持无条件渲染。
 
 ## 5. 待办（按优先级）
 
-**P0 — 概览页入口（2026-12-06 01:3x 已解决，见 3.7）**
-余额胶囊现在是链接、手机恢复金额、左栏顶部就有「概览/API 密钥/充值」。若用户仍嫌“概览页要下拉”，下一轮改的是 `/dashboard/overview` 本身（7 张卡片压成 2 行网格 + 邀请/充值折叠），与左栏无关。
-注意 `utils/navigation.js` 的 `userMenuNavItems` 目前仍没有 `/dashboard/overview`（在概览页以外的站点页面里，仍无入口）。
+**P0 — 概览页入口（2026-12-06 02:2x 已完成压缩，见 3.9）**
+概览页本身已压成一屏：7 卡 → 2 行网格 + 邀请/充值折叠，三档 `pageScroll=0`。**代价**：该路由隐藏站点页脚（`.bai-footer`），并解除 `.theme-page-shell` 的 656px 保底——若哪天要恢复页脚，必须同时重算卡片高度（720 下没有余量）。
+遗留：`utils/navigation.js` 的 `userMenuNavItems` 仍没有 `/dashboard/overview`（其它站点页面的用户菜单里仍无入口）。
 
 **P1 — 对话页缺“上传图片提问 / 图生图”**
 删除创作台后，这条能力没有替代入口：Chat 的 `+` 菜单只有生图开关，没有 `<input type=file>`，也没有粘贴图片。
@@ -166,6 +179,7 @@
 缺：注册页输入框、双向发额事务、防刷（自邀/同 IP/邮箱域/幂等/封顶）、奖励展示。
 两条路线：A 用后端原生 `QuotaForInviter/QuotaForInvitee`（1–2 天，抗刷弱）；B 自建奖励事务（3–5 天，推荐“首消后发放 + 封顶 + 赠送额度不可提现”）。
 **先确认后端是否有这两个配置项，再定路线。**
+2026-12-06 02:2x 只读核查结论：**本仓库里查不到，也没有证据表明存在**。`functions/` 只有 `api/[[path]].js` + `v1/[[path]].js` 两个代理（上游 `https://ai.orbitlink.me`），后端源码不在本仓库；`grep -r QuotaForInviter/quota_for_invitee` 只命中本文件本身；线上 `GET /api/dist/site/info`（3904B）不含任何 `invite*/inviter/invitee/quota_for_*` 字段（只有 `allow_sub_dist`、`currency`、`custom_config` 等）。→ 路线 A 无法在本仓库内确认，必须进上游管理后台看「邀请奖励设置」是否有双向赠额项；在那之前按路线 B 设计。
 
 **P3 — Git 未提交（2026-12-06 00:18 已解决）**
 基线已提交 `0d216b9`（19 files, +4379/−541），工作区干净。以后每轮收工都要 commit（见第 0 节）。

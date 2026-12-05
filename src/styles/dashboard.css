@@ -1,0 +1,22 @@
+/* /dashboard/overview —— 一屏概览专用样式
+ *
+ * 为什么隐藏页脚：站点外壳固定吃高 445px（跑马条 36 + 顶栏 72 + 返回条 54 + 页脚 283），
+ * 1440×720 下正文只剩 275px，任何「7 卡 2 行 + 折叠区」都放不进去。
+ * 这一页按「一屏看完」设计，因此路由挂载期间隐藏页脚；跑马条、顶栏、返回条都保留。
+ * 标记由 pages/Dashboard.jsx 的 useEffect 写到 <html> 上，卸载即移除，其它路由零影响。
+ */
+html.wt-overview .bai-footer {
+  display: none;
+}
+
+/* 折叠区展开时允许本页滚动（收起态仍是一屏）。 */
+html.wt-overview {
+  scrollbar-gutter: auto;
+}
+
+/* index.css 给 .theme-page-shell 保底 calc(100vh - 4rem)=656px，那是按「顶栏 64px + 页脚」
+ * 估算的；本页没有页脚，却仍有跑马条 36 + 顶栏 72 = 108px 外壳，
+ * 656 + 108 = 764 > 720，于是多出 44px 滚动。这里交回给 flex-1 决定高度。 */
+html.wt-overview .theme-page-shell {
+  min-height: 0;
+}
