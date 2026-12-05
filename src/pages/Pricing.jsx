@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, LayoutGrid } from "lucide-react";
 import { getSiteModels } from "../api";
+import VendorIcon from "../components/VendorIcon";
+import PackageCarousel from "../components/PackageCarousel";
 import { useCurrency, useSite } from "../context/SiteContext";
 import { getOfficialPrice } from "../utils/officialEquiv";
 import {
@@ -305,6 +307,17 @@ export default function Pricing() {
 
   const enabledModels = models.filter((m) => m.enabled !== false);
 
+  // vendor_icon lives on the model; the vendor list itself carries no mark.
+  const vendorIconMap = useMemo(() => {
+    const map = {};
+    enabledModels.forEach((m) => {
+      if (m.vendor_name && m.vendor_icon && !map[m.vendor_name]) {
+        map[m.vendor_name] = m.vendor_icon;
+      }
+    });
+    return map;
+  }, [enabledModels]);
+
   // Collect vendor names that actually have models
   const availableVendors = useMemo(() => {
     const vendorNames = new Set(
@@ -532,121 +545,25 @@ export default function Pricing() {
       number: channel.channel_index || index + 1,
     });
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="text-center mb-10">
-        <h1 className="text-3xl font-heading font-bold text-page mb-3">
-          {t("pricing.title")}
-        </h1>
-        <p className="text-page-secondary max-w-xl mx-auto">
-          {t("pricing.subtitle")}
-        </p>
-      </div>
-
-      {/* Vendor Filter */}
-      {availableVendors.length > 0 && (
-        <section aria-labelledby="pricing-vendor-filter" className="mb-6">
-          <h2
-            id="pricing-vendor-filter"
-            className="mb-2 text-center text-xs font-semibold uppercase tracking-wide text-page-muted"
-          >
-            {t("pricing.vendor")}
-          </h2>
-          <div className="flex flex-wrap justify-center gap-2">
-            <button
-              onClick={() => setVendor("")}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-all ${
-                !vendor
-                  ? "bg-brand-500 text-white shadow-lg shadow-brand-500/25"
-                  : "glass-sm text-page-secondary hover:text-page hover:bg-page-surface-hover"
-              }`}
-            >
-              {t("pricing.allVendors")}
-            </button>
-            {availableVendors.map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setVendor(v.name)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-all ${
-                  vendor === v.name
-                    ? "bg-brand-500 text-white shadow-lg shadow-brand-500/25"
-                    : "glass-sm text-page-secondary hover:text-page hover:bg-page-surface-hover"
-                }`}
-              >
-                {getVendorLabel(v.name)}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Model Type Filter */}
-      <section aria-labelledby="pricing-type-filter" className="mb-6">
-        <h2
-          id="pricing-type-filter"
-          className="mb-2 text-center text-xs font-semibold uppercase tracking-wide text-page-muted"
-        >
-          {t("pricing.modelType")}
-        </h2>
-        <div className="flex flex-wrap justify-center gap-2">
-          {MODEL_TYPE_OPTIONS.map((option) => (
-            <button
-              key={option.value || "all"}
-              onClick={() => setModelType(option.value)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-all ${
-                modelType === option.value
-                  ? "bg-brand-500 text-white shadow-lg shadow-brand-500/25"
-                  : "glass-sm text-page-secondary hover:text-page hover:bg-page-surface-hover"
-              }`}
-            >
-              {t(option.labelKey)}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* Search */}
-      <div className="max-w-md mx-auto mb-8">
-        <div className="relative">
-          <svg
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-page-muted"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-            />
-          </svg>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="input !pl-10"
-            placeholder={t("pricing.searchPlaceholder")}
-          />
-        </div>
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="text-center py-12 text-page-secondary">
-          {emptyMessage}
-        </div>
-      ) : (
-        <>
+  // Group the visible models by vendor so each block reads as one table.
+  const vendorGroups = useMemo(() => {
+    const map = new Map();
+    filtered.forEach((m) => {
+      const key = m.vendor_name || "";
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(m);
+    });
+    return [...map.entries()].map(([name, models]) => ({
+      key: (name || "other").replace(/[^a-zA-Z0-9]+/g, "-"),
+      label: name ? getVendorLabel(name) : t("pricing.otherVendor"),
+      icon: models.find((m) => m.vendor_icon)?.vendor_icon || "",
+      models,
+    }));
+  }, [filtered, t]);
+  const renderModelList = (list) => (
+    <>
           <div className="space-y-3 lg:hidden">
-            {filtered.map((m, i) => {
+            {list.map((m, i) => {
               const official = getOfficialPrice(m);
               const savings = formatSavings(m, official);
               const channels = Array.isArray(m.channels) ? m.channels : [];
@@ -918,7 +835,7 @@ export default function Pricing() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((m, i) => {
+              {list.map((m, i) => {
                 const official = getOfficialPrice(m);
                 const savings = formatSavings(m, official);
                 const channels = Array.isArray(m.channels) ? m.channels : [];
@@ -1151,7 +1068,152 @@ export default function Pricing() {
             </tbody>
           </table>
           </div>
-        </>
+    </>
+  );
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[50vh]">
+        <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+      <div className="text-center mb-10">
+        <h1 className="text-3xl font-heading font-bold text-page mb-3">
+          {t("pricing.title")}
+        </h1>
+        <p className="text-page-secondary max-w-xl mx-auto">
+          {t("pricing.subtitle")}
+        </p>
+      </div>
+
+      {/* Packages */}
+      <PackageCarousel />
+
+      {/* Vendor Filter */}
+      {availableVendors.length > 0 && (
+        <section aria-labelledby="pricing-vendor-filter" className="mb-8">
+          <h2
+            id="pricing-vendor-filter"
+            className="mb-3 text-center text-xs font-semibold uppercase tracking-wide text-page-muted"
+          >
+            {t("pricing.vendor")}
+          </h2>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              onClick={() => setVendor("")}
+              className={`flex w-20 flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-center transition-all ${
+                !vendor
+                  ? "border-[var(--page-text)] bg-[color:var(--page-select-bg)] text-[var(--page-text)] shadow-sm"
+                  : "border-[var(--page-card-border)] bg-[color:var(--page-card-bg)] text-[var(--page-text-secondary)] hover:border-[var(--page-text)]/30 hover:text-[var(--page-text)]"
+              }`}
+            >
+              <LayoutGrid className="h-[22px] w-[22px]" />
+              <span className="text-[11px] font-medium leading-tight">
+                {t("pricing.allVendors")}
+              </span>
+            </button>
+            {availableVendors.map((v) => (
+              <button
+                key={v.id}
+                onClick={() => setVendor(v.name)}
+                className={`flex w-20 flex-col items-center gap-1.5 rounded-xl border px-2 py-3 text-center transition-all ${
+                  vendor === v.name
+                    ? "border-[var(--page-text)] bg-[color:var(--page-select-bg)] text-[var(--page-text)] shadow-sm"
+                    : "border-[var(--page-card-border)] bg-[color:var(--page-card-bg)] text-[var(--page-text-secondary)] hover:border-[var(--page-text)]/30 hover:text-[var(--page-text)]"
+                }`}
+              >
+                <VendorIcon
+                  icon={vendorIconMap[v.name]}
+                  name={getVendorLabel(v.name)}
+                  size={22}
+                />
+                <span className="text-[11px] font-medium leading-tight">
+                  {getVendorLabel(v.name)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Model Type Filter */}
+      <section aria-labelledby="pricing-type-filter" className="mb-6">
+        <h2
+          id="pricing-type-filter"
+          className="mb-2 text-center text-xs font-semibold uppercase tracking-wide text-page-muted"
+        >
+          {t("pricing.modelType")}
+        </h2>
+        <div className="flex flex-wrap justify-center gap-2">
+          {MODEL_TYPE_OPTIONS.map((option) => (
+            <button
+              key={option.value || "all"}
+              onClick={() => setModelType(option.value)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-all ${
+                modelType === option.value
+                  ? "bg-brand-500 text-white shadow-lg shadow-brand-500/25"
+                  : "glass-sm text-page-secondary hover:text-page hover:bg-page-surface-hover"
+              }`}
+            >
+              {t(option.labelKey)}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Search */}
+      <div className="max-w-md mx-auto mb-8">
+        <div className="relative">
+          <svg
+            className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-page-muted"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+            />
+          </svg>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input !pl-10"
+            placeholder={t("pricing.searchPlaceholder")}
+          />
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="text-center py-12 text-page-secondary">
+          {emptyMessage}
+        </div>
+      ) : (
+        <div className="space-y-12">
+          {vendorGroups.map((group) => (
+            <section key={group.key} aria-labelledby={`vendor-group-${group.key}`}>
+              <header className="mb-4 flex items-center gap-3">
+                <VendorIcon icon={group.icon} name={group.label} size={24} />
+                <h2
+                  id={`vendor-group-${group.key}`}
+                  className="text-lg font-semibold text-page"
+                >
+                  {group.label}
+                </h2>
+                <span className="text-xs text-page-muted">
+                  {t("pricing.modelCount", { count: group.models.length })}
+                </span>
+              </header>
+              {renderModelList(group.models)}
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );
