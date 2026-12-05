@@ -14,7 +14,7 @@
 
 ```
 占用：<会话名 / 任务> ｜ 开始：<时间> ｜ 范围：<本轮允许改的路径>
-状态：空闲            ← 收工时必须改回这一行
+占用：对话页分隔条/底色 + 首页转场恢复 ｜ 开始：2026-12-06 02:47 ｜ 范围：src/pages/Chat.jsx, src/themes/bai/Home.jsx, src/styles/chat.css, src/styles/bai.css, src/index.css
 ```
 
 **开工五步**

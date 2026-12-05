@@ -63,7 +63,11 @@ export default function BaiHome() {
     const value = query.trim();
     const target = value ? `/dashboard?q=${encodeURIComponent(value)}` : '/dashboard';
 
-    if (!value || !user || typeof document.startViewTransition !== 'function') {
+    /* The morph is about the composer, not about what was typed: clicking the
+       arrow on an empty box is the most common way in, and bailing out there
+       is what made the transition look "missing". Only skip it when there is
+       no console to morph into (signed-out users land on /login). */
+    if (!user || typeof document.startViewTransition !== 'function') {
       navigate(target);
       return;
     }

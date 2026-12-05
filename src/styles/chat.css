@@ -12,10 +12,14 @@
      the measured visual viewport. The phone override lives in the 1023 media
      query below. */
   --chat-h: 100svh;
+  /* 暖纸底色（用户 2026-12-06 提供色块，实测 #FFFDF7）。抽成变量，方便整页调深浅；
+     这里写色值而不是覆写 --page-bg：chat.css 里有两处 `color: var(--page-bg)`
+     的深色胶囊文字，覆写变量会把它们一起染成米色。 */
+  --wt-chat-bg: #fffdf7;
   height: var(--chat-h);
   display: flex;
   position: relative;
-  background: var(--page-bg);
+  background: var(--wt-chat-bg);
   color: rgb(var(--page-text));
   font-family: inherit;
   overflow: hidden;
@@ -30,7 +34,7 @@
   border-right: 1px solid var(--page-divider);
   padding: 14px 10px 10px;
   gap: 8px;
-  background: var(--page-bg);
+  background: var(--wt-chat-bg);
 }
 
 .chat-rail__top {
@@ -864,6 +868,20 @@
 
 .chat-box__input::placeholder {
   color: rgb(var(--page-text-muted));
+}
+
+/* 输入框在 Windows / 非整数缩放下 scrollHeight 常年比 clientHeight 多 1px，
+   于是 Chrome 在 textarea 右边缘画一条 6px 圆角滚动条（全局
+   ::-webkit-scrollbar 是 6px，bai 主题 thumb 是 rgba(10,10,10,.18)）——
+   看上去就是输入栏中间一条突兀的灰竖杠（用户 2026-12-06 反馈）。
+   这里只关掉它的视觉，滚轮/键盘仍可滚动超长草稿。 */
+.chat-box__input {
+  scrollbar-width: none;
+}
+
+.chat-box__input::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 /* Pushes the model pill + send button to the right edge whether or not the
