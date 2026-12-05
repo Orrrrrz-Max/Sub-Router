@@ -15,6 +15,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CreditCard,
   Download,
   History,
   ImageOff,
@@ -1429,12 +1430,39 @@ export default function Chat() {
           </button>
         </div>
 
+        {/* Console utilities sit next to "new chat" instead of at the bottom of
+            the rail, so every entry point is visible without scrolling the
+            history. Order: money first, then credentials, then top-up. */}
+        <div className="chat-rail__utils">
+          <Link
+            to="/dashboard/overview"
+            className="chat-rail__link"
+            onClick={() => setRailOpen(false)}
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            {t('chat.overview')}
+          </Link>
+          <Link
+            to="/tokens"
+            className="chat-rail__link"
+            onClick={() => setRailOpen(false)}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            {t('chat.keys')}
+          </Link>
+          <Link
+            to="/topup"
+            className="chat-rail__link"
+            onClick={() => setRailOpen(false)}
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            {t('chat.topup')}
+          </Link>
+        </div>
+
         <ChatNav navItems={railNavItems} />
 
         <div className="chat-rail__list">
-          {sessions.length === 0 && (
-            <p className="chat-rail__empty">{t('chat.railNote')}</p>
-          )}
           {groupedSessions.today.length > 0 && (
             <>
               <p className="chat-rail__group">{t('chat.today')}</p>
@@ -1468,14 +1496,6 @@ export default function Chat() {
         </div>
 
         <div className="chat-rail__foot">
-          <Link to="/dashboard/overview" className="chat-rail__link">
-            <Wallet className="h-3.5 w-3.5" />
-            {t('chat.overview')}
-          </Link>
-          <Link to="/tokens" className="chat-rail__link">
-            <KeyRound className="h-3.5 w-3.5" />
-            {t('chat.keys')}
-          </Link>
           <p className="chat-rail__note">{t('chat.retention')}</p>
         </div>
       </aside>
@@ -1500,11 +1520,12 @@ export default function Chat() {
           </div>
 
           <div className="chat-top__right">
-            <span className="chat-balance">
+            <Link to="/dashboard/overview" className="chat-balance" title={t('chat.overview')}>
               <span className="chat-balance__dot" />
-              {t('chat.balance')} {symbol}
+              <span className="chat-balance__label">{t('chat.balance')}</span>
+              {symbol}
               {balance.toFixed(2)}
-            </span>
+            </Link>
             <button
               type="button"
               className="chat-icon-btn chat-rail-toggle"

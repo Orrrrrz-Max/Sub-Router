@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 01:00
+最后更新：2026-12-06 01:40
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 
 ---
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://b9d0dce8.wetoken-my.pages.dev（2026-12-06 01:00，含控制台去外壳；wetoken.lol 已生效，线上入口为 `assets/index-C9eD4VjS.js`）
+- 最近一次部署：https://5350fbea.wetoken-my.pages.dev（2026-12-06 01:38，左栏信息上提 + 余额可点；wetoken.lol 线上入口为 `assets/index-CSoAEl85.js`）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -107,6 +107,15 @@
 - `App.jsx`：`NotificationBell` 与既有 `NodeStatusRail` 同规则，`/dashboard` 不渲染（右下角浮球会压输入框，正是截图里那个黑圆＋红点）。
 - 验证：1280×800 与 390×844 下 `document.scrollingElement.scrollHeight === innerHeight`（无下拉）、无 header/promo/footer/bell、`.chat-nav` 4 行（首页/服务/开发者/官方渠道）、展开「服务」得 定价/套餐/应用市场、点「定价」真的跳到 `/pricing` 且那里的顶栏回来了、`/dashboard/overview` 外壳与 7 张卡片原样、console 无 error。
 
+### 3.7 控制台左栏信息上提 + 余额可点（2026-12-06 01:3x）
+用户 01:11 再次反馈“是修改这个界面”（截图仍是旧版：黑跑马条 + 站点 header + 页脚）。定位为**部署产物是回退版**（见第 4 节第 17 条），本次在 3.6 基础上继续：
+
+- `Chat.jsx` 左栏：`概览 / API 密钥 / 充值` 从底部 `.chat-rail__foot` 上提到 `.chat-rail__top` 之下（新 `.chat-rail__utils`，`flex:0 0 auto`），三个都是带图标的行；底部只留一行 11px「对话与图片只存在本机，7 天后自动清理」。历史区 `.chat-rail__list` 加 `min-height:0`，仍是唯一可滚动区（`flex:1`）。手机上点任一行会顺带关闭抽屉。
+- 删掉历史为空时的 `.chat-rail__empty`（“对话保存在本机浏览器”）——与底部保留提示语义重复，去掉后左栏只有一条隐私提示。
+- 余额胶囊改为 `<Link to="/dashboard/overview">`，hover 变色；`t('chat.balance')` 包进 `.chat-balance__label`，手机端只隐藏这个词（`display:none`），金额仍显示（26px 高、11px 字）——修掉 3.4 里“手机隐藏余额”的取舍。
+- 验证：1280×800 / 1440×720 / 390×844 三种尺寸 `pageScroll=0`、`railScroll=0`、`footBottom ≤ viewportH`；`utils=[概览, API 密钥, 充值]`、`navItems=[首页, 服务, 开发者]`、`balanceHref=/dashboard/overview`、手机 `balanceDisplay=flex` 且宽 68px；console 0 error。
+- 部署：https://5350fbea.wetoken-my.pages.dev（wetoken.lol 入口 `assets/index-CSoAEl85.js`、`Chat-B7nUG7MX.css`，线上 CSS 已含 `chat-rail__utils`）。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -125,15 +134,14 @@
 14. `chat.css` 的 `--chat-h` 回退值已改成 `100svh`（不再是 `100svh - 107px`）。若哪天把顶栏加回控制台，必须把这个回退值和手机分支一起改回去，否则会多出/少掉 107px。
 15. 左栏导航是 `.chat-nav`，历史列表 `.chat-rail__list` 才是 `flex:1`；别给 `.chat-nav` 加 `flex:1`，否则历史区被挤没。
 16. 部署依赖 wrangler 的 OAuth 登录态，token 有效期约 24h。过期后 `npm run deploy` 会在上传前报 `In a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN`——**这不是代码问题**。修法：`npx wrangler login`（会开浏览器，链接 2 分钟内有效）或预先设置 `CLOUDFLARE_API_TOKEN`。注意 `npm run deploy 2>&1 | tee` 会把失败伪装成 exit 0，看输出末尾的 `[deploy] 失败于`。
+17. **部署产物可能与源码不一致**：2026-12-06 01:00 那次部署上传的是“被回退到无外壳版”的构建——线上 `chat-nav` 计数为 0，而 HEAD 源码里有。根因是两个会话在同一目录互相覆盖：某次整文件写回把 3.6 的改动写掉了，随后 `vite build` 就基于回退版出包。**部署后必须验证产物，而不是验证源码**：`curl -s https://wetoken.lol/ | grep -o 'assets/index-[^"]*\.js'` 得到入口名，与 `grep -o 'assets/index-[^"]*\.js' dist/index.html` 对比；再 `curl` 该 chunk 的 CSS/JS 里 `grep -c 'chat-rail__utils'` 是否为 1。若不一致，说明部署的是旧构建或源码被回退。
+18. 工作区出现“回退型未提交改动”（内容比 HEAD 旧、mtime 还更早）时，**不要 `git checkout -- .`**：先 `git stash push -m "<原因>" -- <文件列表>` 留档，工作区就回到 HEAD，改动仍可从 `git stash list` 取回。2026-12-06 就是这么恢复 3.6 的。
 
 ## 5. 待办（按优先级）
 
-**P0 — 概览页入口（用户 2026-12-06 提出）**
-现象：用户觉得“显示余额的界面不见了”。实际 `/dashboard/overview` 完好，但入口太深。
-- 桌面：只能从对话页左栏底部「概览」进；顶栏「余额 ¥xx」胶囊只是展示，不可点。
-- 手机：余额胶囊被 `display:none` 隐藏，入口只在左上抽屉底部。
-建议改法（待用户确认范围）：余额胶囊变 `<Link to="/dashboard/overview">`；手机恢复紧凑余额；用户菜单补「概览」。
-注意 `utils/navigation.js` 的 `userMenuNavItems` 目前没有 `/dashboard/overview`。
+**P0 — 概览页入口（2026-12-06 01:3x 已解决，见 3.7）**
+余额胶囊现在是链接、手机恢复金额、左栏顶部就有「概览/API 密钥/充值」。若用户仍嫌“概览页要下拉”，下一轮改的是 `/dashboard/overview` 本身（7 张卡片压成 2 行网格 + 邀请/充值折叠），与左栏无关。
+注意 `utils/navigation.js` 的 `userMenuNavItems` 目前仍没有 `/dashboard/overview`（在概览页以外的站点页面里，仍无入口）。
 
 **P1 — 对话页缺“上传图片提问 / 图生图”**
 删除创作台后，这条能力没有替代入口：Chat 的 `+` 菜单只有生图开关，没有 `<input type=file>`，也没有粘贴图片。
