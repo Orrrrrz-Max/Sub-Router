@@ -7,10 +7,10 @@ import {
   Copy,
   KeyRound,
   Layers3,
-  MoreHorizontal,
   Plus,
   ShieldCheck,
   Sparkles,
+  Table2,
   WalletCards,
 } from 'lucide-react';
 import {
@@ -863,13 +863,17 @@ export default function Tokens({ embedded = false }) {
         {/* Vendor Category Sections */}
         {hasGroups && Object.entries(groupedByVendor).map(([vendor, groups]) => (
           <div key={vendor} className="mt-6">
-            <div className="flex items-center gap-2 mb-3">
+            <div className="mb-3 flex items-center gap-2">
               <h2 className="text-base font-semibold text-page">{vendor}</h2>
-              <span className="text-[11px] text-page-muted bg-page-surface px-2 py-0.5 rounded-full">
+              <span className="rounded-full bg-page-surface px-2 py-0.5 text-[11px] text-page-muted">
                 {groups.length} {t('tokens.groupCount')}
               </span>
             </div>
-            <div className="space-y-2">
+            {/* Cards, not rows: a full-width row spent 70% of its width on empty
+                space, so the useful facts (models, routes, settlement rate) are
+                now laid out on the card itself and the pricing table moved
+                behind a labelled button in the top-right corner. */}
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {groups.map((group) => (
                 <KeyGroupCard
                   key={group.id}
@@ -1866,24 +1870,58 @@ function TokenControlFields({
 function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
   const tags = parseTags(group.tags);
   const isUnavailable = group.is_unavailable;
-  const priceDiscount = Number(group.price_discount || 1);
+  const priceDiscount = Number(group.price_discount || 0);
+  const hasDiscount = priceDiscount > 0 && priceDiscount < 1;
+  /* Both limits are stored as comma-joined lists. An empty value means the
+     group is not narrowed down at all, which is a fact worth printing — not a
+     blank cell. */
+  const countList = (value) =>
+    String(value || '')
+      .split(',')
+      .filter((entry) => entry.trim()).length;
+  const modelCount = countList(group.model_limits);
+  const routeCount = countList(group.subrouter_providers);
 
   return (
-    <div
-      className={`group glass-sm relative overflow-hidden rounded-2xl p-4 transition-all ${
+    <article
+      role={isUnavailable ? undefined : 'button'}
+      tabIndex={isUnavailable ? undefined : 0}
+      onClick={() => !isUnavailable && onSelect(group)}
+      onKeyDown={(event) => {
+        if (isUnavailable) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onSelect(group);
+        }
+      }}
+      className={`group glass-sm relative flex h-full flex-col rounded-2xl p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
         isUnavailable
           ? 'opacity-65'
           : 'cursor-pointer hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-lg hover:shadow-brand-500/5'
       }`}
-      onClick={() => !isUnavailable && onSelect(group)}
     >
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/10 text-brand-500">
           <Layers3 className="h-4 w-4" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate text-sm font-bold text-page">{group.name}</span>
+          <div className="flex items-start justify-between gap-2">
+            <p className="min-w-0 line-clamp-2 text-sm font-bold leading-5 text-page">{group.name}</p>
+            <button
+              type="button"
+              title={t('tokens.viewGroupPricing')}
+              aria-label={t('tokens.viewGroupPricing')}
+              onClick={(event) => {
+                event.stopPropagation();
+                onViewPricing(group);
+              }}
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-page-divider px-2 text-[11px] font-semibold text-page-secondary transition-colors hover:border-brand-500/40 hover:text-brand-500"
+            >
+              <Table2 className="h-3 w-3" />
+              {t('tokens.groupDetail')}
+            </button>
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {group.is_recommended && (
               <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-500">
                 {t('tokens.recommended')}
@@ -1894,35 +1932,55 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
                 {t('tokens.unavailable')}
               </span>
             )}
+            {group.discount_label && (
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                {group.discount_label}
+              </span>
+            )}
+            {group.rmb_per_usd > 0 && (
+              <span className="rounded-full bg-page-surface px-2 py-0.5 text-[10px] font-semibold text-page-secondary">
+                {group.rmb_per_usd} {t('tokens.rmbPerUsd')}
+              </span>
+            )}
+            {tags.map((tag, i) => (
+              <span key={i} className="rounded-full bg-page-surface px-2 py-0.5 text-[10px] font-medium text-page-secondary">
+                {tag}
+              </span>
+            ))}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {group.rmb_per_usd > 0 && <span className="text-xs font-semibold text-page">{group.rmb_per_usd} {t('tokens.rmbPerUsd')}</span>}
-            {group.discount_label && <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{group.discount_label}</span>}
-            {priceDiscount > 0 && priceDiscount < 1 && <span className="rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-bold text-violet-500">{t('tokens.groupSettlementDiscount', { discount: priceDiscount.toFixed(2) })}</span>}
-            {tags.map((tag, i) => <span key={i} className="rounded-full bg-page-surface px-2 py-0.5 text-[10px] font-medium text-page-secondary">{tag}</span>)}
-          </div>
-          {group.description && <p className="mt-2 line-clamp-2 text-xs leading-5 text-page-muted">{group.description}</p>}
         </div>
-        <button
-          type="button"
-          title={t('tokens.viewGroupPricing')}
-          aria-label={t('tokens.viewGroupPricing')}
-          onClick={(event) => {
-            event.stopPropagation();
-            onViewPricing(group);
-          }}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-page-muted transition-colors hover:bg-page-surface-hover hover:text-page"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
       </div>
+
+      <p className="mt-3 min-h-10 line-clamp-2 text-xs leading-5 text-page-muted">{group.description}</p>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-page-divider pt-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold leading-5 text-page">
+            {modelCount || t('tokens.groupMetaUnlimited')}
+          </p>
+          <p className="mt-0.5 text-[10px] font-medium text-page-muted">{t('tokens.groupMetaModels')}</p>
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold leading-5 text-page">
+            {routeCount || t('tokens.groupMetaUnlimited')}
+          </p>
+          <p className="mt-0.5 text-[10px] font-medium text-page-muted">{t('tokens.groupMetaRoutes')}</p>
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold leading-5 text-page">
+            {hasDiscount ? `×${priceDiscount.toFixed(2)}` : t('tokens.groupMetaStandard')}
+          </p>
+          <p className="mt-0.5 text-[10px] font-medium text-page-muted">{t('tokens.groupMetaDiscount')}</p>
+        </div>
+      </div>
+
       {!isUnavailable && (
-        <div className="mt-4 flex items-center justify-between border-t border-page-divider pt-3 text-xs font-bold text-brand-500">
+        <div className="mt-auto flex items-center justify-between border-t border-page-divider pt-3 text-xs font-bold text-brand-500">
           <span>{t('tokens.create')}</span>
           <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
         </div>
       )}
-    </div>
+    </article>
   );
 }
 

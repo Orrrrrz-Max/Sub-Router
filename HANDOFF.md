@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 17:1x
+最后更新：2026-12-06 19:2x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -13,7 +13,7 @@
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
 ```
-状态：空闲            ← 收工时必须改回这一行
+占用：api-key-cards ｜ 开始：2026-12-06 19:1x ｜ 范围：src/pages/Tokens.jsx, src/i18n/locales/zh.json, src/i18n/locales/en.json, HANDOFF.md
 ```
 
 **开工五步**
@@ -207,6 +207,17 @@
 
 
 
+### 3.16 API 面板：分组从长条改成卡片 + 右上角「详情」看参考价（2026-12-06 19:1x）
+**症状**：`/tokens`（及对话页 `?view=keys`）里每个分组是一条满宽长条，一行只放得下名称、两个标签和描述，右侧 70% 是空的；点开参考价的入口是灰底「…」图标，几乎看不出能点。
+
+- 列表容器：`space-y-2` → `grid gap-3 md:grid-cols-2 xl:grid-cols-3`（手机单列 358px，1280 面板三列 315px，1440 面板 368px）。
+- 卡片结构：图标 + 名称（`line-clamp-2`）+ 徽标行（推荐/暂不可用/`discount_label`/美元价/标签）→ 描述（`min-h-10` 两行占位，保证同行卡片高度一致）→ 三项统计（可用模型 / 可用线路 / 结算折扣，`grid-cols-3`，值 14px 粗体 + 10px 灰标签）→ `mt-auto` 的「创建 →」页脚（补 `border-t`，卡片再高也贴底对齐）。
+- **有效信息来自后端已有字段**，不需要额外请求：`model_limits`（逗号列表 → 数量，空 = 不限）、`subrouter_providers`（同上 → 线路数）、`price_discount`（<1 显示 `×0.70`，1/0 显示「标准价」）。不展示商家名，与参考价弹窗「不展示商家名称」的口径一致。
+- 详情入口：右上角由 `…` 图标换成带文字的胶囊按钮（`Table2` + 「详情」），`stopPropagation` 后调用原有的 `openGroupPricing` → `GroupPricingModal`（模型 / 定价方式 / 参考输入价 / 输出 / 缓存读写 / 线路），逻辑没重写。
+- 卡片本身仍是创建入口：`role="button"` + `tabIndex` + Enter/Space 键支持（内层有按钮，不能套 `<button>`），点卡片 → 原有 `openCreateFromGroup`（名称预填分组名）。
+- 去重：徽标行原先有「优惠设置 × 0.70」紫色胶囊，与底部「结算折扣 ×0.70」重复，已删掉胶囊，折扣只在统计位出现一次。
+- i18n 新增 6 键 × 14 语言：`tokens.groupDetail / groupMetaModels / groupMetaRoutes / groupMetaDiscount / groupMetaUnlimited / groupMetaStandard`。
+- 验证：1280×800 与 1440×720 面板 `pageScroll=0`、`overflowX=false`；三列等宽（314.66/314.67/314.66）且同行等高；「详情」弹出参考价表（标题「<分组名> · 分组参考价」，2 行数据、7 列表头）；点卡片弹出创建框且名称预填；390 单列、`bodyScroll` 5119 由面板内部滚动；console 0 error；i18n 611/14；`vite build` 通过。
 
 ## 4. 必须遵守的坑（都踩过）
 
@@ -246,6 +257,7 @@
 34. 图表刻度「均匀分布」≠「对齐网格线」：`justify-content:space-between` 排的是文本盒，首尾标签会各偏半个 `line-height`（168px 图上约 5px，肉眼可见）。刻度要 `position:absolute` + `top:calc(pad + (100% - pad*2) * ratio)` + `translateY(-50%)`。
 35. SVG 用 `preserveAspectRatio="none"` 拉伸时，**图内文字会被横向拉伸**，轴标签必须放在 SVG 外面（用 flex 列与 SVG 并排），再用同样的内边距对齐。
 36. **React key 不能和 DOM id 共用 slug**。`vendorGroups` 曾经把两者都算成 `name.replace(/[^a-zA-Z0-9]+/g,'-')`，中文厂商名全塌成 `"-"`：key 重复后 React 认不出新旧分组，筛选到只剩一家时旧 section 不卸载（线上表现为「点 A 厂商看到 B 厂商的模型」）。key 用原始名称，id 用 `encodeURIComponent`，两件事分开。
+37. **整卡可点 + 卡内还有按钮时，外层不能用 `<button>`**（HTML 不允许按钮嵌套，浏览器会拆分 DOM，点击行为错乱）。外层用 `<div role="button" tabIndex={0}>` 自己处理 Enter/Space，内层按钮 `event.stopPropagation()`。想让同一行卡片等高且页脚对齐：grid item 默认 stretch → 卡片 `flex h-full flex-col`，描述给 `min-h`，页脚 `mt-auto`。
 
 ## 5. 待办（按优先级）
 
