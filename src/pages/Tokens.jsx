@@ -1862,17 +1862,11 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
   const tags = parseTags(group.tags);
   const isUnavailable = group.is_unavailable;
   const vendorMark = vendorMarkFor(group.vendor_category);
-  const priceDiscount = Number(group.price_discount || 0);
-  const hasDiscount = priceDiscount > 0 && priceDiscount < 1;
-  /* Both limits are stored as comma-joined lists. An empty value means the
-     group is not narrowed down at all, which is a fact worth printing — not a
-     blank cell. */
-  const countList = (value) =>
-    String(value || '')
-      .split(',')
-      .filter((entry) => entry.trim()).length;
-  const modelCount = countList(group.model_limits);
-  const routeCount = countList(group.subrouter_providers);
+  /* Limits are comma-joined lists; an empty one means the group is not
+     narrowed down, which is worth printing as "unlimited" rather than blank. */
+  const modelCount = String(group.model_limits || '')
+    .split(',')
+    .filter((entry) => entry.trim()).length;
 
   return (
     <article
@@ -1886,19 +1880,31 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
           onSelect(group);
         }
       }}
-      className={`group glass-sm relative flex h-full flex-col rounded-2xl p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
+      className={`group glass-sm relative flex h-full flex-col rounded-xl p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
         isUnavailable
           ? 'opacity-65'
           : 'cursor-pointer hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-lg hover:shadow-brand-500/5'
       }`}
     >
-      <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-500/10 text-brand-500">
-          <Layers3 className="h-4 w-4" />
-        </div>
+      <div className="flex items-center gap-2.5">
+        {/* The icon slot next to the name carries the vendor mark; the generic
+            layer glyph stays only for groups without a vendor category. */}
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-page-divider bg-page-surface text-page">
+          {vendorMark ? (
+            <VendorIcon
+              icon={vendorMark}
+              name={group.vendor_category || group.name}
+              size={20}
+            />
+          ) : (
+            <Layers3 className="h-4 w-4 text-page-secondary" />
+          )}
+        </span>
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 line-clamp-2 text-sm font-bold leading-5 text-page">{group.name}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-sm font-bold leading-5 text-page" title={group.name}>
+              {group.name}
+            </p>
             <button
               type="button"
               title={t('tokens.viewGroupPricing')}
@@ -1907,48 +1913,35 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
                 event.stopPropagation();
                 onViewPricing(group);
               }}
-              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-page-divider px-2 text-[11px] font-semibold text-page-secondary transition-colors hover:border-brand-500/40 hover:text-brand-500"
+              className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-page-divider px-1.5 text-[10px] font-semibold text-page-secondary transition-colors hover:border-brand-500/40 hover:text-brand-500"
             >
               <Table2 className="h-3 w-3" />
               {t('tokens.groupDetail')}
             </button>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <div className="mt-1 flex flex-wrap items-center gap-1">
             {group.vendor_category && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-page-divider py-0.5 pl-1 pr-2 text-[10px] font-semibold uppercase tracking-wide text-page-muted">
-                {vendorMark && (
-                  <VendorIcon
-                    icon={vendorMark}
-                    name={group.vendor_category}
-                    size={14}
-                    className="shrink-0 text-page-secondary"
-                  />
-                )}
+              <span className="inline-flex max-w-full items-center truncate rounded-full border border-page-divider px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-page-muted">
                 {group.vendor_category}
               </span>
             )}
             {group.is_recommended && (
-              <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-500">
+              <span className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-500">
                 {t('tokens.recommended')}
               </span>
             )}
             {isUnavailable && (
-              <span className="inline-flex items-center rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold text-red-500">
+              <span className="inline-flex items-center rounded-full bg-red-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-red-500">
                 {t('tokens.unavailable')}
               </span>
             )}
-            {group.discount_label && (
-              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                {group.discount_label}
-              </span>
-            )}
             {group.rmb_per_usd > 0 && (
-              <span className="rounded-full bg-page-surface px-2 py-0.5 text-[10px] font-semibold text-page-secondary">
+              <span className="rounded-full bg-page-surface px-1.5 py-0.5 text-[10px] font-semibold text-page-secondary">
                 {group.rmb_per_usd} {t('tokens.rmbPerUsd')}
               </span>
             )}
             {tags.map((tag, i) => (
-              <span key={i} className="rounded-full bg-page-surface px-2 py-0.5 text-[10px] font-medium text-page-secondary">
+              <span key={i} className="rounded-full bg-page-surface px-1.5 py-0.5 text-[10px] font-medium text-page-secondary">
                 {tag}
               </span>
             ))}
@@ -1956,35 +1949,25 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
         </div>
       </div>
 
-      <p className="mt-3 min-h-10 line-clamp-2 text-xs leading-5 text-page-muted">{group.description}</p>
-
-      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-page-divider pt-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold leading-5 text-page">
-            {modelCount || t('tokens.groupMetaUnlimited')}
-          </p>
-          <p className="mt-0.5 text-[10px] font-medium text-page-muted">{t('tokens.groupMetaModels')}</p>
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold leading-5 text-page">
-            {routeCount || t('tokens.groupMetaUnlimited')}
-          </p>
-          <p className="mt-0.5 text-[10px] font-medium text-page-muted">{t('tokens.groupMetaRoutes')}</p>
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold leading-5 text-page">
-            {hasDiscount ? `×${priceDiscount.toFixed(2)}` : t('tokens.groupMetaStandard')}
-          </p>
-          <p className="mt-0.5 text-[10px] font-medium text-page-muted">{t('tokens.groupMetaDiscount')}</p>
-        </div>
-      </div>
-
-      {!isUnavailable && (
-        <div className="mt-auto flex items-center justify-between border-t border-page-divider pt-3 text-xs font-bold text-brand-500">
-          <span>{t('tokens.create')}</span>
-          <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-        </div>
+      {group.description && (
+        <p className="mt-2 line-clamp-1 text-xs leading-5 text-page-muted" title={group.description}>
+          {group.description}
+        </p>
       )}
+
+      <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+        <span className="truncate text-[11px] font-medium text-page-muted">
+          {modelCount
+            ? `${modelCount} ${t('tokens.groupMetaModels')}`
+            : t('tokens.groupMetaUnlimited')}
+        </span>
+        {!isUnavailable && (
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-brand-500">
+            {t('tokens.create')}
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+          </span>
+        )}
+      </div>
     </article>
   );
 }

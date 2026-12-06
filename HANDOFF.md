@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://f3d833e9.wetoken-my.pages.dev（2026-12-07 01:2x，分组卡片加厂商图标；线上入口 `assets/index-h4pfFV1k.js`，与 `dist/index.html` 一致；`Tokens-BfSESVSJ.js` 线上 200 且含 WorkBuddy / Meta / XiaomiMiMo / Hunyuan / Mistral；wetoken.lol 已同步并线上复验 16/17 图标）
+- 最近一次部署：https://df152eb2.wetoken-my.pages.dev（2026-12-07 01:5x，分组卡片改紧凑、厂商图标挪到名称左侧；线上入口 `assets/index-DvWY_Yc-.js`，与 `dist/index.html` 一致；`Tokens-C21PaGqt.js` 线上 200 且 `h-9 w-9` 图标槽存在、`groupMetaRoutes` / 可用线路 计数为 0；wetoken.lol 已同步并线上复验）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -298,6 +298,18 @@
 - 部署：https://f3d833e9.wetoken-my.pages.dev，入口 `assets/index-h4pfFV1k.js`（wetoken.lol 已同步）；`Tokens-BfSESVSJ.js` 中 5 个新品牌名各出现 1 次。
 - 未做：`图像生成` 这类空 `vendor_category` 的分组没有图标（不猜）；`modelVendors.js` 里的 mistral/midjourney 图标只在 `VendorIcon` 注册了 Mistral，模型选择器尚未使用。
 
+### 3.24 分组卡片改紧凑 + 图标挪到名称左侧（2026-12-07 01:5x）
+**起因**：用户「名字左边不是有个放图标的位置吗，放在那啊，并且我希望你再把卡片缩小一些，现在太大了，下拉太长了，你可以不用写可用线路和折扣价」。
+
+- 图标移位：卡片头部的 36px 图标槽（原 `Layers3` 通用图标）改为承载厂商 logo（`vendorMarkFor()` → `VendorIcon` 20px）；无 `vendor_category` 的分组仍回落到 `Layers3`。厂商胶囊只剩文字，省掉一份重复的图标。
+- 尺寸：`p-4` → `p-3`、`rounded-2xl` → `rounded-xl`、图标槽 `h-10 w-10` → `h-9 w-9`、名称 `line-clamp-2` → `truncate`（带 `title`）、“详情”按钮 `h-6/px-2/text-[11px]` → `h-5/px-1.5/text-[10px]`、胶囊 `px-2` → `px-1.5`。
+- 删掉两块内容：① 三列统计（可用模型 / **可用线路** / **结算折扣**）整块移除，`modelCount` 缩成页脚左侧一行「12 可用模型」；② 徽标行里的 `discount_label`（折扣价）一并去掉。说明文字从 2 行（`min-h-10`）压成 1 行（`line-clamp-1`，带 `title`）。
+- 页脚合并：「N 可用模型」+「创建 →」同一行、`mt-auto` 顶到底，去掉两条 `border-t`。
+- i18n：删 `tokens.groupMetaRoutes` / `groupMetaDiscount` / `groupMetaStandard` 三键 ×14 语言（`groupMetaModels`、`groupMetaUnlimited` 保留）。`tokens.groupPricingAvailableLines`（参考价弹窗里的「可用线路」表头）不动。
+- 验证：本地 + 线上 mock（真实 17 分组），卡片高度 **124px（有说明）/ 96px（无说明）**，此前是三列统计 + 两行说明；1440 三列 / 1160 两列 / 390 一列，横向溢出 0；每张分组卡图标槽内均有 svg；`可用线路` / `结算折扣` 在分组区文本中均为 false；console 0 error。
+- 部署：https://df152eb2.wetoken-my.pages.dev，入口 `assets/index-DvWY_Yc-.js`（wetoken.lol 已同步）；`Tokens-C21PaGqt.js` 90,976 字节，`groupMetaRoutes` / 可用线路 计数为 0。
+- 备注：`可用线路` 这一串在主包 `index-*.js` 里仍有 1 次命中，来自 `tokens.groupPricingAvailableLines`（参考价弹窗表头）与 `officialKeyMaxDiscountHint` 的句子，属正常残留，不是被删的卡片列。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -344,6 +356,7 @@
 42. **「界面能改」≠「后端会存」**。给一个开关做 UI 之前，先用两个不同取值打真实接口，从响应头 / 账单 / 渠道指纹确认差异；只验证「请求体把字段带上了」远远不够——字段可能被服务端归一化或直接忽略。本次 5 条优先级阶梯的请求体一直是对的（mock 也验过），但两把首位不同的 key 走出完全相同的路由（同 `objective`、同 replica、同价位），说明 UI 一直在做无效承诺。反过来，能观测的证据往往藏在响应头：`x-si-route-objective` / `x-si-buyer-cost-micro` / `routing.serving_pipereplica` 就是这次定性的关键。
 43. **功能被证伪时，删掉比「只读展示」更好**。确认某个控件不生效后，别退化成灰掉的只读版——一块看得见、改不了的列表比原来更碍眼，用户只会更烦；保留字段说明（标题 + 一句解释）也算承诺，未做 A/B 的因果不要写进文案。这次直接整块移除，只留真正能点的「价格排序方式」，表单反而更紧凑（弹窗高度降、1440 下滚动余量从 38px 降到 15px）。
 
+44. **「小巧」是把每一行都减掉，不是把字号调小**。分组卡片原来 5 段式（图标行 / 胶囊行 / 两行说明 / 三列统计 / 页脚）——真正的省空间手段是删段：三列统计并成页脚一行、说明两行压成一行、去掉两条分隔线、padding 16→12，卡片高度直接砍掉近一半（现在 124px，此前是三列统计 + 两行说明），信息只少了两项用户明说不要的。图标要放在「名字左边本来留着的槽」里，别新开一个位置：槽里换成 logo 后，原来的厂商胶囊就必须去掉图标，否则同一个标志在一张卡上出现两次。
 ## 5. 待办（按优先级）
 
 **P1.5 — 用后端 `vendor_name` 取代正则分组（2026-12-06 11:xx 发现，未做）**
