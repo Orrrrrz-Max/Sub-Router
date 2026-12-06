@@ -41,7 +41,7 @@ const searchCountOf = (log) => {
 
 const formatTokens = (value) => Number(value || 0).toLocaleString();
 
-export default function UsagePanel() {
+export default function UsagePanel({ onTopup }) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { symbol, rate } = useCurrency();
@@ -120,11 +120,12 @@ export default function UsagePanel() {
   const monthSpendQuota = months ? Number(months[now.getMonth()] || 0) : 0;
 
   /* Credits are integers, money is not: dividing by 500000 and multiplying by
-     the rate leaves float dust (0.19000000000000005). Small amounts keep four
-     decimals so a single cheap request does not read as 0.00. */
+     the rate leaves float dust (0.19000000000000005). Sub-cent amounts keep
+     four decimals so a cheap request does not read as 0.00; the rest is money
+     and shows cents. */
   const money = (value) => {
     const amount = ((Number(value) || 0) / Q) * rate;
-    const digits = amount > 0 && amount < 1 ? 4 : 2;
+    const digits = amount > 0 && amount < 0.01 ? 4 : 2;
     return `${symbol}${amount.toFixed(digits)}`;
   };
   const moneyFixed = (value) =>
@@ -132,17 +133,19 @@ export default function UsagePanel() {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  /* Curve geometry: four gridlines, a polyline through twelve points, and a
-     baseline. The vertical band is inset so a peak month does not paint its
-     dot on the viewBox edge, where it would be clipped in half. */
+  /* Curve geometry: five gridlines (0 / 25 / 50 / 75 / 100 %), a polyline
+     through twelve points, and a baseline. The vertical band is inset so a peak
+     month does not paint its dot on the viewBox edge, where it would be clipped
+     in half. The tick gutter outside the SVG reuses padY so the labels sit on
+     the gridlines. */
   const chart = useMemo(() => {
     const series = months || Array.from({ length: 12 }, () => 0);
     const peak = Math.max(...series, 0);
     const ceiling = peak > 0 ? peak : 1;
     const width = 600;
-    const height = 150;
+    const height = 168;
     const padX = 6;
-    const padY = 8;
+    const padY = 9;
     const stepX = (width - padX * 2) / 11;
     const innerHeight = height - padY * 2;
     const points = series.map((value, index) => {
@@ -151,8 +154,38 @@ export default function UsagePanel() {
       const y = height - padY - ratio * innerHeight;
       return { x, y, value };
     });
-    return { series, peak, points, width, height, stepX, padX, innerHeight, padY };
+    return {
+      series,
+      peak,
+      ceiling,
+      points,
+      width,
+      height,
+      stepX,
+      padX,
+      innerHeight,
+      padY,
+      /* Ticks are positioned against their gridline, not distributed by flex:
+         equal spacing would drift half a line-height off at both ends. */
+      ticks: [0, 0.25, 0.5, 0.75, 1].map((fromTop) => ({
+        fromTop,
+        value: ceiling * (1 - fromTop),
+      })),
+    };
   }, [months]);
+
+  /* Axis tick text is a label, not an amount: every tick shares the precision
+     of the top tick, so the gutter reads 1.40 / 1.05 / 0.70 / 0.35 / 0.00
+     instead of mixing 1.4 with 0.714. */
+  const tickDigits = (() => {
+    const top = ((chart.ceiling || 0) / Q) * rate;
+    if (top >= 100) return 0;
+    if (top >= 10) return 1;
+    if (top >= 1) return 2;
+    return 3;
+  })();
+  const tickMoney = (value) =>
+    `${symbol}${(((Number(value) || 0) / Q) * rate).toFixed(tickDigits)}`;
 
   const formatTime = (timestamp) => {
     if (!timestamp) return '-';
@@ -176,14 +209,24 @@ export default function UsagePanel() {
     <div className="chat-usage">
       <div className="chat-usage__cards">
         <article className="chat-usage__card">
-          <p className="chat-usage__label">{t('chat.usageBalance', { defaultValue: '积分余额' })}</p>
+          <p className="chat-usage__label">
+            {t('chat.usageBalance', { defaultValue: '余额' })}
+          </p>
           <div className="chat-usage__value-row">
-            <span className="chat-usage__value">{quota.toLocaleString()}</span>
-            <Link to="/topup" className="chat-usage__upgrade">
-              {t('chat.usageUpgrade', { defaultValue: '升级' })}
-            </Link>
+            <span className="chat-usage__value">{moneyFixed(quota)}</span>
+            {onTopup ? (
+              <button type="button" className="chat-usage__upgrade" onClick={onTopup}>
+                {t('chat.usageUpgrade', { defaultValue: '充值' })}
+              </button>
+            ) : (
+              <Link to="/topup" className="chat-usage__upgrade">
+                {t('chat.usageUpgrade', { defaultValue: '充值' })}
+              </Link>
+            )}
           </div>
-          <p className="chat-usage__hint">{moneyFixed(quota)}</p>
+          <p className="chat-usage__hint">
+            {t('chat.usageBalanceHint', { defaultValue: '全部模型通用余额' })}
+          </p>
         </article>
 
         <article className="chat-usage__card">
@@ -209,49 +252,65 @@ export default function UsagePanel() {
           {t('chat.usageMonthly', { defaultValue: '每月用量' })}
         </h2>
         <div className="chat-usage__chart">
-          <svg
-            viewBox={`0 0 ${chart.width} ${chart.height}`}
-            className="chat-usage__plot"
-            role="img"
-            aria-label={t('chat.usageMonthly', { defaultValue: '每月用量' })}
-            preserveAspectRatio="none"
-          >
-            {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-              const y = chart.height - chart.padY - ratio * chart.innerHeight;
-              return (
-                <line
-                  key={ratio}
-                  x1="0"
-                  x2={chart.width}
-                  y1={y}
-                  y2={y}
-                  className="chat-usage__grid"
-                />
-              );
-            })}
-            <polyline
-              className="chat-usage__line"
-              points={chart.points.map((p) => `${p.x},${p.y}`).join(' ')}
-            />
-            {chart.points.map((point, index) => (
-              <circle
-                key={index}
-                cx={point.x}
-                cy={point.y}
-                r={months && point.value > 0 ? 2.6 : 0}
-                className="chat-usage__dot"
-              />
-            ))}
-          </svg>
-          <div className="chat-usage__axis">
-            {Array.from({ length: 12 }, (_, index) => (
-              <span key={index}>
-                {t('chat.usageMonthShort', {
-                  defaultValue: '{{month}}月',
-                  month: index + 1,
+          <div className="chat-usage__plot-wrap">
+            <div className="chat-usage__yaxis" aria-hidden="true">
+              {chart.ticks.map((tick) => (
+                <span
+                  key={tick.fromTop}
+                  style={{
+                    top: `calc(var(--usage-pad-y) + (100% - var(--usage-pad-y) * 2) * ${tick.fromTop})`,
+                  }}
+                >
+                  {tickMoney(tick.value)}
+                </span>
+              ))}
+            </div>
+            <div className="chat-usage__plot-area">
+              <svg
+                viewBox={`0 0 ${chart.width} ${chart.height}`}
+                className="chat-usage__plot"
+                role="img"
+                aria-label={t('chat.usageMonthly', { defaultValue: '每月用量' })}
+                preserveAspectRatio="none"
+              >
+                {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+                  const y = chart.height - chart.padY - ratio * chart.innerHeight;
+                  return (
+                    <line
+                      key={ratio}
+                      x1="0"
+                      x2={chart.width}
+                      y1={y}
+                      y2={y}
+                      className="chat-usage__grid"
+                    />
+                  );
                 })}
-              </span>
-            ))}
+                <polyline
+                  className="chat-usage__line"
+                  points={chart.points.map((p) => `${p.x},${p.y}`).join(' ')}
+                />
+                {chart.points.map((point, index) => (
+                  <circle
+                    key={index}
+                    cx={point.x}
+                    cy={point.y}
+                    r={months && point.value > 0 ? 2.6 : 0}
+                    className="chat-usage__dot"
+                  />
+                ))}
+              </svg>
+              <div className="chat-usage__axis">
+                {Array.from({ length: 12 }, (_, index) => (
+                  <span key={index}>
+                    {t('chat.usageMonthShort', {
+                      defaultValue: '{{month}}月',
+                      month: index + 1,
+                    })}
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>

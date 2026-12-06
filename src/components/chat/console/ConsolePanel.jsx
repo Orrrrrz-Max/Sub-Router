@@ -5,9 +5,9 @@ import React from 'react';
    page keeps one header pattern (title + note + optional actions) and one
    scrolling body. The body is the only scroll container: the rail and the
    console frame stay put, exactly like the transcript column. */
-export default function ConsolePanel({ title, note, actions, children }) {
+export default function ConsolePanel({ title, note, actions, centered = false, children }) {
   return (
-    <div className="chat-panel">
+    <div className={`chat-panel${centered ? ' is-centered' : ''}`}>
       <header className="chat-panel__head">
         <div className="chat-panel__heading">
           <h1 className="chat-panel__title">{title}</h1>

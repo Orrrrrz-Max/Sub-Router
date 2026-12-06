@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 12:1x
+最后更新：2026-12-06 16:2x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -13,7 +13,7 @@
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
 ```
-状态：空闲            ← 收工时必须改回这一行
+占用：usage-balance ｜ 开始：2026-12-06 16:1x ｜ 范围：src/components/chat/console/UsagePanel.jsx, src/components/chat/console/ConsolePanel.jsx, src/pages/Chat.jsx, src/styles/chat.css, src/i18n/chatConsoleTranslations.js, HANDOFF.md
 ```
 
 **开工五步**
@@ -186,6 +186,15 @@
 - 未做：左栏没有「记忆 / 模型银行」（用户截图里有，但文字需求只列了五项，未确认）；概览页 `/dashboard/overview` 不再是左栏入口，只能从用户菜单或直接访问。
 - 部署：手动三步（第 1 节 / 坑 24）→ https://5ee5874e.wetoken-my.pages.dev。产物校验：线上入口 `assets/index-BKwmRXBe.js` 与本地一致，`Chat-CtYlT0ZI.js` 的 `chat-rail__menu` 计数 1、`Chat-D68W6-T4.css` 的 `chat-panel__body` 计数 1；`Tokens` / `Pricing` / `Topup` 各自独立 chunk（lazy 生效）。
 
+### 3.14 用量面板：余额显示金额 + 内容居中铺开（2026-12-06 16:2x）
+诉求（截图 `b.ai/usage`）：**不要以积分形态显示，直接显示余额**；**不要全挤在左边，要铺开**。
+
+- 余额卡：主数值由 `quota.toLocaleString()`（积分整数）换成 `moneyFixed(quota)`；标签「余额」；右侧按钮「升级」→「充值」，改成 `onTopup` 回调（`Chat` 传 `() => openView('topup')`），点击后仍在 `/dashboard` 内切面板——不再用 `<Link to="/topup">` 跳出 console（无回调时保留 Link 兜底）。副行提示改为「全部模型通用余额」。
+- 「积分明细 / 积分消耗」→「消费明细 / 消费」；`money()` 的 4 位小数阈值从 `<1` 收紧到 `<0.01`（原来 `¥0.2100` 太噪）。
+- 布局：`.chat-usage` 从 `max-width:880px` 左对齐改为 `width:100%; max-width:1080px; margin:0 auto`，卡片 477/533px 两列、图表与表格铺满整列；`ConsolePanel` 新增 `centered` 开关（只有用量信息传），`.chat-panel.is-centered .chat-panel__head` 用 `max-width:1124px`（= 1080 + 左右各 22 的 body padding）居中，标题与第一张卡左边缘精确对齐（实测 290/290、314/314）。其它四个面板仍是左对齐 880。
+- 图表加纵轴刻度：5 条网格线各配一个金额标签；刻度放在 **SVG 之外**（`preserveAspectRatio="none"` 会把 SVG 内文字横向拉伸，见坑 35），用绝对定位 + `calc` 对齐（坑 34），精度按顶值统一（1.40 / 1.05 / 0.70 / 0.35 / 0.00）。
+- 验证：1280×800 / 1440×900 / 1440×720 / 390×844 四档 `pageScroll=0`、`overflowX=false`；1440 下内容 1080 宽（左 314、右 1394，两侧各余 46，真正居中）；刻度中心与网格线逐条重合（320/357/395/432/470）；点「充值」→ `?view=topup`、`.is-active` 变「充值」、路径仍是 `/dashboard`；手机单列卡片、表格横向滚动；console 0 error；i18n 611/14；`vite build` 通过。
+
 
 
 ## 4. 必须遵守的坑（都踩过）
@@ -223,6 +232,8 @@
 31. 验证脚本里拦 mock 只能按 **pathname** 匹配（`new URL(url).pathname.startsWith('/api/')`）。用 `url.includes('/api/')` 会把 `src/api/generation.js` 一起回成 JSON，浏览器报 `Failed to fetch dynamically imported module` + `MIME type application/json`，看起来像 Vite 编译失败，实际是拦截器误伤。
 32. `table` 的 min-content 宽度不受 `width:100%` 约束：列一多就会溢出容器，容器上的 `overflow:hidden` 会把最右列直接裁掉（没有横向滚动条）。窄容器里放宽表必须 `overflow-x:auto`，或在 embedded 场景调低表格的 `min-width`（3.13 用的是 `chat-pricing-embedded` 把 1320 降到 1040）。
 33. credits→金额不要直接 `(quota/Q)*rate` 拼字符串：`48000/500000*7` 会得到 `0.6720000000000001`。统一收口到 `toFixed`，小额（<1）留 4 位、其余 2 位。
+34. 图表刻度「均匀分布」≠「对齐网格线」：`justify-content:space-between` 排的是文本盒，首尾标签会各偏半个 `line-height`（168px 图上约 5px，肉眼可见）。刻度要 `position:absolute` + `top:calc(pad + (100% - pad*2) * ratio)` + `translateY(-50%)`。
+35. SVG 用 `preserveAspectRatio="none"` 拉伸时，**图内文字会被横向拉伸**，轴标签必须放在 SVG 外面（用 flex 列与 SVG 并排），再用同样的内边距对齐。
 
 ## 5. 待办（按优先级）
 

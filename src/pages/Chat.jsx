@@ -1694,12 +1694,13 @@ export default function Chat() {
           >
             {view === 'usage' && (
               <ConsolePanel
+                centered
                 title={t('chat.usageTitle', { defaultValue: '用量信息' })}
                 note={t('chat.usageNote', {
                   defaultValue: '余额、每月消耗与每一笔计费明细',
                 })}
               >
-                <UsagePanel />
+                <UsagePanel onTopup={() => openView('topup')} />
               </ConsolePanel>
             )}
 
