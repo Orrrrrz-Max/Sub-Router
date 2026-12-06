@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 03:18
+最后更新：2026-12-06 11:14
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -14,7 +14,7 @@
 
 ```
 占用：<会话名 / 任务> ｜ 开始：<时间> ｜ 范围：<本轮允许改的路径>
-状态：空闲            ← 收工时必须改回这一行
+占用：模型弹层按厂商版本倒序排序 ｜ 开始：2026-12-06 10:58 ｜ 范围：src/lib/modelVendors.js, src/pages/Chat.jsx（若需）, HANDOFF.md
 ```
 
 **开工五步**
@@ -47,7 +47,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://02774ad2.wetoken-my.pages.dev（2026-12-06 03:1x，生图参数胶囊归位 + 窄屏折行；wetoken.lol 线上入口为 `assets/index-BP7977c7.js`，与 `dist/index.html` 一致）
+- 最近一次部署：https://d0cdb08d.wetoken-my.pages.dev（2026-12-06 11:1x，模型弹层按厂商版本倒序 + 品牌列固定顺序；线上入口 `assets/index-sKzsudmv.js`，与 `dist/index.html` 一致）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -122,7 +122,7 @@
 
 - **输入栏单行化**：删掉 `.chat-box__foot`，`.chat-box__row` 内顺序变为 `加号 → textarea → (生图参数胶囊) → spacer → 模型胶囊 → 发送`；`.chat-box` padding `6px 8px`、圆角 24。生图参数胶囊只在 imageMode 下出现，仍在同一行内（实测 51px 高，不挤压）。手机 `padding:6px`、圆角 22、`.chat-box__input` 16px（iOS 聚焦放大）。**2026-12-06 03:1x 顺序已改为 `加号 → 胶囊 → textarea → …`，窄屏还会折行，见 3.11。**
 - **品牌图标**：新增 `components/chat/modelIcons.jsx`（从 @lobehub/icons 取的 24×24 单色路径，`fill=currentColor`，按品牌着色；OpenAI / Kimi / Grok / Midjourney 用 `currentColor` 以适配深色）。图标三处复用：胶囊 16px、品牌栏 15px、模型行 15px。
-- **厂商识别**：新增 `lib/modelVendors.js`：正则从 `model_name` 推品牌（claude/openai/gemini/deepseek/kimi/qwen/glm/grok/mistral/midjourney/doubao），命中不了的归 `other`；`groupByVendor` 按后端模型顺序保留品牌首次出现的位置，不按字母重排。
+- **厂商识别**：新增 `lib/modelVendors.js`：正则从 `model_name` 推品牌（claude/openai/gemini/deepseek/kimi/qwen/glm/grok/mistral/midjourney/doubao），命中不了的归 `other`。**品牌列顺序 2026-12-06 11:1x 起固定**（见 3.12），不再按后端首次出现位置。
 - **两级弹层**：搜索框横跨顶部，下面是 `品牌列 | 模型列`（`.chat-model__brands` 176px + `.chat-model__list`）。品牌列带图标、当前品牌选中底色、持有“当前模型”的品牌名后有小圆点；模型列带图标 + 当前模型勾选。点品牌只切换右侧列表，点模型才写入。**只有一个品牌时不渲染品牌列**，弹层宽度同时从 452 收成 322（`toggleModel` 里按 `new Set(pool.map(vendorOf)).size` 判断）。
 - 新增 i18n 键 `chat.otherModels`（zh/en），其它语言回退英文。
 - 验证：1280×820 桌面（胶囊 157×30、图标 #D97757、发送 34px、无滚动）、390×844 与 360×740 手机（胶囊 117/108px、输入框 156/143px、无滚动）、品牌切换切换列表、选模型后胶囊图标与文案同步、搜索 "gpt" 只剩 GPT 一牌两模型、单品牌站点弹层 322px 无品牌列；console 0 error。
@@ -160,6 +160,17 @@
 - 实测：1280×800 胶囊 x=417（加号右沿 411 + 间距 6，占输入栏 15% 宽度）；390×844 与 360×740 折两行、`rowScrollWidth == rowWidth`、`overlapModelSend=false`、textarea 150/126px、`pageScroll=0`、console 0 error；桌面浮层 y=94、390 手机 y=86、360 手机 y=40，全部在视口内。
 - 部署：https://02774ad2.wetoken-my.pages.dev（线上入口 `assets/index-BP7977c7.js`，与 `dist/index.html` 一致；`Chat-DrkiIOgA.css` 含 `order:-1` / `flex-wrap:wrap` / `min(56vh,420px)`；线上产物实测转场触发 1 次）。
 
+### 3.12 模型弹层按厂商自己的顺序排（2026-12-06 11:xx）
+诉求：模型列表原来是后端随机顺序，要按「每个厂商自己的排序」从上往下排（示例：ChatGPT 是 6.2 Sol → 6.2 Astra → 6.1 Terra → 6.1 Sol → 6 Astra → 6 Sol → 6 Luna → 5.6 Sol → 5.6 Terra）。
+
+- 改动只在 `src/lib/modelVendors.js`（`Chat.jsx` 一行没动：列表渲染 `activeGroup.models`，排序做在 `groupByVendor` 里）：新增 `sortModelsForVendor` / `parseName`，`groupByVendor` 变成「品牌固定顺序 → 品牌内排序」。
+- **四段比较**：① 代次倒序（`6.2 > 6.1 > 6 > 5.6`，多段数字按段比较，`5.10 > 5.2 > 5.1`）；② 有手工记录发布序的按表（`GENERATION_ORDER`，目前只有 openai 的 6.2 / 6.1 / 6 / 5.6）；③ 档位阶梯 `VARIANT_LADDER`（GPT: sol>astra>terra>luna>pro>o>mini；Claude: opus>sonnet>fable>haiku；Gemini: ultra>pro>flash-lite>flash；Qwen: max>plus>turbo>flash…）；④ 构建日期倒序（`0731`/`1017`/`20251001`）→ 词数少的优先 → 名字升序兜底。**没有档位词的「原版」排在同档变体前面**（`gpt-5.4` 先于 `gpt-5.4-mini`），但带 preview/uncensored/abliterated/nsfw/proxy/cloud/build 或 `27b` 这类标签的一律沉到后面。
+- **品牌列固定顺序**：`BRAND_ORDER` = GPT → Claude → Gemini → Grok → DeepSeek → Qwen → Kimi → GLM → 豆包 → Mistral → Midjourney → 其他（其他永远最后，上游新增的品牌落在「其他」之前）。理由：后端返回的品牌顺序本身是随机的，之前「按首次出现」等于没排。
+- **为什么 GPT 需要手工表**：OpenAI 同一代内是按发布先后排的（6.1 Terra 早于 6.1 Sol，而 6.2 是 Sol 早于 Astra），单一档位阶梯无法同时满足；公开接口不返回发布日期，只能把见过的代次记进表。**新代次出现时先看官方模型选择器再补表**，没有记录的代次自动退回档位阶梯。
+- 验证（真实 182 个模型，`/api/dist/site/models` 全量喂给 dev 与线上）：GPT 顺序与用户给的截图逐行一致（只多出 `gpt-6-astra-pro` 紧跟 `gpt-6-astra`）；Claude 5.5 opus>sonnet>haiku；Gemini 4-argon/carbon/hydrogen/neon 后接 3.8…；边界用例 5.10/5.2、`4-10` vs `4-6`、`0731` 不当作 minor、大小写混写、空数组、无数字名、幂等/不改入参全部通过；线上点击 GPT 品牌列表正确、点选 `gpt-6.1-sol` 后胶囊同步、console 0 error。
+- 部署：https://d0cdb08d.wetoken-my.pages.dev（线上入口 `assets/index-sKzsudmv.js`；真实后端数据下渲染顺序与本地一致）。
+- 发现但未动：后端 `/api/dist/site/models` 已为每条模型带 `vendor_name`（OpenAI/Anthropic/Google/阿里巴巴/智谱/字节跳动/MiniMax/快手…，33 条为空），比正则分组更准；换成它会多出 MiniMax/讯飞/快手/百度 等品牌，需要先补 `modelIcons.jsx` 的图标与配色，故留作后续（见第 5 节）。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -190,8 +201,13 @@
 26. 输入栏横向塞不下时，别只靠 `flex-shrink`：`.chat-model` 是 `flex:0 1 auto;min-width:0`，会被压到 44px，但它里面的 `.chat-model__pill`（`max-width:46vw`）不跟着缩，直接**溢出压住发送按钮**。要么给容器裁切，要么让父级折行（3.11 选了折行）。
 27. `flex-wrap` 折行是按 **flex-basis** 判的，不是最终宽度：textarea 的 basis 是 `auto`（≈占位文案宽），留着它会把发送按钮挤到第三行。折行场景必须 `flex:1 1 0`。
 28. `bottom` 定位的浮层（参数面板）会随输入栏变高而整体上移：胶囊折到上排后输入栏 54→86px，360×740 上浮层顶端被顶出屏幕 6px。上限要带视口项（现为 `min(56vh,420px)`）。
+29. 模型版本号三种写法混在一起，解析要一次写对：`claude-opus-4-8`（连字符=次版本）、`gpt-6.2-sol`（点）、`qwen3.7-max`（字母带数字）。四个必须处理的反例：`4-10` 不能只吃一位数字（否则 4.10 排到 4.6 后面）、`0731`/`20251001` 是构建日期不是次版本、`gpt-4o` 的 `o` 要当档位词（否则 4o-mini 反超 4o）、`gpt-image-2-4K` 的 `4k` 是分辨率不是版本。
+30. 模型排序不要指望「一个档位阶梯通吃」：同一代内厂商按发布先后排（OpenAI 6.1 Terra 早于 6.1 Sol，6.2 却 Sol 早于 Astra），单一阶梯必然对不上。留 `GENERATION_ORDER` 手工表按代覆盖，新代次上线时照官方选择器补一行。
 
 ## 5. 待办（按优先级）
+
+**P1.5 — 用后端 `vendor_name` 取代正则分组（2026-12-06 11:xx 发现，未做）**
+`/api/dist/site/models` 每条已带 `vendor_name`（OpenAI 35 / Google 27 / Anthropic 20 / DeepSeek 13 / 智谱 13 / 阿里巴巴 11 / xAI 8 / Moonshot 7 / MiniMax 7 / 快手 4 / 讯飞 3 / 字节 1，另有 33 条为空）与 `vendor_icon` 名。换成它可以拆掉现在混在「其他模型」里的 MiniMax / 讯飞 / 快手 / 百度 / 腾讯。前置条件：`components/chat/modelIcons.jsx` 得补这些品牌的图标与配色，否则落回「其」字兜底图标；空 `vendor_name` 的 33 条仍要回落正则。
 
 **P0 — 概览页入口（2026-12-06 02:2x 已完成压缩，见 3.9）**
 概览页本身已压成一屏：7 卡 → 2 行网格 + 邀请/充值折叠，三档 `pageScroll=0`。**代价**：该路由隐藏站点页脚（`.bai-footer`），并解除 `.theme-page-shell` 的 656px 保底——若哪天要恢复页脚，必须同时重算卡片高度（720 下没有余量）。
