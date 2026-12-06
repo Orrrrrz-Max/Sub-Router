@@ -13,9 +13,7 @@
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
 ```
-状态：占用            ← 收工时必须改回这一行
-任务：分组卡片厂商图标｜开始：2026-12-07 01:15
-路径：src/pages/Tokens.jsx, src/components/VendorIcon.jsx, src/lib/vendorMarks.js, src/components/vendor-icons/*
+状态：空闲            ← 收工时必须改回这一行
 ```
 
 **开工五步**
