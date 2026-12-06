@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 16:2x
+最后更新：2026-12-06 17:1x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://ee49447d.wetoken-my.pages.dev（2026-12-06 16:3x，用量面板余额改金额 + 居中铺开 + 纵轴刻度；线上入口 `assets/index-D6uhBwhy.js`，与 `dist/index.html` 一致；`Chat-CbLjCOP2.js` 含「全部模型通用余额」，`Chat-B8C9-t9D.css` 含 `chat-usage__yaxis`；wetoken.lol 已同步）
+- 最近一次部署：https://1c572a5d.wetoken-my.pages.dev（2026-12-06 17:1x，模型广场厂商筛选串组修复 + 注册邀请码；线上入口 `assets/index-DJ31CNnD.js`，与 `dist/index.html` 一致；`Pricing-BLhMnYqd.js` 含 `vendor-group-` 新 key/id 逻辑；wetoken.lol 已同步，12 个厂商 chip 实测各自只出 1 组）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -195,6 +195,17 @@
 - 图表加纵轴刻度：5 条网格线各配一个金额标签；刻度放在 **SVG 之外**（`preserveAspectRatio="none"` 会把 SVG 内文字横向拉伸，见坑 35），用绝对定位 + `calc` 对齐（坑 34），精度按顶值统一（1.40 / 1.05 / 0.70 / 0.35 / 0.00）。
 - 验证：1280×800 / 1440×900 / 1440×720 / 390×844 四档 `pageScroll=0`、`overflowX=false`；1440 下内容 1080 宽（左 314、右 1394，两侧各余 46，真正居中）；刻度中心与网格线逐条重合（320/357/395/432/470）；点「充值」→ `?view=topup`、`.is-active` 变「充值」、路径仍是 `/dashboard`；手机单列卡片、表格横向滚动；console 0 error；i18n 611/14；`vite build` 通过。
 
+### 3.15 模型广场「点图标却出现别家模型」修复 + 注册邀请码（2026-12-06 17:0x）
+**症状**：在模型广场点厂商图标，结果列表里混着别的厂商（点「阿里巴巴」仍能看到智谱/讯飞/快手的表格）。
+
+- 根因：`vendorGroups` 的 **React key 和 aria id 用同一个 slug**（`name.replace(/[^a-zA-Z0-9]+/g, "-")`）。中文厂商名整串非 ASCII，全被压成 `"-"` → 同一轮里出现多个 key=`-` 的 section。React 用 key 做 reconciliation，重复 key 时无法判断谁该卸载，于是过滤到只剩 1 家时，上一轮的其它 section 仍留在 DOM 里（线上实测：点 5 个中文厂商后可见 5 个分组，行数全对但厂商全错）。
+- 修复：`key` 用原始 `vendor_name`（天然唯一，无 vendor 时 `other`）；`id` / `aria-labelledby` 改用 `encodeURIComponent(name)` 生成唯一标识（`%E9%98%BF...` 合法 id）。两者拆开是重点：**key 管 diff，id 管无障碍，不能共用一个 slug**（坑 36）。
+- 顺手修图标口径：`vendorIconMap` 改为以 `site/models` 返回的 `vendors[].icon` 为准（一厂商一图标），模型的 `vendor_icon` 只在厂商列表没有该家时兜底；分组标题图标和筛选按钮图标现在同源，不会再出现「按钮是 A 的图标、分组是 B 的图标」。
+- 验证（mock 5 厂商 + 1 条无厂商）：逐个点 chip，分组数恒为 1、行数与该厂商模型数一致、`aria-labelledby` 全唯一、console 0 error；「全部」= 6 组（OpenAI/智谱/阿里巴巴/讯飞/快手/其他）。
+- **注册邀请码**：注册页新增「邀请码（选填）」输入框（此前只能靠 `?aff=` 链接带码，聊天里发一串码没法用）。`?aff=` 预填 → localStorage 持久化 → 手填值优先；提交仍走 `aff_code`（实测 POST body `{"username":"newbie01","password":"...","aff_code":"LINK77"}`）。邀请面板新增「我的邀请码」卡：纯码展示 + 一键复制（与邀请链接并列）。
+- **能力边界（写清楚，避免下次重做）**：用户要的「双方各得 1 元」**无法由前端实现**。余额只能后端写；本仓库 `functions/` 只有两个上游代理（`ai.orbitlink.me`），`site/info`（实测 3904B）没有任何 `invite*/reward/quota_for_*` 字段，`register` 只收 `aff_code`，`aff_dashboard` 只有返佣账本。可用的原生奖励只有两处，全在管理后台：①`invite_milestone_rules` + `invite_milestone_enabled`（邀请 N 人给邀请人 `reward_amount`，前端已按真实字段渲染），②新用户注册赠送额度（对所有新用户生效，不区分是否被邀请）。→ 想要「邀请人 +1 元」可配里程碑规则；「受邀人 +1 元」必须后端在注册时加额度。
+
+
 
 
 ## 4. 必须遵守的坑（都踩过）
@@ -234,6 +245,7 @@
 33. credits→金额不要直接 `(quota/Q)*rate` 拼字符串：`48000/500000*7` 会得到 `0.6720000000000001`。统一收口到 `toFixed`，小额（<1）留 4 位、其余 2 位。
 34. 图表刻度「均匀分布」≠「对齐网格线」：`justify-content:space-between` 排的是文本盒，首尾标签会各偏半个 `line-height`（168px 图上约 5px，肉眼可见）。刻度要 `position:absolute` + `top:calc(pad + (100% - pad*2) * ratio)` + `translateY(-50%)`。
 35. SVG 用 `preserveAspectRatio="none"` 拉伸时，**图内文字会被横向拉伸**，轴标签必须放在 SVG 外面（用 flex 列与 SVG 并排），再用同样的内边距对齐。
+36. **React key 不能和 DOM id 共用 slug**。`vendorGroups` 曾经把两者都算成 `name.replace(/[^a-zA-Z0-9]+/g,'-')`，中文厂商名全塌成 `"-"`：key 重复后 React 认不出新旧分组，筛选到只剩一家时旧 section 不卸载（线上表现为「点 A 厂商看到 B 厂商的模型」）。key 用原始名称，id 用 `encodeURIComponent`，两件事分开。
 
 ## 5. 待办（按优先级）
 
@@ -248,12 +260,10 @@
 删除创作台后，这条能力没有替代入口：Chat 的 `+` 菜单只有生图开关，没有 `<input type=file>`，也没有粘贴图片。
 若要补齐：在 `.chat-box__row` 加入上传按钮 + 缩略图预览，发送时把图片放进消息 `images`（`imageStore` 已有 blob 存储能力），走 vision/chat completions 的多模态消息体。
 
-**P2 — 邀请双向赠额（只做了可行性论证，未实现）**
+**P2 — 邀请双向赠额（前端机制已就绪，发放仍缺后端）**
 现有底座：`/api/dist/aff` 发邀请码，`/api/dist/aff_dashboard` 有邀请统计，`aff_transfer` 有返佣账本；注册页抓 `?aff=` 并提交 `aff_code`。
-缺：注册页输入框、双向发额事务、防刷（自邀/同 IP/邮箱域/幂等/封顶）、奖励展示。
-两条路线：A 用后端原生 `QuotaForInviter/QuotaForInvitee`（1–2 天，抗刷弱）；B 自建奖励事务（3–5 天，推荐“首消后发放 + 封顶 + 赠送额度不可提现”）。
-**先确认后端是否有这两个配置项，再定路线。**
-2026-12-06 02:2x 只读核查结论：**本仓库里查不到，也没有证据表明存在**。`functions/` 只有 `api/[[path]].js` + `v1/[[path]].js` 两个代理（上游 `https://ai.orbitlink.me`），后端源码不在本仓库；`grep -r QuotaForInviter/quota_for_invitee` 只命中本文件本身；线上 `GET /api/dist/site/info`（3904B）不含任何 `invite*/inviter/invitee/quota_for_*` 字段（只有 `allow_sub_dist`、`currency`、`custom_config` 等）。→ 路线 A 无法在本仓库内确认，必须进上游管理后台看「邀请奖励设置」是否有双向赠额项；在那之前按路线 B 设计。
+**2026-12-06 17:0x 已完成前端部分**：注册页「邀请码（选填）」输入框（`?aff=` 预填 + localStorage + 手填优先）、邀请面板「我的邀请码」纯码复制（见 3.15）。
+**仍未做**：入账。用户明确表示改不了后端；本仓库只有 Cloudflare 代理，`site/info` 无奖励字段，`register` 只收 `aff_code`。可用的原生奖励只有管理后台两处：邀请里程碑（`invite_milestone_rules`，前端已渲染）与新用户注册赠送额度（全体新用户）。要做到「受邀人 +1 元」必须后端在注册成功时加额度。
 
 **P3 — Git 未提交（2026-12-06 00:18 已解决）**
 基线已提交 `0d216b9`（19 files, +4379/−541），工作区干净。以后每轮收工都要 commit（见第 0 节）。

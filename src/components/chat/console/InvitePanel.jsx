@@ -29,6 +29,7 @@ export default function InvitePanel() {
   const { symbol, rate } = useCurrency();
 
   const [affLink, setAffLink] = useState('');
+  const [affCode, setAffCode] = useState('');
   const [affEarnings, setAffEarnings] = useState([]);
   const [affPayouts, setAffPayouts] = useState([]);
   const [affDetailTab, setAffDetailTab] = useState('earnings');
@@ -61,6 +62,7 @@ export default function InvitePanel() {
         getDistKolStatus().catch(() => null),
       ]);
       if (affRes?.data?.success && affRes.data.data) {
+        setAffCode(String(affRes.data.data));
         setAffLink(`${window.location.origin}/register?aff=${affRes.data.data}`);
       }
       if (kolRes?.data?.success) {
@@ -127,6 +129,20 @@ export default function InvitePanel() {
       .writeText(affLink)
       .then(() => {
         toast.success(t('topup.copied'));
+      })
+      .catch(() => {
+        toast.error(t('officialChannels.copyFailed'));
+      });
+  };
+
+  /* Not every invite travels as a URL: chat messages and screenshots carry the
+     bare code, and the register page now has a field for it. */
+  const handleCopyAffCode = () => {
+    if (!affCode) return;
+    navigator.clipboard
+      .writeText(affCode)
+      .then(() => {
+        toast.success(t('chat.inviteCodeCopied', { defaultValue: '邀请码已复制' }));
       })
       .catch(() => {
         toast.error(t('officialChannels.copyFailed'));
@@ -660,6 +676,35 @@ export default function InvitePanel() {
               {t('topup.copy')}
             </button>
           </div>
+        </div>
+      )}
+
+      {affCode && (
+        <div className="mb-5">
+          <label className="block text-sm font-medium text-page-label mb-2">
+            {t('chat.inviteCodeLabel', { defaultValue: '我的邀请码' })}
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              readOnly
+              value={affCode}
+              className="input flex-1 font-mono text-sm tracking-[0.18em]"
+              onFocus={(e) => e.target.select()}
+            />
+            <button
+              type="button"
+              onClick={handleCopyAffCode}
+              className="btn-secondary whitespace-nowrap px-4 py-2 text-sm"
+            >
+              {t('topup.copy')}
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs text-page-muted">
+            {t('chat.inviteCodeHint', {
+              defaultValue: '好友在注册页填写这串邀请码，与点开邀请链接等效',
+            })}
+          </p>
         </div>
       )}
 

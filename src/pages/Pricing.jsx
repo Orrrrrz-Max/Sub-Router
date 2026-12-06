@@ -308,15 +308,21 @@ export default function Pricing({ embedded = false }) {
   const enabledModels = models.filter((m) => m.enabled !== false);
 
   // vendor_icon lives on the model; the vendor list itself carries no mark.
+  /* The vendor list is the authoritative source for a mark: one icon per
+     vendor, not "whichever model happened to come first". The per-model field
+     is only the fallback for vendors the list does not know. */
   const vendorIconMap = useMemo(() => {
     const map = {};
+    vendors.forEach((v) => {
+      if (v?.name && v?.icon) map[v.name] = v.icon;
+    });
     enabledModels.forEach((m) => {
       if (m.vendor_name && m.vendor_icon && !map[m.vendor_name]) {
         map[m.vendor_name] = m.vendor_icon;
       }
     });
     return map;
-  }, [enabledModels]);
+  }, [enabledModels, vendors]);
 
   // Collect vendor names that actually have models
   const availableVendors = useMemo(() => {
@@ -546,6 +552,11 @@ export default function Pricing({ embedded = false }) {
     });
 
   // Group the visible models by vendor so each block reads as one table.
+  /* React key and DOM id are two different things: the key must be unique per
+     vendor (the raw name), while the id has to survive non-ASCII names. The
+     old code reused one slug for both, and every Chinese vendor collapsed to
+     "-" — duplicate keys made React keep the previous filter's sections, so a
+     vendor chip showed models from other vendors. */
   const vendorGroups = useMemo(() => {
     const map = new Map();
     filtered.forEach((m) => {
@@ -553,13 +564,23 @@ export default function Pricing({ embedded = false }) {
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(m);
     });
-    return [...map.entries()].map(([name, models]) => ({
-      key: (name || "other").replace(/[^a-zA-Z0-9]+/g, "-"),
-      label: name ? getVendorLabel(name) : t("pricing.otherVendor"),
-      icon: models.find((m) => m.vendor_icon)?.vendor_icon || "",
-      models,
-    }));
-  }, [filtered, t]);
+    return [...map.entries()].map(([name, models]) => {
+      const slug = encodeURIComponent(name || "other");
+      return {
+        key: name || "other",
+        id: `vendor-group-${slug}`,
+        label: name ? getVendorLabel(name) : t("pricing.otherVendor"),
+        /* The chip's mark and the block's mark must be the same icon: both
+           come from the same (vendor → icon) map now, never from the first
+           model in the filtered slice. */
+        icon:
+          vendorIconMap[name] ||
+          models.find((m) => m.vendor_icon)?.vendor_icon ||
+          "",
+        models,
+      };
+    });
+  }, [filtered, t, vendorIconMap]);
   const renderModelList = (list) => (
     <>
           <div className="space-y-3 lg:hidden">
@@ -1208,11 +1229,11 @@ export default function Pricing({ embedded = false }) {
       ) : (
         <div className="space-y-12">
           {vendorGroups.map((group) => (
-            <section key={group.key} aria-labelledby={`vendor-group-${group.key}`}>
+            <section key={group.key} aria-labelledby={group.id}>
               <header className="mb-4 flex items-center gap-3">
                 <VendorIcon icon={group.icon} name={group.label} size={24} />
                 <h2
-                  id={`vendor-group-${group.key}`}
+                  id={group.id}
                   className="text-lg font-semibold text-page"
                 >
                   {group.label}

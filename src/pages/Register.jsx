@@ -22,6 +22,16 @@ export default function Register() {
     verification_code: '',
   });
   const [loading, setLoading] = useState(false);
+  /* The link (?aff=CODE) still wins, but the code is also editable: most
+     invites arrive as a plain string in a chat message, not as a URL. */
+  const [affCode, setAffCode] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return (
+      new URLSearchParams(window.location.search).get('aff') ||
+      localStorage.getItem('dist_aff') ||
+      ''
+    );
+  });
   const [verificationLoading, setVerificationLoading] = useState(false);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
@@ -30,12 +40,13 @@ export default function Register() {
   const emailVerificationRequired = Boolean(site?.registration_email_verification_enabled);
   const turnstileEnabled = Boolean(site?.turnstile_check && site?.turnstile_site_key);
 
-  // Capture aff code from URL and persist in localStorage
+  // Capture aff code from URL and persist in localStorage. A code typed in by
+  // hand is kept too, so someone who edits it is not overridden on remount.
   useEffect(() => {
-    const affCode = new URLSearchParams(window.location.search).get('aff');
-    if (affCode) {
-      localStorage.setItem('dist_aff', affCode);
-    }
+    const code = new URLSearchParams(window.location.search).get('aff');
+    if (!code) return;
+    localStorage.setItem('dist_aff', code);
+    setAffCode((current) => current || code);
   }, []);
 
   useEffect(() => {
@@ -102,18 +113,19 @@ export default function Register() {
     }
     setLoading(true);
     try {
-      const affCode = new URLSearchParams(window.location.search).get('aff') || localStorage.getItem('dist_aff') || '';
+      const submittedAffCode = (affCode || '').trim();
       const result = await register(
         {
           username: form.username,
           password: form.password,
           email: form.email || undefined,
           verification_code: emailVerificationRequired ? form.verification_code : undefined,
-          aff_code: affCode || undefined,
+          aff_code: submittedAffCode || undefined,
         },
         turnstileToken,
       );
       if (result.success) {
+        if (submittedAffCode) localStorage.setItem('dist_aff', submittedAffCode);
         toast.success(t('register.accountCreated'));
         navigate('/login', { replace: true });
         return; // component may unmount — skip setLoading
@@ -151,6 +163,28 @@ export default function Register() {
                 autoComplete="username"
                 required
               />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-page-label mb-1.5">
+                {t('chat.affCodeLabel', { defaultValue: '邀请码（选填）' })}
+              </label>
+              <input
+                type="text"
+                value={affCode}
+                onChange={(e) => setAffCode(e.target.value)}
+                className="input font-mono tracking-wide"
+                placeholder={t('chat.affCodePlaceholder', {
+                  defaultValue: '填写邀请人的邀请码',
+                })}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <p className="mt-1.5 text-xs text-page-muted">
+                {t('chat.affCodeHint', {
+                  defaultValue: '填写后邀请人可获得邀请奖励；留空不影响注册',
+                })}
+              </p>
             </div>
 
             <div>
