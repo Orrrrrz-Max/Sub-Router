@@ -13,7 +13,7 @@
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
 ```
-占用：usage-balance ｜ 开始：2026-12-06 16:1x ｜ 范围：src/components/chat/console/UsagePanel.jsx, src/components/chat/console/ConsolePanel.jsx, src/pages/Chat.jsx, src/styles/chat.css, src/i18n/chatConsoleTranslations.js, HANDOFF.md
+状态：空闲            ← 收工时必须改回这一行
 ```
 
 **开工五步**
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://5ee5874e.wetoken-my.pages.dev（2026-12-06 12:2x，左栏五个内嵌面板；线上入口 `assets/index-BKwmRXBe.js`，与 `dist/index.html` 一致；`Chat-CtYlT0ZI.js` 含 `chat-rail__menu`，`Chat-D68W6-T4.css` 含 `chat-panel__body`；wetoken.lol 已同步）
+- 最近一次部署：https://ee49447d.wetoken-my.pages.dev（2026-12-06 16:3x，用量面板余额改金额 + 居中铺开 + 纵轴刻度；线上入口 `assets/index-D6uhBwhy.js`，与 `dist/index.html` 一致；`Chat-CbLjCOP2.js` 含「全部模型通用余额」，`Chat-B8C9-t9D.css` 含 `chat-usage__yaxis`；wetoken.lol 已同步）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
