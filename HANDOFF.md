@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 21:0x
+最后更新：2026-12-07 02:3x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://8b80ef7e.wetoken-my.pages.dev（2026-12-07 02:3x，定价页加运行指标列；线上入口 `assets/index-qhOPUVTw.js`，与 `dist/index.html` 一致；`Pricing-BeI9or4J.js` 线上 200 且含 `cache_hit_rate` / `median_ttft`；线上真实 186 模型表格 1230px 不横滚；wetoken.lol 已同步并线上复验）
+- 最近一次部署：https://dbd9914b.wetoken-my.pages.dev（2026-12-07 02:2x，价格列按后端口径收敛；线上入口 `assets/index-Oz8-5awC.js`，与 `dist/index.html` 一致；`Pricing-BdeqLaT8.js` 43,486 字节）；上一版 https://c06c31a6.wetoken-my.pages.dev（02:0x，去缓存价前的状态）。两版都已复验：真实 197 模型 7 列表格 1230px 不横滚、主表无任何缓存价格文本、console 0 error
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -324,6 +324,19 @@
 - 部署：https://8b80ef7e.wetoken-my.pages.dev，入口 `assets/index-qhOPUVTw.js`（wetoken.lol 已同步）；`Pricing-BeI9or4J.js` 44,231 字节，含 `cache_hit_rate` / `median_ttft` / `include_metrics`。
 - 遗留：`pricing.inputPrice` / `outputPrice` / `cacheReadPrice` / `cacheCreationPrice` / `status` 已不再被表格使用，但它们同时存在于 `highFrequencyTranslations.zh` 等 JS 包里（属审计的 criticalKeys），从 locale JSON 删掉会让 `i18n:audit` 在 en 缺键处崩溃 —— 所以保留，别删。
 
+### 3.26 价格列按后端口径收敛：只留输入 / 输出 / 官方价倍数（2026-12-07 02:5x）
+**起因**：用户「你不用非要加那个什么缓存，按原本后端写的就行，就像我发你的那样」——3.25 在价格格里自创了「缓存读 / 缓存创建」两行小字与「节省 N%」绿徽标，后端截图里没有这两样。
+
+- 价格格现在严格三行：`输入 ¥x/M`、`输出 ¥y/M`、`输入 · 0.0239× 官方价`。官方价改成**倍数**（本站输入价 ÷ 官方输入价，两边都是 USD/Mtok，与显示币种无关，3 位有效数字），`gpt-6.1-sol` 线上算得 0.0239455 → `0.0239×`，与后端截图逐位一致。原来的绝对官方价与「节省 N%」徽标整块删除，`formatOfficialPrice` / `formatSavings` / 已无人使用的 `formatUsdPrice` 一并删掉。
+- 缓存口径：主表不显示任何缓存**价格**，只保留后端也有的「缓存命中率」列（截图第 4 列）。展开后的服务商明细表保留缓存读/创建价——那是具体渠道的真实报价，属明细层，不是主表。
+- 按次计费收敛成后端那样一行 `按次计费 ¥0.0095/次`（旧实现把这词放输入行、金额放输出行，读起来像两笔费用）。手机卡片同步：输入/输出两格 + 跨列的倍数行。
+- 顺带修掉一个会让人误以为「又加缓存」的老 bug：`tiered_expr` 的 token 阶梯模型（`gpt-6`，`len <= 272000 ? tier("0_272k", p*0.39 + cr*0.039 + cc*0.4875 + cc1h*0.975 + c*1.95) : …`）原先在价格格里展开成 10 条带边框胶囊（含缓存读 / 缓存创建 / 1h），整行高度是别的行三倍。现在阶梯 token 表达式只取 `p` / `c`（输入 / 输出）分量、渲染成 4 行紧凑文本，行高 115px（原 300px+）；视频类（单位 `/s`）仍走胶囊栈。
+- 实现要点：`utils/pricingDetails.js` 的 `parseTokenPricingRows` 给每行加了 `key`（`p`/`c`/`cr`/`cc`/`cc1h`/`img`…），但 `formatPricingDetailRows` 的 `.map()` 重建对象时**漏了这个字段**，调用方按 `key` 过滤会静默全放行——两处都要带（坑 46）。
+- i18n 未新增键：倍数行用 `inputPriceShort` · `officialPriceShort` 拼接（zh 正好「输入 · 0.0239× 官方价」，en 为「Input · 0.0239× Official」），审计仍 611/14。
+- 宽度收益：价格列 280→239px，1440 下 en 由溢出变不溢出（1230 全宽）；de 1333→1288、ru 1474→1380 仍需横滚（长表头所致，非本次引入）。
+- 验证：线上真实 197 模型，主表 `cacheRows=[]`（无任何缓存价格文本）、`gpt-6` 四行、按次计费单行、console 0 error。
+- 部署：https://dbd9914b.wetoken-my.pages.dev，`Pricing-BdeqLaT8.js` 43,486 字节。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -372,6 +385,7 @@
 
 44. **「小巧」是把每一行都减掉，不是把字号调小**。分组卡片原来 5 段式（图标行 / 胶囊行 / 两行说明 / 三列统计 / 页脚）——真正的省空间手段是删段：三列统计并成页脚一行、说明两行压成一行、去掉两条分隔线、padding 16→12，卡片高度直接砍掉近一半（现在 124px，此前是三列统计 + 两行说明），信息只少了两项用户明说不要的。图标要放在「名字左边本来留着的槽」里，别新开一个位置：槽里换成 logo 后，原来的厂商胶囊就必须去掉图标，否则同一个标志在一张卡上出现两次。
 45. **接口的「隐藏字段」通常藏在一个查询参数里**。`/api/dist/site/models` 不加参数只给价格与总量，加 `include_metrics=1` 才有可用度 / 缓存命中率 / 首字延时 / tok/s。看到别处页面有某组指标而自己没有，先翻该接口的参数（对照官方前端源码 `getSiteModels(params)` 的调用点），比从零造统计靠谱。另外这类指标大量为 null（近一半模型没有可用度样本），必须 null → `-`，不要显示 0，否则「无数据」会被读成「全挂了」。
+46. **「过滤没生效」先看构造函数有没有把字段丢掉**。`parseTokenPricingRows` 明明给每行打了 `key`，但 `formatPricingDetailRows` 在 `.map()` 里重新 `return {...}` 时没带 `key`，于是调用方的 `new Set(['cr','cc','cc1h']).has(row.key)` 永远 false，一条缓存行都没被过滤掉；更误导的是压缩产物里过滤逻辑和 Set 都在，光看代码会以为「已经生效」。凡「中间层重建对象」的地方，字段要逐层显式传递。同类的算术坑：官方价倍数必须同口径相除（两边都是 USD/Mtok），别先乘 `rate` 再比。
 ## 5. 待办（按优先级）
 
 **P1.5 — 用后端 `vendor_name` 取代正则分组（2026-12-06 11:xx 发现，未做）**

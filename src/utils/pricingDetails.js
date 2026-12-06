@@ -126,6 +126,7 @@ const parseTokenPricingRows = (expression, t) => {
         match: '',
         price,
         unit: 'token',
+        key: variable.key,
       });
     }
   }
@@ -200,6 +201,9 @@ export function formatPricingDetailRows(item, currency, t) {
         match: row.match || '',
         price: Number(row.price),
         unit: row.unit || 'token',
+        /* Kept so callers can tell an input/output component from a cache one
+           (the table lists the former only). */
+        key: row.key,
         formatted: `${currency?.symbol || ''}${value.toFixed(4)}${suffix}`,
       };
     })

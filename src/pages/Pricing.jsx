@@ -31,6 +31,9 @@ const MODEL_TYPE_OPTIONS = [
 const MODEL_TYPE_SET = new Set(
   MODEL_TYPE_OPTIONS.map((item) => item.value).filter(Boolean),
 );
+/* Expression components that price cache: the table shows input/output only,
+   because the backend grid has no cache price column either. */
+const CACHE_COMPONENT_KEYS = new Set(["cr", "cc", "cc1h"]);
 const TURKISH_VENDOR_LABELS = {
   阿里巴巴: "Alibaba",
   阿里云: "Alibaba Cloud",
@@ -485,53 +488,29 @@ export default function Pricing({ embedded = false }) {
     return `${symbol}${displayValue.toFixed(4)}/s`;
   };
 
-  const formatUsdPrice = (price) => {
-    if (price == null) return "-";
-    const value = Number(price);
-    if (!Number.isFinite(value)) return "-";
-    const decimals = value >= 1 ? 2 : value >= 0.01 ? 3 : 4;
-    return `$${Number.isInteger(value) ? value.toFixed(0) : value.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "")}`;
-  };
-
-  const formatOfficialPrice = (model, official) => {
-    const videoRows = formatOfficialVideoPriceRows(
-      model,
-      1,
-      model?.price_currency || "USD",
-      { symbol, rate, code, usdRate },
-    );
-    if (videoRows.length > 0) {
-      return (
-        <VideoPriceStack
-          rows={videoRows}
-          label={t("officialChannels.originalPrice")}
-        />
-      );
-    }
-    if (!official) return "-";
-    return `${formatUsdPrice(official.inputPerMtok)} / ${formatUsdPrice(official.outputPerMtok)}`;
-  };
-
-  const formatSavings = (model, official) => {
+  /* The backend pricing grid states the official comparison as a ratio on the
+     input line ("输入 · 0.0239× 官方价"), not as a dollar amount plus a badge.
+     Same numbers here: site input per Mtok ÷ official input per Mtok, both in
+     USD, so the ratio is currency-independent. */
+  const officialRatio = (model) => {
     if (
-      !official ||
       getOfficialVideoPriceRows(model).length > 0 ||
       isPerCallPrice(model) ||
-      isTieredExprPrice(model)
+      isTieredExprPrice(model) ||
+      isPriceUnavailable(model)
     )
       return null;
+    const officialInput = getOfficialPrice(model)?.inputPerMtok;
+    if (!Number.isFinite(officialInput) || officialInput <= 0) return null;
     const siteInputPerMtok = Number(model.input_price) * 1000;
-    if (
-      !Number.isFinite(siteInputPerMtok) ||
-      siteInputPerMtok <= 0 ||
-      !official.inputPerMtok
-    )
-      return null;
-    const savings = Math.round(
-      (siteInputPerMtok / official.inputPerMtok - 1) * 100,
-    );
-    return savings < 0 ? `${savings}%` : null;
+    if (!Number.isFinite(siteInputPerMtok) || siteInputPerMtok <= 0) return null;
+    const ratio = siteInputPerMtok / officialInput;
+    return Number.isFinite(ratio) && ratio > 0 ? ratio : null;
   };
+
+  /* Three significant digits, matching the backend: 0.0239455 → 0.0239,
+     0.14621 → 0.146, 1.2 → 1.2. */
+  const formatOfficialRatio = (ratio) => `${Number(ratio.toPrecision(3))}×`;
 
   /* ---- runtime metrics (require include_metrics=1) ----------------------
      availability / cache_hit_rate arrive as percentages (0–100), median_ttft
@@ -612,7 +591,16 @@ export default function Pricing({ embedded = false }) {
       { symbol, rate, code, usdRate },
       t,
     );
-    if (detailRows.length > 0) return detailRows;
+    if (detailRows.length > 0) {
+      /* A tiered token expression breaks into every component it prices,
+         cache included. The grid lists input/output only (the backend one has
+         no cache price at all), so the cache components stay out of the cell
+         unless they are the only thing the expression defines. */
+      const coreRows = detailRows.filter(
+        (row) => row.unit !== "token" || !CACHE_COMPONENT_KEYS.has(row.key),
+      );
+      return coreRows.length > 0 ? coreRows : detailRows;
+    }
     return parseVideoPricing(item?.billing_expr).map((row) => ({
       ...row,
       formatted: formatVideoSecondPrice(row.price, item),
@@ -639,92 +627,104 @@ export default function Pricing({ embedded = false }) {
       : formatTokenPrice(item.input_price);
   };
 
-  /* One "价格 / 计费" cell instead of four price columns: input/output stay on
-     their own lines, cache prices collapse to a muted line, and the official
-     comparison turns into a badge. This is what frees the width for the
-     runtime columns further right. */
+  /* One "价格 / 计费" cell, laid out like the backend grid: input, output, then
+     the official comparison as a ratio line. Nothing else lives in here — the
+     cell stays three lines tall and the runtime columns keep their width. */
   const renderPriceCell = (m) => {
-    const official = getOfficialPrice(m);
-    const savings = formatSavings(m, official);
-    const hasVideo = getOfficialVideoPriceRows(m).length > 0;
-    const hasCacheRead = Number(m.cache_read_price) > 0;
-    const hasCacheCreation =
-      Number(m.cache_creation_price) > 0 ||
-      Number(m.cache_creation_price_1h) > 0;
-    const showCacheLine = !hasVideo && (hasCacheRead || hasCacheCreation);
+    const ratio = officialRatio(m);
+    const ratioLine = ratio ? (
+      <div className="mt-0.5 text-[11px] leading-4 text-page-muted">
+        {t("pricing.inputPriceShort")} ·{" "}
+        <span className="font-mono">{formatOfficialRatio(ratio)}</span>{" "}
+        {t("pricing.officialPriceShort")}
+      </div>
+    ) : null;
+
+    if (getOfficialVideoPriceRows(m).length > 0) {
+      return (
+        <div className="flex min-w-[168px] flex-col gap-1">
+          {renderPrimaryPrice(m)}
+        </div>
+      );
+    }
+
+    /* Tiered token expressions (context-length tiers, e.g. gpt-6) print one
+       plain line per tier instead of a pill per component: the old stack ran
+       to ten bordered rows and made that single row three times taller than
+       every other one. */
+    const expressionRows = getVideoRows(m);
+    if (expressionRows.length > 0) {
+      if (expressionRows.every((row) => row.unit === "token")) {
+        return (
+          <div className="flex min-w-[168px] flex-col gap-0.5">
+            {expressionRows.map((row) => (
+              <div
+                key={`${row.label}-${row.price}`}
+                className="flex items-baseline justify-between gap-2"
+              >
+                <span className="text-[11px] font-medium text-page-secondary">
+                  {row.label}
+                </span>
+                <span className="font-mono text-page-label">
+                  {row.formatted}
+                </span>
+              </div>
+            ))}
+          </div>
+        );
+      }
+      return (
+        <div className="flex min-w-[168px] flex-col gap-1">
+          {renderPrimaryPrice(m)}
+        </div>
+      );
+    }
+
+    /* Per-call models print one row ("按次计费 ¥0.0052/次"), not an empty
+       input line paired with the price: that split read as two charges. */
+    if (isPerCallPrice(m)) {
+      return (
+        <div className="flex min-w-[168px] flex-col gap-0.5">
+          <div className="flex items-baseline gap-2">
+            <span className="min-w-[2.6rem] shrink-0 text-[11px] font-medium text-page-secondary">
+              {t("pricing.perCall")}
+            </span>
+            <span className="font-mono text-page-label">
+              {renderSecondaryPrice(m, "output")}
+            </span>
+          </div>
+        </div>
+      );
+    }
+
     /* Column headers used to carry "per million tokens"; in the merged cell the
        unit has to travel with the number or the price reads as an absolute. */
-    const perMillion =
-      !hasVideo && !isPerCallPrice(m) && !isTieredExprPrice(m) && !isPriceUnavailable(m);
+    const perMillion = !isTieredExprPrice(m) && !isPriceUnavailable(m);
     const unit = perMillion ? (
       <span className="ml-0.5 text-[11px] text-page-muted">/M</span>
     ) : null;
 
     return (
       <div className="flex min-w-[168px] flex-col gap-0.5">
-        {hasVideo ? (
-          renderPrimaryPrice(m)
-        ) : (
-          <>
-            <div className="flex items-baseline gap-2">
-              <span className="min-w-[2.6rem] shrink-0 text-[11px] font-medium text-page-secondary">
-                {t("pricing.inputPriceShort")}
-              </span>
-              <span className="font-mono text-page-label">
-                {renderPrimaryPrice(m)}
-                {unit}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span className="min-w-[2.6rem] shrink-0 text-[11px] font-medium text-page-secondary">
-                {t("pricing.outputPriceShort")}
-              </span>
-              <span className="font-mono text-page-label">
-                {renderSecondaryPrice(m, "output")}
-                {unit}
-              </span>
-            </div>
-            {showCacheLine && (
-              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[11px] leading-4 text-page-muted">
-                {hasCacheRead && (
-                  <span className="whitespace-nowrap">
-                    {t("pricing.cacheReadShort")}{" "}
-                    <span className="font-mono">
-                      {renderSecondaryPrice(m, "cache_read")}
-                    </span>
-                    {unit}
-                  </span>
-                )}
-                {hasCacheCreation && (
-                  <span className="whitespace-nowrap">
-                    {t("pricing.cacheCreationShort")}{" "}
-                    <span className="font-mono">
-                      {renderSecondaryPrice(m, "cache_creation")}
-                    </span>
-                    {unit}
-                  </span>
-                )}
-              </div>
-            )}
-          </>
-        )}
-        {(official || savings) && (
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4">
-            {official && !hasVideo && (
-              <span className="whitespace-nowrap text-page-muted">
-                {t("pricing.officialPriceShort")}{" "}
-                <span className="font-mono">
-                  {formatOfficialPrice(m, official)}
-                </span>
-              </span>
-            )}
-            {savings && (
-              <span className="inline-flex rounded-full bg-green-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-page-success">
-                {t("pricing.savings")} {Math.abs(parseFloat(savings))}%
-              </span>
-            )}
-          </div>
-        )}
+        <div className="flex items-baseline gap-2">
+          <span className="min-w-[2.6rem] shrink-0 text-[11px] font-medium text-page-secondary">
+            {t("pricing.inputPriceShort")}
+          </span>
+          <span className="font-mono text-page-label">
+            {renderPrimaryPrice(m)}
+            {unit}
+          </span>
+        </div>
+        <div className="flex items-baseline gap-2">
+          <span className="min-w-[2.6rem] shrink-0 text-[11px] font-medium text-page-secondary">
+            {t("pricing.outputPriceShort")}
+          </span>
+          <span className="font-mono text-page-label">
+            {renderSecondaryPrice(m, "output")}
+            {unit}
+          </span>
+        </div>
+        {ratioLine}
       </div>
     );
   };
@@ -863,19 +863,14 @@ export default function Pricing({ embedded = false }) {
     <>
           <div className="space-y-3 lg:hidden">
             {list.map((m, i) => {
-              const official = getOfficialPrice(m);
-              const savings = formatSavings(m, official);
+              const ratio = officialRatio(m);
               const channels = Array.isArray(m.channels) ? m.channels : [];
               const modelKey = `${m.model_name || "model"}-${m.id || i}`;
               const expanded = expandedModels.has(modelKey);
               const canExpand = canViewProviders && channels.length > 0;
               const hasOfficialVideoPricing =
                 getOfficialVideoPriceRows(m).length > 0;
-              const hasCacheRead = Number(m.cache_read_price) > 0;
-              const hasCacheCreation =
-                Number(m.cache_creation_price) > 0 ||
-                Number(m.cache_creation_price_1h) > 0;
-              const showTokenPrices = !hasOfficialVideoPricing;
+              const expressionRows = getVideoRows(m);
 
               return (
                 <article
@@ -917,12 +912,41 @@ export default function Pricing({ embedded = false }) {
                   </div>
 
                   <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-4 gap-y-4 border-t border-page-divider bg-page-surface/40 px-4 py-4">
-                    {hasOfficialVideoPricing ? (
+                    {expressionRows.length > 0 ? (
                       <div className="col-span-2 min-w-0 text-page-label">
                         <div className="mb-1 text-[11px] font-medium leading-4 text-page-secondary">
-                          {t("officialChannels.finalPrice")}
+                          {hasOfficialVideoPricing
+                            ? t("officialChannels.finalPrice")
+                            : t("pricing.priceBilling")}
                         </div>
-                        {renderPrimaryPrice(m)}
+                        {expressionRows.every((row) => row.unit === "token") ? (
+                          <div className="flex flex-col gap-0.5">
+                            {expressionRows.map((row) => (
+                              <div
+                                key={`${row.label}-${row.price}`}
+                                className="flex items-baseline justify-between gap-3"
+                              >
+                                <span className="text-[11px] text-page-secondary">
+                                  {row.label}
+                                </span>
+                                <span className="font-mono text-sm font-semibold">
+                                  {row.formatted}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          renderPrimaryPrice(m)
+                        )}
+                      </div>
+                    ) : isPerCallPrice(m) ? (
+                      <div className="col-span-2 min-w-0">
+                        <div className="text-[11px] font-medium leading-4 text-page-secondary">
+                          {t("pricing.perCall")}
+                        </div>
+                        <div className="mt-1 break-words font-mono text-sm font-semibold text-page-label">
+                          {renderSecondaryPrice(m, "output")}
+                        </div>
                       </div>
                     ) : (
                       <>
@@ -945,45 +969,13 @@ export default function Pricing({ embedded = false }) {
                       </>
                     )}
 
-                    {showTokenPrices && hasCacheRead && (
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-medium leading-4 text-page-secondary">
-                          {t("pricing.cacheReadShort")}
-                        </div>
-                        <div className="mt-1 break-words font-mono text-sm font-semibold text-page-label">
-                          {renderSecondaryPrice(m, "cache_read")}
-                        </div>
-                      </div>
-                    )}
-                    {showTokenPrices && hasCacheCreation && (
-                      <div className="min-w-0 min-[420px]:text-right">
-                        <div className="text-[11px] font-medium leading-4 text-page-secondary">
-                          {t("pricing.cacheCreationShort")}
-                        </div>
-                        <div className="mt-1 break-words font-mono text-sm font-semibold text-page-label">
-                          {renderSecondaryPrice(m, "cache_creation")}
-                        </div>
-                      </div>
-                    )}
-
-                    {(official || hasOfficialVideoPricing) && (
-                      <div className="col-span-2 flex min-w-0 items-start justify-between gap-3 border-t border-page-divider pt-3">
-                        <span className="text-[11px] font-medium leading-4 text-page-secondary">
-                          {t("pricing.officialPrice")}
-                        </span>
-                        <span className="min-w-0 break-words text-right font-mono text-xs font-semibold text-page-label">
-                          {formatOfficialPrice(m, official)}
-                        </span>
-                      </div>
-                    )}
-                    {savings && (
-                      <div className="col-span-2 flex items-center justify-between gap-3">
-                        <span className="text-[11px] font-medium text-page-secondary">
-                          {t("pricing.savings")}
-                        </span>
-                        <span className="inline-flex rounded-full bg-green-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-page-success">
-                          {Math.abs(parseFloat(savings))}%
-                        </span>
+                    {ratio && (
+                      <div className="col-span-2 border-t border-page-divider pt-3 text-[11px] leading-4 text-page-muted">
+                        {t("pricing.inputPriceShort")} ·{" "}
+                        <span className="font-mono">
+                          {formatOfficialRatio(ratio)}
+                        </span>{" "}
+                        {t("pricing.officialPriceShort")}
                       </div>
                     )}
                   </div>
