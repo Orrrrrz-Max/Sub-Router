@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
   ArrowUp,
+  BarChart3,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -28,8 +29,9 @@ import {
   Plus,
   Search,
   Square,
+  Store,
   Trash2,
-  Wallet,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -48,16 +50,22 @@ import {
   saveApiKey,
 } from '../api/generation';
 import { useAuth } from '../context/AuthContext';
-import { useCurrency, useSite } from '../context/SiteContext';
-import {
-  getHeaderNavItems,
-  getSiteNavItems,
-  getVisibleNavItems,
-} from '../utils/navigation';
-import ChatNav from '../components/chat/ChatNav';
+import { useCurrency } from '../context/SiteContext';
 import ModelIcon from '../components/chat/modelIcons';
+import ConsolePanel from '../components/chat/console/ConsolePanel';
+import InvitePanel from '../components/chat/console/InvitePanel';
+import UsagePanel from '../components/chat/console/UsagePanel';
 import { groupByVendor, vendorOf } from '../lib/modelVendors';
 import '../styles/chat.css';
+
+/* The console rail carries six surfaces. Three of them are whole site pages
+   reused as-is, so they load on demand: importing Tokens / Topup / Pricing up
+   front would put ~4k lines of billing UI on the console's cold start. */
+const KeysView = React.lazy(() => import('./Tokens'));
+const TopupView = React.lazy(() => import('./Topup'));
+const PricingView = React.lazy(() => import('./Pricing'));
+
+const RAIL_VIEWS = ['usage', 'keys', 'topup', 'invite', 'models'];
 
 /* ── Image mode ────────────────────────────────────────────────────────────
    The composer can drive either a chat model or an image model. Option
@@ -302,16 +310,8 @@ export default function Chat() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { symbol, rate } = useCurrency();
-  const { site } = useSite();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-
-  /* The site chrome is not rendered on this route, so its nav is rebuilt here
-     and handed to the rail. Hide rules stay identical to the header's. */
-  const railNavItems = useMemo(
-    () => getVisibleNavItems(getHeaderNavItems(getSiteNavItems({ t, site })), user),
-    [t, site, user],
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [models, setModels] = useState([]);
   const [model, setModel] = useState(readModel);
@@ -328,6 +328,22 @@ export default function Chat() {
   const [keyDraft, setKeyDraft] = useState('');
   const [notice, setNotice] = useState(null);
   const [railOpen, setRailOpen] = useState(false);
+
+  /* One route, several surfaces: `?view=` swaps the main column without
+     touching the path, so BrandLayout keeps stripping the site chrome and the
+     transcript survives every switch. Unknown values fall back to the chat. */
+  const requestedView = searchParams.get('view') || '';
+  const view = RAIL_VIEWS.includes(requestedView) ? requestedView : 'chat';
+  const openView = useCallback(
+    (next) => {
+      setRailOpen(false);
+      const params = new URLSearchParams(searchParams);
+      if (!next || next === 'chat') params.delete('view');
+      else params.set('view', next);
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
   const [imageMode, setImageMode] = useState(false);
   const [imageOpts, setImageOpts] = useState(readImageOpts);
@@ -902,6 +918,9 @@ export default function Chat() {
     setNotice(null);
     setRailOpen(false);
     setImageMode(false);
+    /* "New chat" also has to leave a console panel: pressing it while looking
+       at usage should land back on the composer, not on an empty usage view. */
+    if (view !== 'chat') openView('chat');
     areaRef.current?.focus();
   };
 
@@ -1500,37 +1519,52 @@ export default function Chat() {
           </button>
         </div>
 
-        {/* Console utilities sit next to "new chat" instead of at the bottom of
-            the rail, so every entry point is visible without scrolling the
-            history. Order: money first, then credentials, then top-up. */}
-        <div className="chat-rail__utils">
-          <Link
-            to="/dashboard/overview"
-            className="chat-rail__link"
-            onClick={() => setRailOpen(false)}
-          >
-            <Wallet className="h-3.5 w-3.5" />
-            {t('chat.overview')}
-          </Link>
-          <Link
-            to="/tokens"
-            className="chat-rail__link"
-            onClick={() => setRailOpen(false)}
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            {t('chat.keys')}
-          </Link>
-          <Link
-            to="/topup"
-            className="chat-rail__link"
-            onClick={() => setRailOpen(false)}
-          >
-            <CreditCard className="h-3.5 w-3.5" />
-            {t('chat.topup')}
-          </Link>
-        </div>
-
-        <ChatNav navItems={railNavItems} />
+        {/* Console surfaces, flat like the reference layout: usage, keys,
+            top-up, invites, model pricing. Each one swaps the main column in
+            place — no route change — and the active row keeps a tint. */}
+        <nav
+          className="chat-rail__menu"
+          aria-label={t('chat.consoleMenu', { defaultValue: '控制台' })}
+        >
+          {[
+            {
+              id: 'usage',
+              icon: BarChart3,
+              label: t('chat.usageEntry', { defaultValue: '用量信息' }),
+            },
+            {
+              id: 'keys',
+              icon: KeyRound,
+              label: t('chat.apiEntry', { defaultValue: 'API' }),
+            },
+            {
+              id: 'topup',
+              icon: CreditCard,
+              label: t('chat.topup'),
+            },
+            {
+              id: 'invite',
+              icon: Users,
+              label: t('chat.inviteEntry', { defaultValue: '邀请' }),
+            },
+            {
+              id: 'models',
+              icon: Store,
+              label: t('chat.modelsEntry', { defaultValue: '模型广场' }),
+            },
+          ].map(({ id, icon: Icon, label }) => (
+            <button
+              key={id}
+              type="button"
+              className={`chat-rail__link chat-rail__menu-item ${view === id ? 'is-active' : ''}`}
+              aria-current={view === id ? 'true' : undefined}
+              onClick={() => openView(id)}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </nav>
 
         <div className="chat-rail__list">
           {groupedSessions.today.length > 0 && (
@@ -1579,10 +1613,10 @@ export default function Chat() {
         />
       )}
 
-      <main className="chat-main">
+      <main className={`chat-main ${view === 'chat' ? '' : 'chat-main--panel'}`}>
         <div className="chat-top">
           <div className="chat-top__lead">
-            {hasThread && (
+            {view === 'chat' && hasThread && (
               <span className="chat-top__title" title={activeSession?.title || ''}>
                 {activeSession?.title || t('chat.newChat')}
               </span>
@@ -1590,12 +1624,17 @@ export default function Chat() {
           </div>
 
           <div className="chat-top__right">
-            <Link to="/dashboard/overview" className="chat-balance" title={t('chat.overview')}>
+            <button
+              type="button"
+              className="chat-balance"
+              title={t('chat.usageEntry', { defaultValue: '用量信息' })}
+              onClick={() => openView('usage')}
+            >
               <span className="chat-balance__dot" />
               <span className="chat-balance__label">{t('chat.balance')}</span>
               {symbol}
               {balance.toFixed(2)}
-            </Link>
+            </button>
             <button
               type="button"
               className="chat-icon-btn chat-rail-toggle"
@@ -1615,33 +1654,100 @@ export default function Chat() {
           </div>
         </div>
 
-        <div className="chat-scroll" ref={listRef} onScroll={onListScroll}>
-          {!hasThread ? (
-            <div className="chat-empty">
-              <h1 className="chat-empty__title">{t('chat.emptyTitle')}</h1>
-              <p className="chat-empty__note">{t('chat.emptyNote')}</p>
-              {composer}
-            </div>
-          ) : (
-            <div className="chat-thread">
-              {messages.map((m) => (
-                <Message
-                  key={m.id}
-                  message={m}
-                  t={t}
-                  onOpenImage={(list, index, prompt) =>
-                    setViewer({ sessionId: activeId, images: list, index, prompt })
-                  }
-                />
-              ))}
-              {busy && messages[messages.length - 1]?.role === 'assistant' && !messages[messages.length - 1]?.content && (
-                <WaitingHint key={messages[messages.length - 1].id} t={t} />
+        {view === 'chat' ? (
+          <>
+            <div className="chat-scroll" ref={listRef} onScroll={onListScroll}>
+              {!hasThread ? (
+                <div className="chat-empty">
+                  <h1 className="chat-empty__title">{t('chat.emptyTitle')}</h1>
+                  <p className="chat-empty__note">{t('chat.emptyNote')}</p>
+                  {composer}
+                </div>
+              ) : (
+                <div className="chat-thread">
+                  {messages.map((m) => (
+                    <Message
+                      key={m.id}
+                      message={m}
+                      t={t}
+                      onOpenImage={(list, index, prompt) =>
+                        setViewer({ sessionId: activeId, images: list, index, prompt })
+                      }
+                    />
+                  ))}
+                  {busy && messages[messages.length - 1]?.role === 'assistant' && !messages[messages.length - 1]?.content && (
+                    <WaitingHint key={messages[messages.length - 1].id} t={t} />
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
 
-        {hasThread && composer}
+            {hasThread && composer}
+          </>
+        ) : (
+          <React.Suspense
+            fallback={
+              <div className="chat-panel-loading">
+                <span className="chat-panel-loading__dot" />
+              </div>
+            }
+          >
+            {view === 'usage' && (
+              <ConsolePanel
+                title={t('chat.usageTitle', { defaultValue: '用量信息' })}
+                note={t('chat.usageNote', {
+                  defaultValue: '余额、每月消耗与每一笔计费明细',
+                })}
+              >
+                <UsagePanel />
+              </ConsolePanel>
+            )}
+
+            {view === 'keys' && (
+              <ConsolePanel
+                title={t('chat.keysTitle', { defaultValue: 'API 密钥' })}
+                note={t('chat.keysNote', {
+                  defaultValue: '创建与管理调用密钥，按模型分组授权',
+                })}
+              >
+                <KeysView embedded />
+              </ConsolePanel>
+            )}
+
+            {view === 'topup' && (
+              <ConsolePanel
+                title={t('chat.topupTitle', { defaultValue: '充值' })}
+                note={t('chat.topupNote', {
+                  defaultValue: '兑换码、在线支付与额度套餐',
+                })}
+              >
+                <TopupView embedded />
+              </ConsolePanel>
+            )}
+
+            {view === 'invite' && (
+              <ConsolePanel
+                title={t('chat.inviteTitle', { defaultValue: '邀请' })}
+                note={t('chat.inviteNote', {
+                  defaultValue: '邀请链接、佣金比例与提现',
+                })}
+              >
+                <InvitePanel />
+              </ConsolePanel>
+            )}
+
+            {view === 'models' && (
+              <ConsolePanel
+                title={t('chat.modelsTitle', { defaultValue: '模型广场' })}
+                note={t('chat.modelsNote', {
+                  defaultValue: '全部可用模型与实时价格',
+                })}
+              >
+                <PricingView embedded />
+              </ConsolePanel>
+            )}
+          </React.Suspense>
+        )}
       </main>
 
       {viewer && (

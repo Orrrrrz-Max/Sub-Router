@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 11:14
+最后更新：2026-12-06 12:1x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -13,8 +13,7 @@
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
 ```
-占用：<会话名 / 任务> ｜ 开始：<时间> ｜ 范围：<本轮允许改的路径>
-状态：空闲            ← 收工时必须改回这一行
+占用：console-sidebar-split ｜ 开始：2026-12-06 11:5x ｜ 范围：src/pages/Chat.jsx, src/pages/Dashboard.jsx, src/pages/Tokens.jsx, src/pages/Topup.jsx, src/pages/Pricing.jsx, src/components/chat/console/*, src/styles/chat.css, src/i18n/*, HANDOFF.md
 ```
 
 **开工五步**
@@ -56,8 +55,9 @@
 | 路径 | 组件 | 说明 |
 |---|---|---|
 | `/` | `themes/bai/Home.jsx` | 字标打字动画 + 搜索框，提交 → `/dashboard?q=`（只预填，不自动发送） |
-| `/dashboard` | `pages/Chat.jsx` | 对话控制台（AuthGuard 保护，未登录 → `/login`）。**不渲染站点外壳**：无跑马条/顶栏/页脚/通知浮球，导航在左栏 `ChatNav` |
-| `/dashboard/overview` | `pages/Dashboard.jsx` | 概览：余额、额度、已用、邀请、兑换 |
+| `/dashboard` | `pages/Chat.jsx` | 对话控制台（AuthGuard 保护，未登录 → `/login`）。**不渲染站点外壳**：无跑马条/顶栏/页脚/通知浮球。左栏 `.chat-rail__menu` 五项：用量信息 / API / 充值 / 邀请 / 模型广场，用 `?view=` 切换主列，**不换路径**（3.13） |
+| `/dashboard?view=usage\|keys\|topup\|invite\|models` | `components/chat/console/*` + `pages/Tokens`·`Topup`·`Pricing`（`embedded`） | 五个内嵌面板；后三个整页复用并 lazy 加载 |
+| `/dashboard/overview` | `pages/Dashboard.jsx` | 概览：4 指标 + 兑换 + 快捷入口 + 邀请折叠区（折叠体内是 `InvitePanel`）。**左栏已无入口**，仅直连或用户菜单可达 |
 | `/register?aff=CODE` | `pages/Register.jsx` | 抓 `aff` → localStorage → 注册带 `aff_code` |
 | `/create` | 已删除 | 2026-12-05 移除，旧链接回落 `/` |
 
@@ -171,6 +171,22 @@
 - 部署：https://d0cdb08d.wetoken-my.pages.dev（线上入口 `assets/index-sKzsudmv.js`；真实后端数据下渲染顺序与本地一致）。
 - 发现但未动：后端 `/api/dist/site/models` 已为每条模型带 `vendor_name`（OpenAI/Anthropic/Google/阿里巴巴/智谱/字节跳动/MiniMax/快手…，33 条为空），比正则分组更准；换成它会多出 MiniMax/讯飞/快手/百度 等品牌，需要先补 `modelIcons.jsx` 的图标与配色，故留作后续（见第 5 节）。
 
+### 3.13 对话页左栏改版：概览拆成五个内嵌面板（2026-12-06 12:0x）
+诉求：左栏改成「用量信息 / API / 充值 / 邀请 / 模型广场」（截图版式），内容为概览里拆出来的东西；模型广场放定价页内容；**不跳转**、统一在对话页外壳里。用户明确说「订阅不需要」（原话：我说错了）。
+
+- **一路由多视图**：`Chat.jsx` 用 `?view=` 切换，路径仍是 `/dashboard`。这一点是硬约束——`BrandLayout` 的 `isConsole = pathname === '/dashboard'` 才会剥掉站点外壳，换成 `/dashboard/usage` 这类子路由会让跑马条、顶栏、页脚一起回来。未知 `view` 值回落对话。
+- 左栏：`.chat-rail__utils`（三个 Link）与 `<ChatNav>` 一起删除，换成 `.chat-rail__menu` 五个 button（`aria-current` + `.is-active`）。`newChat()` 在面板视图下会先 `openView('chat')`，否则点「新对话」停在空面板。余额胶囊从 `<Link to="/dashboard/overview">` 改成 button → `openView('usage')`，console 内不再有跳出去的死角。
+- **面板外壳** `components/chat/console/ConsolePanel.jsx`：标题 + 副标题 + 右侧动作 + **唯一滚动区** `.chat-panel__body`（`flex:1;min-height:0;overflow-y:auto`），与 transcript 列同一套节奏。
+- `UsagePanel.jsx`（新写）：积分余额（带升级→`/topup`）/ 本月消费 / 12 个月曲线 / 积分明细表（7 列，分页 8 条）。数据源：`getUserUsage` + **12 次并行** `getUserLogsStat`（按月 `start_timestamp`/`end_timestamp`，后端只支持区间聚合，没有月度序列接口）+ `getUserLogs`。曲线 Y 轴映射留 8px 内边距，否则峰值月的点会被 viewBox 裁一半。
+- `InvitePanel.jsx`（新增，从 `Dashboard.jsx` 整体搬出）：邀请码、里程碑、划转、提现（含 2FA 弹窗）、KOL 申请、奖励/提现明细。Dashboard 的折叠区现在渲染同一个组件，两处不再各写一套；概览的 `loadData` 只留 `getUserUsage`（affCode/kolStatus 改由面板自己拉）。
+- 三个站点页加 `embedded` 开关（默认 false，站点原样）：`Tokens` 收内边距并隐藏 h1 副标题块 + 去掉 hero 灰底；`Topup` 收内边距并隐藏 h1；`Pricing` 收内边距、隐藏居中大标题、**保留** `PackageCarousel`（左栏没有「套餐」入口了，轮播是 `/packages` 在 console 里唯一入口）、外层加 `chat-pricing-embedded` 把表格 `min-w` 从 1320 降到 1040。
+- 三个重页面用 `React.lazy` 挂：`Chat` chunk 71KB，`Tokens`/`Pricing`/`Topup` 各自独立 chunk，对话页冷启动不受影响。
+- 新增 i18n 键 33 个（`chat.usage*` / `keysTitle` / `modelsSquare` 等，zh/en 双语，其它语言回落英文）。audit 仍 611/14（`chatConsoleTranslations` 不在 critical 列表里）。
+- 验证（puppeteer 拦 `/api/dist/*`，`dist_user_id=1`）：1280×800 / 1440×720 / 390×844 三档 `pageScroll=0`、`overflowX=false`；五个面板 `panelTitle` 依次为 用量信息/API 密钥/充值/邀请/模型广场，`.is-active` 同步；`?view=usage` 直开可用、刷新不丢；面板内「新对话」回到 composer；390 下抽屉打开→点「邀请」→面板出现且抽屉自动关闭；API 面板「全站调用」弹窗 `z-[60]` 全屏覆盖 rail、中心点击命中 `.modal-overlay`；用量分页 1/3→2/3；概览 7 卡收起态 `pageScroll=0`、展开后 `InvitePanel` 正常；console 0 error；`vite build --outDir ../.check-out` 通过。
+- 未做：左栏没有「记忆 / 模型银行」（用户截图里有，但文字需求只列了五项，未确认）；概览页 `/dashboard/overview` 不再是左栏入口，只能从用户菜单或直接访问。
+
+
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -203,15 +219,18 @@
 28. `bottom` 定位的浮层（参数面板）会随输入栏变高而整体上移：胶囊折到上排后输入栏 54→86px，360×740 上浮层顶端被顶出屏幕 6px。上限要带视口项（现为 `min(56vh,420px)`）。
 29. 模型版本号三种写法混在一起，解析要一次写对：`claude-opus-4-8`（连字符=次版本）、`gpt-6.2-sol`（点）、`qwen3.7-max`（字母带数字）。四个必须处理的反例：`4-10` 不能只吃一位数字（否则 4.10 排到 4.6 后面）、`0731`/`20251001` 是构建日期不是次版本、`gpt-4o` 的 `o` 要当档位词（否则 4o-mini 反超 4o）、`gpt-image-2-4K` 的 `4k` 是分辨率不是版本。
 30. 模型排序不要指望「一个档位阶梯通吃」：同一代内厂商按发布先后排（OpenAI 6.1 Terra 早于 6.1 Sol，6.2 却 Sol 早于 Astra），单一阶梯必然对不上。留 `GENERATION_ORDER` 手工表按代覆盖，新代次上线时照官方选择器补一行。
+31. 验证脚本里拦 mock 只能按 **pathname** 匹配（`new URL(url).pathname.startsWith('/api/')`）。用 `url.includes('/api/')` 会把 `src/api/generation.js` 一起回成 JSON，浏览器报 `Failed to fetch dynamically imported module` + `MIME type application/json`，看起来像 Vite 编译失败，实际是拦截器误伤。
+32. `table` 的 min-content 宽度不受 `width:100%` 约束：列一多就会溢出容器，容器上的 `overflow:hidden` 会把最右列直接裁掉（没有横向滚动条）。窄容器里放宽表必须 `overflow-x:auto`，或在 embedded 场景调低表格的 `min-width`（3.13 用的是 `chat-pricing-embedded` 把 1320 降到 1040）。
+33. credits→金额不要直接 `(quota/Q)*rate` 拼字符串：`48000/500000*7` 会得到 `0.6720000000000001`。统一收口到 `toFixed`，小额（<1）留 4 位、其余 2 位。
 
 ## 5. 待办（按优先级）
 
 **P1.5 — 用后端 `vendor_name` 取代正则分组（2026-12-06 11:xx 发现，未做）**
 `/api/dist/site/models` 每条已带 `vendor_name`（OpenAI 35 / Google 27 / Anthropic 20 / DeepSeek 13 / 智谱 13 / 阿里巴巴 11 / xAI 8 / Moonshot 7 / MiniMax 7 / 快手 4 / 讯飞 3 / 字节 1，另有 33 条为空）与 `vendor_icon` 名。换成它可以拆掉现在混在「其他模型」里的 MiniMax / 讯飞 / 快手 / 百度 / 腾讯。前置条件：`components/chat/modelIcons.jsx` 得补这些品牌的图标与配色，否则落回「其」字兜底图标；空 `vendor_name` 的 33 条仍要回落正则。
 
-**P0 — 概览页入口（2026-12-06 02:2x 已完成压缩，见 3.9）**
-概览页本身已压成一屏：7 卡 → 2 行网格 + 邀请/充值折叠，三档 `pageScroll=0`。**代价**：该路由隐藏站点页脚（`.bai-footer`），并解除 `.theme-page-shell` 的 656px 保底——若哪天要恢复页脚，必须同时重算卡片高度（720 下没有余量）。
-遗留：`utils/navigation.js` 的 `userMenuNavItems` 仍没有 `/dashboard/overview`（其它站点页面的用户菜单里仍无入口）。
+**P0 — 概览页入口（2026-12-06 12:1x 状态变化）**
+概览页本身已压成一屏（3.9，7 卡 → 2 行网格 + 折叠，三档 `pageScroll=0`，代价是隐藏本站页脚并解除 656px 保底）。
+3.13 之后左栏不再有「概览」入口：用量/邀请已拆成独立面板，概览只剩 4 指标 + 兑换 + 快捷入口。它仍可从 `/dashboard/overview` 直连，但 `utils/navigation.js` 的 `userMenuNavItems` 依旧没有这个路径——**若要保留概览，就得在用户菜单里补一条，否则它等于半下线**。
 
 **P1 — 对话页缺“上传图片提问 / 图生图”**
 删除创作台后，这条能力没有替代入口：Chat 的 `+` 菜单只有生图开关，没有 `<input type=file>`，也没有粘贴图片。

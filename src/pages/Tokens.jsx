@@ -234,7 +234,7 @@ const isValidSharedSubscriptionMaxDiscount = (value) => {
   return Number.isInteger(discount) && discount >= 0 && discount <= 10000;
 };
 
-export default function Tokens() {
+export default function Tokens({ embedded = false }) {
   const { t } = useTranslation();
   const { site } = useSite();
   const { symbol, rate, code, usdRate } = useCurrency();
@@ -729,21 +729,39 @@ export default function Tokens() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-      <section className="relative mb-8 overflow-hidden rounded-[28px] border border-page-divider bg-[var(--page-surface)] px-5 py-6 shadow-[0_18px_50px_rgba(15,23,42,0.07)] sm:px-8 sm:py-8">
-        <div className="relative grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)] lg:items-end">
-          <div className="min-w-0">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-500/20 bg-brand-500/10 px-3 py-1.5 text-xs font-semibold text-brand-500">
-              <Sparkles className="h-3.5 w-3.5" />
-              {t('tokens.selectGroup')}
+    <div
+      className={
+        embedded
+          ? 'w-full'
+          : 'mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10'
+      }
+    >
+      <section
+        className={
+          embedded
+            ? 'relative mb-6 overflow-hidden rounded-2xl'
+            : 'relative mb-8 overflow-hidden rounded-[28px] border border-page-divider bg-[var(--page-surface)] px-5 py-6 shadow-[0_18px_50px_rgba(15,23,42,0.07)] sm:px-8 sm:py-8'
+        }
+      >
+        <div
+          className={`relative grid gap-7 lg:items-end ${
+            embedded ? '' : 'lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)]'
+          }`}
+        >
+          {!embedded && (
+            <div className="min-w-0">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-500/20 bg-brand-500/10 px-3 py-1.5 text-xs font-semibold text-brand-500">
+                <Sparkles className="h-3.5 w-3.5" />
+                {t('tokens.selectGroup')}
+              </div>
+              <h1 className="max-w-2xl text-3xl font-black tracking-tight text-page sm:text-4xl">
+                {t('tokens.title')}
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-page-secondary sm:text-base">
+                {t('tokens.subtitle')}
+              </p>
             </div>
-            <h1 className="max-w-2xl text-3xl font-black tracking-tight text-page sm:text-4xl">
-              {t('tokens.title')}
-            </h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-page-secondary sm:text-base">
-              {t('tokens.subtitle')}
-            </p>
-          </div>
+          )}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-3">
             <div className="rounded-2xl border border-page-divider bg-[var(--page-card-bg)] px-4 py-3">
               <KeyRound className="mb-3 h-4 w-4 text-brand-500" />

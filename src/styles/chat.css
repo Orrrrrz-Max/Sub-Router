@@ -1802,3 +1802,393 @@
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   Console surfaces — usage, keys, top-up, invites, model pricing.
+   One rail, one header, one scrolling body; the transcript column is
+   swapped for a panel without touching the route.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Rail menu ──────────────────────────────────────────────── */
+.chat-rail__menu {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 2px 10px;
+  border-bottom: 1px solid var(--page-divider);
+}
+
+.chat-rail__menu-item {
+  width: 100%;
+  justify-content: flex-start;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-rail__menu-item.is-active {
+  background: var(--page-surface);
+  color: rgb(var(--page-text));
+  font-weight: 600;
+}
+
+.chat-rail__menu-item.is-active svg {
+  color: rgb(var(--page-text));
+}
+
+.chat-rail__menu-item:focus-visible {
+  outline: 2px solid rgb(var(--page-text) / 0.35);
+  outline-offset: 1px;
+}
+
+/* ── Panel shell ────────────────────────────────────────────── */
+.chat-main--panel {
+  background: var(--wt-chat-bg);
+}
+
+.chat-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-panel__head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px 12px;
+}
+
+.chat-panel__heading {
+  min-width: 0;
+}
+
+.chat-panel__title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: rgb(var(--page-text));
+}
+
+.chat-panel__note {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgb(var(--page-text-muted));
+}
+
+.chat-panel__actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The body is the single scroll container inside a panel: the rail and the
+   top bar stay fixed, exactly like the transcript column does. */
+.chat-panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 22px 26px;
+  scrollbar-width: thin;
+}
+
+.chat-panel-loading {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.chat-panel-loading__dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid rgb(var(--page-text) / 0.15);
+  border-top-color: rgb(var(--page-text) / 0.55);
+  animation: chat-panel-spin 0.75s linear infinite;
+}
+
+@keyframes chat-panel-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Usage panel ────────────────────────────────────────────── */
+.chat-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 880px;
+}
+
+.chat-usage__cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.chat-usage__card {
+  border: 1px solid var(--page-divider);
+  border-radius: 14px;
+  background: var(--page-card-bg);
+  padding: 14px 16px 12px;
+}
+
+.chat-usage__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgb(var(--page-text-muted));
+}
+
+.chat-usage__value-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.chat-usage__value {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: rgb(var(--page-text));
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-usage__upgrade {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgb(var(--page-text));
+  color: var(--wt-chat-bg);
+  font-size: 12px;
+  font-weight: 600;
+  transition: opacity 0.15s ease;
+}
+
+.chat-usage__upgrade:hover {
+  opacity: 0.82;
+}
+
+.chat-usage__hint {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: rgb(var(--page-text-muted));
+}
+
+.chat-usage__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-usage__heading {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgb(var(--page-text));
+}
+
+.chat-usage__chart {
+  border: 1px solid var(--page-divider);
+  border-radius: 14px;
+  background: var(--page-card-bg);
+  padding: 14px 16px 10px;
+}
+
+.chat-usage__plot {
+  display: block;
+  width: 100%;
+  height: 150px;
+}
+
+.chat-usage__grid {
+  stroke: var(--page-divider);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.chat-usage__line {
+  fill: none;
+  stroke: rgb(var(--page-text) / 0.75);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.chat-usage__dot {
+  fill: rgb(var(--page-text) / 0.75);
+}
+
+.chat-usage__axis {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: rgb(var(--page-text-muted));
+  text-align: center;
+}
+
+.chat-usage__table-wrap {
+  border: 1px solid var(--page-divider);
+  border-radius: 14px;
+  background: var(--page-card-bg);
+  /* Seven nowrap columns can outgrow a 1280 console column; scroll them
+     instead of clipping the rightmost cells. */
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.chat-usage__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.chat-usage__table th {
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgb(var(--page-text-muted));
+  border-bottom: 1px solid var(--page-divider);
+  white-space: nowrap;
+}
+
+.chat-usage__table td {
+  padding: 10px 12px;
+  color: rgb(var(--page-text-secondary));
+  border-bottom: 1px solid var(--page-divider);
+  white-space: nowrap;
+}
+
+.chat-usage__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.chat-usage__table .is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-usage__model {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgb(var(--page-text));
+}
+
+.chat-usage__tag {
+  display: inline-flex;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--page-divider);
+  font-size: 11px;
+  color: rgb(var(--page-text-secondary));
+}
+
+.chat-usage__empty {
+  padding: 44px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgb(var(--page-text-muted));
+}
+
+.chat-usage__loading {
+  display: grid;
+  place-items: center;
+  padding: 44px 0;
+}
+
+.chat-usage__spinner {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 2px solid rgb(var(--page-text) / 0.15);
+  border-top-color: rgb(var(--page-text) / 0.55);
+  animation: chat-panel-spin 0.75s linear infinite;
+}
+
+.chat-usage__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px;
+  border-top: 1px solid var(--page-divider);
+  font-size: 11.5px;
+  color: rgb(var(--page-text-muted));
+}
+
+.chat-usage__pager button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid var(--page-divider);
+  color: rgb(var(--page-text-secondary));
+}
+
+.chat-usage__pager button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The reused site pages keep their own spacing on their own routes; inside a
+   panel the header already provides the outer rhythm, so trim the top. */
+.chat-panel__body > .chat-invite {
+  max-width: 880px;
+}
+
+/* Embedded pricing keeps the 1320px table on its own route — inside the
+   console it would need a horizontal scrollbar for two extra columns, so the
+   table is allowed to compress a little first. */
+.chat-pricing-embedded .glass-sm table {
+  min-width: 1040px;
+}
+
+@media (max-width: 900px) {
+  .chat-panel__head {
+    padding: 14px 16px 10px;
+  }
+
+  .chat-panel__body {
+    padding: 0 16px 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .chat-panel__title {
+    font-size: 18px;
+  }
+
+  .chat-usage__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chat-usage__value {
+    font-size: 22px;
+  }
+
+  .chat-usage__plot {
+    height: 120px;
+  }
+
+  /* Seven columns do not fit a phone: the ledger scrolls sideways instead of
+     squashing every cell into two characters. */
+  .chat-usage__table-wrap {
+    overflow-x: auto;
+  }
+}

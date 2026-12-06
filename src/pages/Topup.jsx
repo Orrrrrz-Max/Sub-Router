@@ -156,7 +156,7 @@ function closePendingPaymentWindow(paymentWindow) {
   }
 }
 
-export default function Topup() {
+export default function Topup({ embedded = false }) {
   const { t } = useTranslation();
   const { user, refreshUser } = useAuth();
   const { site } = useSite();
@@ -607,11 +607,15 @@ export default function Topup() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-10">
-      <div className="mb-8 flex items-start justify-between gap-4">
+    <div className={embedded ? 'w-full' : 'max-w-4xl mx-auto px-6 py-10'}>
+      <div className={`flex items-start justify-between gap-4 ${embedded ? 'mb-5' : 'mb-8'}`}>
         <div>
-          <h1 className="text-2xl font-heading font-bold text-page mb-1">{t('topup.title')}</h1>
-          <p className="text-sm text-page-secondary">{t('topup.subtitle')}</p>
+          {!embedded && (
+            <>
+              <h1 className="text-2xl font-heading font-bold text-page mb-1">{t('topup.title')}</h1>
+              <p className="text-sm text-page-secondary">{t('topup.subtitle')}</p>
+            </>
+          )}
         </div>
         <button
           onClick={() => { setShowHistory(!showHistory); if (!showHistory) loadHistory(); }}

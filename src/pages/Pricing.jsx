@@ -266,7 +266,7 @@ function VideoPriceStack({ rows, label, tone = "default" }) {
   );
 }
 
-export default function Pricing() {
+export default function Pricing({ embedded = false }) {
   const { t, i18n } = useTranslation();
   const { site } = useSite();
   const { symbol, rate, code, usdRate } = useCurrency();
@@ -1079,17 +1079,28 @@ export default function Pricing() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <div className="text-center mb-10">
-        <h1 className="text-3xl font-heading font-bold text-page mb-3">
-          {t("pricing.title")}
-        </h1>
-        <p className="text-page-secondary max-w-xl mx-auto">
-          {t("pricing.subtitle")}
-        </p>
-      </div>
+    <div
+      className={
+        embedded
+          ? 'w-full chat-pricing-embedded'
+          : 'mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10'
+      }
+    >
+      {!embedded && (
+        <div className="text-center mb-10">
+          <h1 className="text-3xl font-heading font-bold text-page mb-3">
+            {t("pricing.title")}
+          </h1>
+          <p className="text-page-secondary max-w-xl mx-auto">
+            {t("pricing.subtitle")}
+          </p>
+        </div>
+      )}
 
-      {/* Packages */}
+      {/* Packages stay: "model market" is meant to carry the whole pricing
+          page, plans included — which is also the only console entry left for
+          /packages now that the rail reads usage / API / top-up / invites /
+          models. */}
       <PackageCarousel />
 
       {/* Vendor Filter */}
