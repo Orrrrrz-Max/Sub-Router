@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, ExternalLink, LayoutGrid } from "lucide-reac
 import { getSiteModels } from "../api";
 import VendorIcon from "../components/VendorIcon";
 import PackageCarousel from "../components/PackageCarousel";
+import { sortModelsByBrand, vendorNameRank } from "../lib/modelVendors";
 import { useCurrency, useSite } from "../context/SiteContext";
 import { getOfficialPrice } from "../utils/officialEquiv";
 import {
@@ -183,6 +184,14 @@ function normalizeModelType(model) {
   const category = String(model?.category || "")
     .trim()
     .toLowerCase();
+  const name = String(
+    model?.model_name || model?.display_name || "",
+  ).toLowerCase();
+
+  /* Two upstream rows are filed as "chat" but are plainly embeddings
+     (`text-embedding-3-large`). Trusting the label put them at the top of
+     their vendor's chat list and hid them from the "嵌入" filter. */
+  if (category === "chat" && /embed|embedding/.test(name)) return "embedding";
   if (MODEL_TYPE_SET.has(category)) return category;
 
   const endpoints = Array.isArray(model?.supported_endpoint_types)
@@ -190,9 +199,6 @@ function normalizeModelType(model) {
     : [];
   const billingType = String(
     model?.billing_type || model?.billing_mode || "",
-  ).toLowerCase();
-  const name = String(
-    model?.model_name || model?.display_name || "",
   ).toLowerCase();
 
   if (
@@ -215,6 +221,41 @@ function normalizeModelType(model) {
   if (billingType === "completion" || /babbage|davinci|curie/.test(name))
     return "completion";
   return "chat";
+}
+
+/* A vendor block reads top-down as: chat → completion → image → video → audio
+   → embedding → rerank. Text models are what people compare first, and media
+   rows are tall (per-second tiers), so they belong at the bottom of a block. */
+const MODEL_TYPE_ORDER = {
+  chat: 0,
+  completion: 1,
+  image: 2,
+  video: 3,
+  audio: 4,
+  embedding: 5,
+  rerank: 6,
+};
+
+/**
+ * Price sorting used to decide this page's order, which mixed generations
+ * (`gpt-5.6` above `gpt-6-sol` because it was one ten-thousandth cheaper) and
+ * split families (`seedance-2.5`, `seedance-2.0-proxy`, `seedance-2.5-flash`).
+ * Type first, then each brand's own ladder (newest generation, tier, build),
+ * so one model family stays together and the newest generation leads.
+ */
+function sortPricingModels(models) {
+  const byType = new Map();
+  models.forEach((model) => {
+    const type = normalizeModelType(model);
+    if (!byType.has(type)) byType.set(type, []);
+    byType.get(type).push(model);
+  });
+  return [...byType.entries()]
+    .sort(
+      (a, b) =>
+        (MODEL_TYPE_ORDER[a[0]] ?? 9) - (MODEL_TYPE_ORDER[b[0]] ?? 9),
+    )
+    .flatMap(([, list]) => sortModelsByBrand(list));
 }
 
 function isPerCallPrice(item) {
@@ -329,7 +370,15 @@ export default function Pricing({ embedded = false }) {
     const vendorNames = new Set(
       enabledModels.map((m) => m.vendor_name).filter(Boolean),
     );
-    return vendors.filter((v) => vendorNames.has(v.name));
+    /* The chips follow the same shelf order as the blocks below, so the filter
+       row never disagrees with the page it filters. */
+    return vendors
+      .filter((v) => vendorNames.has(v.name))
+      .sort(
+        (a, b) =>
+          vendorNameRank(a.name) - vendorNameRank(b.name) ||
+          String(a.name).localeCompare(String(b.name)),
+      );
   }, [enabledModels, vendors]);
 
   const filtered = useMemo(() => {
@@ -358,18 +407,9 @@ export default function Pricing({ embedded = false }) {
             )),
       );
     }
-    list = [...list].sort((a, b) => {
-      const aTiered = isTieredExprPrice(a);
-      const bTiered = isTieredExprPrice(b);
-      if (aTiered !== bTiered) return aTiered ? 1 : -1;
-      if (!!a.is_per_call !== !!b.is_per_call) {
-        return a.is_per_call ? 1 : -1;
-      }
-      if (a.is_per_call) {
-        return (Number(a.fixed_price) || 0) - (Number(b.fixed_price) || 0);
-      }
-      return (Number(a.input_price) || 0) - (Number(b.input_price) || 0);
-    });
+    /* Order is owned by the vendor blocks below (type → brand → generation),
+       not by price: a price sort interleaved every generation and split
+       families across the table. */
     return list;
   }, [canViewProviders, enabledModels, vendor, modelType, search]);
   const hasActiveFilter = Boolean(search.trim() || vendor || modelType);
@@ -564,22 +604,28 @@ export default function Pricing({ embedded = false }) {
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(m);
     });
-    return [...map.entries()].map(([name, models]) => {
-      const slug = encodeURIComponent(name || "other");
-      return {
-        key: name || "other",
-        id: `vendor-group-${slug}`,
-        label: name ? getVendorLabel(name) : t("pricing.otherVendor"),
-        /* The chip's mark and the block's mark must be the same icon: both
-           come from the same (vendor → icon) map now, never from the first
-           model in the filtered slice. */
-        icon:
-          vendorIconMap[name] ||
-          models.find((m) => m.vendor_icon)?.vendor_icon ||
-          "",
-        models,
-      };
-    });
+    return [...map.entries()]
+      .sort(
+        (a, b) =>
+          vendorNameRank(a[0]) - vendorNameRank(b[0]) ||
+          String(a[0]).localeCompare(String(b[0])),
+      )
+      .map(([name, models]) => {
+        const slug = encodeURIComponent(name || "other");
+        return {
+          key: name || "other",
+          id: `vendor-group-${slug}`,
+          label: name ? getVendorLabel(name) : t("pricing.otherVendor"),
+          /* The chip's mark and the block's mark must be the same icon: both
+             come from the same (vendor → icon) map now, never from the first
+             model in the filtered slice. */
+          icon:
+            vendorIconMap[name] ||
+            models.find((m) => m.vendor_icon)?.vendor_icon ||
+            "",
+          models: sortPricingModels(models),
+        };
+      });
   }, [filtered, t, vendorIconMap]);
   const renderModelList = (list) => (
     <>

@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 19:3x
+最后更新：2026-12-06 20:2x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://6ad63113.wetoken-my.pages.dev（2026-12-06 19:3x，API 分组改为单张连续网格、卡片补厂商标签；线上入口 `assets/index-CCYyweGb.js`，与 `.deploy-out/index.html` 一致；`Tokens-StDhg9-e.js` 含 `sm:grid-cols-2 xl:grid-cols-3`；wetoken.lol 入口已同步）
+- 最近一次部署：https://14e11f79.wetoken-my.pages.dev（2026-12-06 20:2x，模型广场排序：厂商货架序 + 类型/代际自然序；线上入口 `assets/index-rEcJzffr.js`，与 `.deploy-out/index.html` 一致；排序模块 `modelVendors-UfipjOzP.js`；wetoken.lol 已同步）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -229,6 +229,16 @@
 - 验证（`?view=keys` 内嵌面板）：1440 三列 368×3、两行 3+3+1；1280 三列 314.66×3、`pageScroll=0`、`panelScrollW=0`、`overflowX=0`、console 0 error。独立页 `/tokens` 1440/1280 同为三列 360px。390 单列 358px。
 - 部署：手动三步 → https://6ad63113.wetoken-my.pages.dev，入口 `assets/index-CCYyweGb.js`（与 `.deploy-out/index.html` 一致，wetoken.lol 同步）；线上 `Tokens-StDhg9-e.js` 内 `sm:grid-cols-2 xl:grid-cols-3` 计数 1。
 
+### 3.18 模型广场排序：厂商货架序 + 机型自然序（2026-12-06 20:2x）
+**症状**：`/pricing`（对话页「模型广场」同一组件）里分组顺序是 DeepSeek / 其他 / OpenAI / 智谱 / 阿里…，组内又是按价格从低到高——同一代际被价格拆散（`gpt-5.6` 排在 `gpt-6-sol` 前）、同一家族被切开（`seedance-2.5`、`seedance-2.0-proxy`、`seedance-2.5-flash` 交错）。用户原话「排序有点乱」。
+
+- 组内：删掉 `filtered` 里的价格排序（`isTieredExprPrice`/`is_per_call` 那套比较器），新增 `sortPricingModels()`：**先按模型类型分桶**（对话 → 补全 → 图像 → 视频 → 音频 → 嵌入 → 重排），每桶再交给 `sortModelsByBrand()` —— 按名字推断品牌分桶（`vendorOf`），品牌之间按 `brandRank`，桶内用 3.12 已有的 `sortModelsForVendor`（代际倒序 → 厂商档位梯子 → 构建日期 → 纯名优先 → 字母序）。所以「其他」这种混装 32 个模型的块也能把 seedance / seedream / wan / mimo / embedding 各自聚在一起。
+- 分组顺序：`vendors` 是后端表里的顺序（MiniMax 第一、Anthropic 最后），区块却按「首次出现」排——两套顺序互不相干。新增 `VENDOR_NAME_GROUPS` + `vendorNameRank()`（`src/lib/modelVendors.js`）：同一厂商的中英文别名共用一个 rank（`Anthropic/claude`、`Google/gemini`、`阿里巴巴/alibaba/qwen/通义千问`…），顺序为 全球旗舰 → 国内厂商 → 未知（500）→ 无名「其他」（900）。**筛选 chip 与正文区块都用它**，两边不会再打架。
+- 顺带修 `normalizeModelType`：上游把 `text-embedding-3-large/ada-002` 标成 `category: chat`，之前直接信任该字段 → 它们排在「其他」对话区第一屏且「嵌入」筛选找不到。现在 `category === 'chat'` 但名字含 embed 时归为 embedding（仅此一条，避免误伤 `gemini-3.1-flash-image` 这类）。
+- 验证（真实 184 条线上数据 mock 进 dev）：13 个区块顺序 `OpenAI 35 / Anthropic 20 / Google 27 / xAI 10 / DeepSeek 14 / 阿里巴巴 11 / Moonshot 7 / 智谱 13 / 字节跳动 1 / MiniMax 7 / 讯飞 3 / 快手 4 / 其他 32`；OpenAI 首行 `gpt-6.2-sol → gpt-6.2-astra → gpt-6.1-terra → gpt-6.1-sol → gpt-6-astra → gpt-6-astra-pro`；「其他」为对话→图像→视频→嵌入，seedance 2.5 三连、2.0 一串相邻；Anthropic 为 `opus-5-5 → sonnet-5-5 → haiku-5-5 → fable-5-2…`。筛选：点「嵌入」得 阿里巴巴 1 + 其他 3；点 Anthropic 只出 1 块 20 行。对话页 `?view=models` 首块 OpenAI、`pageScroll=0`、`panelScrollW=0`；1440/390 均 `overflowX=0`、console 0 error；i18n 611/14。
+- 部署：手动三步 → https://14e11f79.wetoken-my.pages.dev，入口 `assets/index-rEcJzffr.js`（wetoken.lol 已同步）；`Pricing-BHqatjng.js` 依赖的新排序模块 `modelVendors-UfipjOzP.js` 线上 200 且含 `lingyiwanwu` 别名；线上 /pricing 实测 13 块顺序与首行一致、0 pageerror。
+- 未做：厂商 chip 在对话页面板宽度下会折行（13 个 × 88px > 面板 1030px，「快手」单独占一行居中）——这是布局问题不是排序，若要改需缩 chip 宽度或改成一行横滚。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -269,6 +279,7 @@
 36. **React key 不能和 DOM id 共用 slug**。`vendorGroups` 曾经把两者都算成 `name.replace(/[^a-zA-Z0-9]+/g,'-')`，中文厂商名全塌成 `"-"`：key 重复后 React 认不出新旧分组，筛选到只剩一家时旧 section 不卸载（线上表现为「点 A 厂商看到 B 厂商的模型」）。key 用原始名称，id 用 `encodeURIComponent`，两件事分开。
 37. **整卡可点 + 卡内还有按钮时，外层不能用 `<button>`**（HTML 不允许按钮嵌套，浏览器会拆分 DOM，点击行为错乱）。外层用 `<div role="button" tabIndex={0}>` 自己处理 Enter/Space，内层按钮 `event.stopPropagation()`。想让同一行卡片等高且页脚对齐：grid item 默认 stretch → 卡片 `flex h-full flex-col`，描述给 `min-h`，页脚 `mt-auto`。
 38. **「我设了 grid 还是只有一列」先数容器个数**。3.16 把列表按 `vendor_category` 拆成多个 section，每个 section 内部各自 `grid`；当每个厂商只有 1 个分组时，每张卡都独占一行，整页读起来就是一列。网格要跨分组连续排布，就必须把数据摊平成一个数组、只留一个网格容器，分组信息下沉到卡片内部。
+39. **「排序乱」先看是谁在排**。`/pricing` 原先在 `filtered` 里按价格升序，分组顺序又只是「首次出现」——于是同一代际被价格拆散、区块顺序跟后端 `vendors` 表一致但对用户是随机的。列表的最终顺序应当在一处显式定义（类型 → 品牌 → 代际 → 档位），且筛选 chip 与正文共用同一个排序函数；否则两处各排一遍，迟早对不上。价格排序适合「按价格找便宜」，不适合做默认浏览顺序。
 
 ## 5. 待办（按优先级）
 

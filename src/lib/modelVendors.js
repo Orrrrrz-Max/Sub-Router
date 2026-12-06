@@ -325,3 +325,63 @@ export function groupByVendor(models, otherLabel = '其他') {
     .map((group) => ({ ...group, models: sortModelsForVendor(group.models, group.id) }))
     .sort((a, b) => brandRank(a.id) - brandRank(b.id));
 }
+
+/**
+ * One pricing block can hold several brands — the nameless "其他" vendor on
+ * this site carries seedance, seedream, wan, mimo and embedding models — so a
+ * single ladder is not enough. Bucket by the brand derived from the name,
+ * order the buckets like the sidebar, and hand each bucket to its own ladder.
+ */
+export function sortModelsByBrand(models) {
+  const byId = new Map();
+  models.forEach((model) => {
+    const id = vendorOf(model.model_name);
+    if (!byId.has(id)) byId.set(id, []);
+    byId.get(id).push(model);
+  });
+  return [...byId.entries()]
+    .sort((a, b) => brandRank(a[0]) - brandRank(b[0]))
+    .flatMap(([id, list]) => sortModelsForVendor(list, id));
+}
+
+/**
+ * Shelf order for the vendor filter row and the vendor blocks on /pricing.
+ * The backend returns vendors in whatever order its own table happens to hold
+ * (MiniMax first, Anthropic last), and the blocks used to inherit that — so
+ * every alias of one vendor shares a rank here. Unknown names land between the
+ * known ones and the nameless "其他" bucket, which always closes the page.
+ */
+const VENDOR_NAME_GROUPS = [
+  ['openai'],
+  ['anthropic', 'claude'],
+  ['google', 'gemini'],
+  ['xai', 'grok'],
+  ['deepseek'],
+  ['阿里巴巴', 'alibaba', 'qwen', '通义千问', '阿里云', 'aliyun'],
+  ['moonshot', 'kimi', '月之暗面'],
+  ['智谱', 'zhipu', 'glm', 'chatglm'],
+  ['字节跳动', 'bytedance', 'doubao', '豆包', 'volcengine', '火山引擎'],
+  ['minimax'],
+  ['百度', 'baidu', 'ernie', '文心'],
+  ['腾讯', 'tencent', 'hunyuan', '混元'],
+  ['讯飞', 'iflytek', 'spark', '星火'],
+  ['快手', 'kuaishou', 'kling', '可灵'],
+  ['meta', 'llama'],
+  ['mistral'],
+  ['cohere'],
+  ['零一万物', 'lingyiwanwu'],
+];
+
+const VENDOR_UNKNOWN_RANK = 500;
+export const VENDOR_LAST_RANK = 900;
+
+export function vendorNameRank(name) {
+  const key = String(name || '').trim().toLowerCase();
+  if (!key) return VENDOR_LAST_RANK;
+  for (let i = 0; i < VENDOR_NAME_GROUPS.length; i += 1) {
+    if (VENDOR_NAME_GROUPS[i].some((alias) => key === alias || key.includes(alias))) {
+      return i;
+    }
+  }
+  return VENDOR_UNKNOWN_RANK;
+}
