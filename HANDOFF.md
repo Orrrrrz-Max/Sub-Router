@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://df152eb2.wetoken-my.pages.dev（2026-12-07 01:5x，分组卡片改紧凑、厂商图标挪到名称左侧；线上入口 `assets/index-DvWY_Yc-.js`，与 `dist/index.html` 一致；`Tokens-C21PaGqt.js` 线上 200 且 `h-9 w-9` 图标槽存在、`groupMetaRoutes` / 可用线路 计数为 0；wetoken.lol 已同步并线上复验）
+- 最近一次部署：https://8b80ef7e.wetoken-my.pages.dev（2026-12-07 02:3x，定价页加运行指标列；线上入口 `assets/index-qhOPUVTw.js`，与 `dist/index.html` 一致；`Pricing-BeI9or4J.js` 线上 200 且含 `cache_hit_rate` / `median_ttft`；线上真实 186 模型表格 1230px 不横滚；wetoken.lol 已同步并线上复验）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -310,6 +310,20 @@
 - 部署：https://df152eb2.wetoken-my.pages.dev，入口 `assets/index-DvWY_Yc-.js`（wetoken.lol 已同步）；`Tokens-C21PaGqt.js` 90,976 字节，`groupMetaRoutes` / 可用线路 计数为 0。
 - 备注：`可用线路` 这一串在主包 `index-*.js` 里仍有 1 次命中，来自 `tokens.groupPricingAvailableLines`（参考价弹窗表头）与 `officialKeyMaxDiscountHint` 的句子，属正常残留，不是被删的卡片列。
 
+### 3.25 定价页加运行指标列（可用度 / 缓存命中率 / 速度 / 最后调用 / 用量）（2026-12-07 02:3x）
+**起因**：用户拿着后端「模型价格」页截图，要求把可用度、缓存命中率、首字/生成速度、最后调用、用量搬到自己站的模型广场，并保持整体 UI 统一。
+
+- 数据面关键发现：`/api/dist/site/models` 默认只返回价格与 `last_call_time` / `total_requests` / `total_tokens`；**加上 `?include_metrics=1` 才会多出 `availability` / `cache_hit_rate` / `median_ttft` / `output_tokens_per_second` / `output_speed_samples`**（响应体 460 KB → 473 KB）。截图里 `gpt-6.1-sol` 的 54.52% / 10,227 ms / 62.8 tok/s / 247.1 万请求 与本站同一接口当时返回的 54.61% / 10,246 ms / 62.75 tok/s / 2,470,828 请求同源，只是采样时点不同 —— 也就是说这不是「别人家的页面」，是同一套后端、同一个接口。
+- 取值语义：`availability` 与 `cache_hit_rate` 是 0–100 的百分数（可为 null，186 个模型里只有约 89 个有可用度样本）；`median_ttft` 毫秒；`output_tokens_per_second` 已是 tok/s。全部走「null → `-`」，不打印 0/NaN。
+- 表格结构：原来 8 列（模型 / 输入 / 输出 / 缓存读 / 缓存创建 / 官方价 / 节省 / 状态）改成 7 列 —— 四列价格并进「价格 / 计费」单元格（输入、输出各一行带 `/M`，缓存读/创建压成一行小字，官方价与节省做成徽标），腾出的宽度给 5 个运行指标列。表格宽度反而从 `min-w-[1320px]` 降到实际 1230px，1440/1280 下都不再横滚。
+- 状态列并入可用度：`status !== healthy` 时该格显示「未知」，healthy 时显示百分比并按 100/≥90/<90 分三级着色（绿 / 常规 / 琥珀）。
+- 数字与时间全部走 `Intl`（`NumberFormat` compact 出「247.1万」「2514.7亿」，`RelativeTimeFormat` 出「3分钟前」），因此 14 种语言不用写单位文案；45 秒以内按秒、之后按分/时/天/月，避免出现「60秒钟前」。
+- 手机卡片同步补一块两列指标区（可用度、缓存命中率、首字/生成速度、最后调用、用量跨两列），内嵌控制台 `?view=models` 同样是 7 列、1126px 不横滚。
+- i18n：新增 `pricing.priceBilling` / `availability` / `cacheHitRate` / `speed` / `lastCall` / `usage` / `metricRequests` / `metricTokens` / `officialPriceShort` 9 键 ×14 语言，审计 611/14 通过。
+- 验证：本地 + 线上 wetoken.lol 各跑真实数据（186 模型），表头 7 列、数值为真实指标、`scrollWidth == clientWidth`（1230）、en/de/ja/ru 四语言无截断（ru 1474px 需横滚，其余 1261–1333 均在容器内）、console 0 error。
+- 部署：https://8b80ef7e.wetoken-my.pages.dev，入口 `assets/index-qhOPUVTw.js`（wetoken.lol 已同步）；`Pricing-BeI9or4J.js` 44,231 字节，含 `cache_hit_rate` / `median_ttft` / `include_metrics`。
+- 遗留：`pricing.inputPrice` / `outputPrice` / `cacheReadPrice` / `cacheCreationPrice` / `status` 已不再被表格使用，但它们同时存在于 `highFrequencyTranslations.zh` 等 JS 包里（属审计的 criticalKeys），从 locale JSON 删掉会让 `i18n:audit` 在 en 缺键处崩溃 —— 所以保留，别删。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -357,6 +371,7 @@
 43. **功能被证伪时，删掉比「只读展示」更好**。确认某个控件不生效后，别退化成灰掉的只读版——一块看得见、改不了的列表比原来更碍眼，用户只会更烦；保留字段说明（标题 + 一句解释）也算承诺，未做 A/B 的因果不要写进文案。这次直接整块移除，只留真正能点的「价格排序方式」，表单反而更紧凑（弹窗高度降、1440 下滚动余量从 38px 降到 15px）。
 
 44. **「小巧」是把每一行都减掉，不是把字号调小**。分组卡片原来 5 段式（图标行 / 胶囊行 / 两行说明 / 三列统计 / 页脚）——真正的省空间手段是删段：三列统计并成页脚一行、说明两行压成一行、去掉两条分隔线、padding 16→12，卡片高度直接砍掉近一半（现在 124px，此前是三列统计 + 两行说明），信息只少了两项用户明说不要的。图标要放在「名字左边本来留着的槽」里，别新开一个位置：槽里换成 logo 后，原来的厂商胶囊就必须去掉图标，否则同一个标志在一张卡上出现两次。
+45. **接口的「隐藏字段」通常藏在一个查询参数里**。`/api/dist/site/models` 不加参数只给价格与总量，加 `include_metrics=1` 才有可用度 / 缓存命中率 / 首字延时 / tok/s。看到别处页面有某组指标而自己没有，先翻该接口的参数（对照官方前端源码 `getSiteModels(params)` 的调用点），比从零造统计靠谱。另外这类指标大量为 null（近一半模型没有可用度样本），必须 null → `-`，不要显示 0，否则「无数据」会被读成「全挂了」。
 ## 5. 待办（按优先级）
 
 **P1.5 — 用后端 `vendor_name` 取代正则分组（2026-12-06 11:xx 发现，未做）**

@@ -329,7 +329,11 @@ export default function Pricing({ embedded = false }) {
     i18n.resolvedLanguage === "tr" ? TURKISH_VENDOR_LABELS[name] || name : name;
 
   useEffect(() => {
-    getSiteModels({ include_official_channels: true })
+    /* include_metrics adds the runtime fields the table now shows
+       (availability / cache_hit_rate / median_ttft /
+       output_tokens_per_second / total_requests / total_tokens). Without it
+       the same endpoint returns prices only. */
+    getSiteModels({ include_official_channels: true, include_metrics: 1 })
       .then((r) => {
         if (r.data.success) {
           setModels(r.data.data || []);
@@ -529,6 +533,72 @@ export default function Pricing({ embedded = false }) {
     return savings < 0 ? `${savings}%` : null;
   };
 
+  /* ---- runtime metrics (require include_metrics=1) ----------------------
+     availability / cache_hit_rate arrive as percentages (0–100), median_ttft
+     in milliseconds, output_tokens_per_second already in tok/s. Any of them
+     can be null when the model has no recent samples, so every formatter
+     falls back to an em dash rather than printing 0 or NaN. */
+  const locale = i18n.resolvedLanguage || "en";
+  const plainNumber = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const compactNumber = useMemo(
+    () =>
+      new Intl.NumberFormat(locale, {
+        notation: "compact",
+        maximumFractionDigits: 1,
+      }),
+    [locale],
+  );
+  const relativeNumber = useMemo(
+    () => new Intl.RelativeTimeFormat(locale, { numeric: "auto" }),
+    [locale],
+  );
+
+  const metricPercent = (value, fallback = "-") => {
+    if (value == null || value === "") return fallback;
+    const num = Number(value);
+    if (!Number.isFinite(num)) return fallback;
+    if (num === 0) return "0%";
+    if (num >= 100) return "100%";
+    return `${num.toFixed(2).replace(/\.?0+$/, "")}%`;
+  };
+
+  const metricLatency = (ms, fallback = "-") => {
+    const num = Number(ms);
+    if (!Number.isFinite(num) || num <= 0) return fallback;
+    return `${plainNumber.format(Math.round(num))} ms`;
+  };
+
+  const metricSpeed = (tokensPerSecond, fallback = "-") => {
+    const num = Number(tokensPerSecond);
+    if (!Number.isFinite(num) || num <= 0) return fallback;
+    return `${num.toFixed(1)} tok/s`;
+  };
+
+  const metricCount = (value) => {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    return compactNumber.format(num);
+  };
+
+  const metricSince = (timestamp, fallback = "-") => {
+    const seconds = Number(timestamp);
+    if (!Number.isFinite(seconds) || seconds <= 0) return fallback;
+    const diff = seconds * 1000 - Date.now();
+    const abs = Math.abs(diff);
+    if (abs < 45e3) return relativeNumber.format(Math.round(diff / 1000), "second");
+    if (abs < 3600e3) return relativeNumber.format(Math.round(diff / 60e3), "minute");
+    if (abs < 86400e3) return relativeNumber.format(Math.round(diff / 3600e3), "hour");
+    if (abs < 30 * 86400e3)
+      return relativeNumber.format(Math.round(diff / 86400e3), "day");
+    return relativeNumber.format(Math.round(diff / (30 * 86400e3)), "month");
+  };
+
+  const metricDateTime = (timestamp) => {
+    const seconds = Number(timestamp);
+    if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
+    return new Date(seconds * 1000).toLocaleString(locale);
+  };
+
   const getVideoRows = (item) => {
     const officialRows = formatOfficialVideoPriceRows(
       item,
@@ -567,6 +637,168 @@ export default function Pricing({ embedded = false }) {
     return isPerCallPrice(item)
       ? t("pricing.perCall")
       : formatTokenPrice(item.input_price);
+  };
+
+  /* One "价格 / 计费" cell instead of four price columns: input/output stay on
+     their own lines, cache prices collapse to a muted line, and the official
+     comparison turns into a badge. This is what frees the width for the
+     runtime columns further right. */
+  const renderPriceCell = (m) => {
+    const official = getOfficialPrice(m);
+    const savings = formatSavings(m, official);
+    const hasVideo = getOfficialVideoPriceRows(m).length > 0;
+    const hasCacheRead = Number(m.cache_read_price) > 0;
+    const hasCacheCreation =
+      Number(m.cache_creation_price) > 0 ||
+      Number(m.cache_creation_price_1h) > 0;
+    const showCacheLine = !hasVideo && (hasCacheRead || hasCacheCreation);
+    /* Column headers used to carry "per million tokens"; in the merged cell the
+       unit has to travel with the number or the price reads as an absolute. */
+    const perMillion =
+      !hasVideo && !isPerCallPrice(m) && !isTieredExprPrice(m) && !isPriceUnavailable(m);
+    const unit = perMillion ? (
+      <span className="ml-0.5 text-[11px] text-page-muted">/M</span>
+    ) : null;
+
+    return (
+      <div className="flex min-w-[168px] flex-col gap-0.5">
+        {hasVideo ? (
+          renderPrimaryPrice(m)
+        ) : (
+          <>
+            <div className="flex items-baseline gap-2">
+              <span className="min-w-[2.6rem] shrink-0 text-[11px] font-medium text-page-secondary">
+                {t("pricing.inputPriceShort")}
+              </span>
+              <span className="font-mono text-page-label">
+                {renderPrimaryPrice(m)}
+                {unit}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-2">
+              <span className="min-w-[2.6rem] shrink-0 text-[11px] font-medium text-page-secondary">
+                {t("pricing.outputPriceShort")}
+              </span>
+              <span className="font-mono text-page-label">
+                {renderSecondaryPrice(m, "output")}
+                {unit}
+              </span>
+            </div>
+            {showCacheLine && (
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[11px] leading-4 text-page-muted">
+                {hasCacheRead && (
+                  <span className="whitespace-nowrap">
+                    {t("pricing.cacheReadShort")}{" "}
+                    <span className="font-mono">
+                      {renderSecondaryPrice(m, "cache_read")}
+                    </span>
+                    {unit}
+                  </span>
+                )}
+                {hasCacheCreation && (
+                  <span className="whitespace-nowrap">
+                    {t("pricing.cacheCreationShort")}{" "}
+                    <span className="font-mono">
+                      {renderSecondaryPrice(m, "cache_creation")}
+                    </span>
+                    {unit}
+                  </span>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {(official || savings) && (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4">
+            {official && !hasVideo && (
+              <span className="whitespace-nowrap text-page-muted">
+                {t("pricing.officialPriceShort")}{" "}
+                <span className="font-mono">
+                  {formatOfficialPrice(m, official)}
+                </span>
+              </span>
+            )}
+            {savings && (
+              <span className="inline-flex rounded-full bg-green-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-page-success">
+                {t("pricing.savings")} {Math.abs(parseFloat(savings))}%
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /* Availability doubles as the health indicator: a model that is not marked
+     healthy prints "unknown" here instead of a percentage it does not have. */
+  const renderAvailability = (m) => {
+    if (m.status !== "healthy") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs text-page-secondary">
+          <span className="h-1.5 w-1.5 rounded-full bg-neutral-500" />
+          {t("pricing.unknown")}
+        </span>
+      );
+    }
+    const value = Number(m.availability);
+    const tone =
+      !Number.isFinite(value) || value <= 0
+        ? "text-page-muted"
+        : value >= 99
+          ? "text-page-success"
+          : value >= 90
+            ? "text-page-label"
+            : "text-amber-600";
+    return <span className={`font-mono ${tone}`}>{metricPercent(m.availability)}</span>;
+  };
+
+  const renderSpeed = (m) => {
+    const latency = metricLatency(m.median_ttft);
+    const speed = metricSpeed(m.output_tokens_per_second);
+    if (latency === "-" && speed === "-") {
+      return <span className="font-mono text-page-muted">-</span>;
+    }
+    return (
+      <span className="flex flex-col gap-0.5">
+        <span className="font-mono text-page-label">{latency}</span>
+        <span className="font-mono text-[11px] text-page-muted">{speed}</span>
+      </span>
+    );
+  };
+
+  const renderUsage = (m) => {
+    const requests = metricCount(m.total_requests);
+    const tokens = metricCount(m.total_tokens);
+    if (!requests && !tokens) {
+      return <span className="font-mono text-page-muted">-</span>;
+    }
+    return (
+      <span className="flex flex-col gap-0.5">
+        <span className="font-mono text-page-label">
+          {requests || "-"}{" "}
+          <span className="font-sans text-[11px] text-page-muted">
+            {t("pricing.metricRequests")}
+          </span>
+        </span>
+        <span className="font-mono text-[11px] text-page-muted">
+          {tokens || "-"} {t("pricing.metricTokens")}
+        </span>
+      </span>
+    );
+  };
+
+  const renderLastCall = (m) => {
+    if (!m.last_call_time) {
+      return <span className="font-mono text-page-muted">-</span>;
+    }
+    return (
+      <span
+        className="whitespace-nowrap text-page-label"
+        title={metricDateTime(m.last_call_time)}
+      >
+        {metricSince(m.last_call_time)}
+      </span>
+    );
   };
 
   const renderSecondaryPrice = (item, type, modelName) => {
@@ -750,10 +982,49 @@ export default function Pricing({ embedded = false }) {
                           {t("pricing.savings")}
                         </span>
                         <span className="inline-flex rounded-full bg-green-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-page-success">
-                          {savings}
+                          {Math.abs(parseFloat(savings))}%
                         </span>
                       </div>
                     )}
+                  </div>
+
+                  {/* Runtime metrics: same fields as the desktop table, stacked
+                      in a two-column grid so each label keeps its unit. */}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-page-divider px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium leading-4 text-page-secondary">
+                        {t("pricing.availability")}
+                      </div>
+                      <div className="mt-1 text-xs">
+                        {renderAvailability(m)}
+                      </div>
+                    </div>
+                    <div className="min-w-0 text-right">
+                      <div className="text-[11px] font-medium leading-4 text-page-secondary">
+                        {t("pricing.cacheHitRate")}
+                      </div>
+                      <div className={`mt-1 font-mono text-xs ${Number(m.cache_hit_rate) > 0 ? "text-page-label" : "text-page-muted"}`}>
+                        {metricPercent(m.cache_hit_rate)}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium leading-4 text-page-secondary">
+                        {t("pricing.speed")}
+                      </div>
+                      <div className="mt-1 text-xs">{renderSpeed(m)}</div>
+                    </div>
+                    <div className="min-w-0 text-right">
+                      <div className="text-[11px] font-medium leading-4 text-page-secondary">
+                        {t("pricing.lastCall")}
+                      </div>
+                      <div className="mt-1 text-xs">{renderLastCall(m)}</div>
+                    </div>
+                    <div className="col-span-2 min-w-0">
+                      <div className="text-[11px] font-medium leading-4 text-page-secondary">
+                        {t("pricing.usage")}
+                      </div>
+                      <div className="mt-1 text-xs">{renderUsage(m)}</div>
+                    </div>
                   </div>
 
                   {canExpand && (
@@ -872,45 +1143,38 @@ export default function Pricing({ embedded = false }) {
           </div>
 
           <div className="glass-sm hidden overflow-x-auto rounded-xl lg:block">
-          <table className="min-w-[1320px] w-full text-sm">
+          <table className="min-w-[1120px] w-full text-sm">
             <thead>
               <tr className="border-b border-page-divider">
                 <th className="whitespace-nowrap text-left px-5 py-3.5 font-medium text-page-secondary">
                   {t("pricing.model")}
                 </th>
-                <th className="whitespace-nowrap text-right px-5 py-3.5 font-medium text-page-secondary">
-                  {t("pricing.inputPrice")}
+                <th className="whitespace-nowrap text-left px-5 py-3.5 font-medium text-page-secondary">
+                  {t("pricing.priceBilling")}
                 </th>
                 <th className="whitespace-nowrap text-right px-5 py-3.5 font-medium text-page-secondary">
-                  {t("pricing.outputPrice")}
+                  {t("pricing.availability")}
                 </th>
                 <th className="whitespace-nowrap text-right px-5 py-3.5 font-medium text-page-secondary">
-                  {t("pricing.cacheReadPrice")}
+                  {t("pricing.cacheHitRate")}
                 </th>
                 <th className="whitespace-nowrap text-right px-5 py-3.5 font-medium text-page-secondary">
-                  {t("pricing.cacheCreationPrice")}
+                  {t("pricing.speed")}
                 </th>
-                <th className="text-right px-5 py-3.5 font-medium text-page-secondary whitespace-nowrap">
-                  {t("pricing.officialPrice")}
+                <th className="whitespace-nowrap text-right px-5 py-3.5 font-medium text-page-secondary">
+                  {t("pricing.lastCall")}
                 </th>
-                <th className="text-right px-5 py-3.5 font-medium text-page-secondary whitespace-nowrap">
-                  {t("pricing.savings")}
-                </th>
-                <th className="whitespace-nowrap text-center px-5 py-3.5 font-medium text-page-secondary">
-                  {t("pricing.status")}
+                <th className="whitespace-nowrap text-right px-5 py-3.5 font-medium text-page-secondary">
+                  {t("pricing.usage")}
                 </th>
               </tr>
             </thead>
             <tbody>
               {list.map((m, i) => {
-                const official = getOfficialPrice(m);
-                const savings = formatSavings(m, official);
                 const channels = Array.isArray(m.channels) ? m.channels : [];
                 const modelKey = `${m.model_name || "model"}-${m.id || i}`;
                 const expanded = expandedModels.has(modelKey);
                 const canExpand = canViewProviders && channels.length > 0;
-                const hasOfficialVideoPricing =
-                  getOfficialVideoPriceRows(m).length > 0;
 
                 return (
                   <React.Fragment key={modelKey}>
@@ -955,67 +1219,30 @@ export default function Pricing({ embedded = false }) {
                           </div>
                         </div>
                       </td>
-                      {hasOfficialVideoPricing ? (
-                        <td
-                          colSpan={4}
-                          className="whitespace-nowrap px-5 py-3.5 text-right text-page-label"
-                        >
-                          {renderPrimaryPrice(m)}
-                        </td>
-                      ) : (
-                        <>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-right font-mono text-page-label">
-                            {renderPrimaryPrice(m)}
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-right font-mono text-page-label">
-                            {renderSecondaryPrice(m, "output")}
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-right font-mono text-page-label">
-                            {renderSecondaryPrice(m, "cache_read")}
-                          </td>
-                          <td className="px-5 py-3.5 text-right font-mono text-page-label whitespace-nowrap">
-                            {renderSecondaryPrice(m, "cache_creation")}
-                          </td>
-                        </>
-                      )}
-                      <td className="px-5 py-3.5 text-right font-mono text-page-label whitespace-nowrap">
-                        {formatOfficialPrice(m, official)}
+                      <td className="px-5 py-3.5 align-top">
+                        {renderPriceCell(m)}
                       </td>
-                      <td className="px-5 py-3.5 text-right">
-                        {savings ? (
-                          <span
-                            className={`inline-flex justify-end rounded-full px-2 py-0.5 font-mono text-xs font-semibold ${
-                              savings.startsWith("-")
-                                ? "bg-green-500/10 text-page-success"
-                                : "bg-amber-500/10 text-amber-600"
-                            }`}
-                          >
-                            {savings}
-                          </span>
-                        ) : (
-                          <span className="font-mono text-page-muted">-</span>
-                        )}
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right align-top">
+                        {renderAvailability(m)}
                       </td>
-                      <td className="px-5 py-3.5 text-center">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs border ${
-                            m.status === "healthy"
-                              ? "bg-green-500/10 text-page-success border-green-500/20"
-                              : "bg-page-surface text-page-secondary border-page-divider"
-                          }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${m.status === "healthy" ? "bg-green-500" : "bg-neutral-500"}`}
-                          />
-                          {m.status === "healthy"
-                            ? t("pricing.online")
-                            : t("pricing.unknown")}
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right align-top">
+                        <span className={`font-mono ${Number(m.cache_hit_rate) > 0 ? "text-page-label" : "text-page-muted"}`}>
+                          {metricPercent(m.cache_hit_rate)}
                         </span>
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right align-top">
+                        {renderSpeed(m)}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right align-top">
+                        {renderLastCall(m)}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right align-top">
+                        {renderUsage(m)}
                       </td>
                     </tr>
                     {expanded && canExpand && (
                       <tr className="border-b border-page-divider bg-page-surface">
-                        <td colSpan={8} className="px-5 py-4">
+                        <td colSpan={7} className="px-5 py-4">
                           <div className="overflow-x-auto rounded-lg border border-page-divider bg-page-inset">
                             <table className="min-w-[780px] w-full text-xs">
                               <thead>
