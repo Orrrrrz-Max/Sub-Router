@@ -13,7 +13,7 @@
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
 ```
-占用：api-key-cards ｜ 开始：2026-12-06 19:1x ｜ 范围：src/pages/Tokens.jsx, src/i18n/locales/zh.json, src/i18n/locales/en.json, HANDOFF.md
+状态：空闲            ← 收工时必须改回这一行
 ```
 
 **开工五步**
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://1c572a5d.wetoken-my.pages.dev（2026-12-06 17:1x，模型广场厂商筛选串组修复 + 注册邀请码；线上入口 `assets/index-DJ31CNnD.js`，与 `dist/index.html` 一致；`Pricing-BLhMnYqd.js` 含 `vendor-group-` 新 key/id 逻辑；wetoken.lol 已同步，12 个厂商 chip 实测各自只出 1 组）
+- 最近一次部署：https://29bfc721.wetoken-my.pages.dev（2026-12-06 19:2x，API 分组改卡片网格 + 右上角「详情」；线上入口 `assets/index-Ckzd646i.js`，与 `dist/index.html` 一致；`Tokens-DynFaHe3.js` 含 `md:grid-cols-2 xl:grid-cols-3` 与新文案键；wetoken.lol 已同步）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
