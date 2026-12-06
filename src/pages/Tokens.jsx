@@ -33,41 +33,12 @@ import { useCurrency, useSite } from '../context/SiteContext';
 import { formatPricingDetailRows } from '../utils/pricingDetails';
 import toast from 'react-hot-toast';
 
-/* The backend stores routing policy as an ordered list: the first key wins,
-   the next one is only consulted when the one above cannot decide. Keeping the
-   five keys here means the UI can always render the full ladder, even for
-   tokens saved earlier with a single key. */
-const ROUTE_PRIORITY_ITEMS = [
-  {
-    value: 'stability_first',
-    nameKey: 'tokens.stabilityFirst',
-    descKey: 'tokens.routePriorityStabilityDesc',
-  },
-  {
-    value: 'authenticity_first',
-    nameKey: 'tokens.routePriorityFidelity',
-    descKey: 'tokens.routePriorityFidelityDesc',
-  },
-  {
-    value: 'provider_credit_first',
-    nameKey: 'tokens.routePriorityCredit',
-    descKey: 'tokens.routePriorityCreditDesc',
-  },
-  {
-    value: 'first_token_first',
-    nameKey: 'tokens.routePrioritySpeed',
-    descKey: 'tokens.routePrioritySpeedDesc',
-  },
-  {
-    value: 'price_first',
-    nameKey: 'tokens.priceFirst',
-    descKey: 'tokens.routePriorityPriceDesc',
-  },
-];
-
-const DEFAULT_SUBROUTER_ROUTE_PREFERENCE = ROUTE_PRIORITY_ITEMS.map(
-  (item) => item.value,
-).join(',');
+/* Two keys created with different first criteria still end up on the same
+   upstream with `x-si-route-objective: price`, so the relay does not honour a
+   per-key ladder. The UI no longer shows an order at all; we keep submitting
+   the site default so the request shape stays identical to before. */
+const DEFAULT_SUBROUTER_ROUTE_PREFERENCE =
+  'authenticity_first,price_first,first_token_first,provider_credit_first,stability_first';
 
 const ROUTING_SORT_MODES = [
   { value: 'token_price_first', label: 'tokens.tokenPriceFirst' },
@@ -103,79 +74,11 @@ const RoutingSortModeSelector = ({ value, onChange, t }) => {
   );
 };
 
-const normalizeRoutePriority = (value) => {
-  const known = ROUTE_PRIORITY_ITEMS.map((item) => item.value);
-  const order = [];
-  String(value || '')
-    .split(',')
-    .map((item) => item.trim())
-    .forEach((item) => {
-      if (known.includes(item) && !order.includes(item)) order.push(item);
-    });
-  /* Saved keys may be partial (older tokens carry one key only) — append the
-     missing ones so the ladder always shows five rungs. */
-  known.forEach((item) => {
-    if (!order.includes(item)) order.push(item);
-  });
-  return order;
-};
-
 const routeSortModeLabel = (token, t) => {
   const mode = token?.subrouter_sort_mode;
   if (mode === 'per_call_price_first') return t('tokens.perCallPriceFirst');
   if (mode === 'token_price_first') return t('tokens.tokenPriceFirst');
   return '';
-};
-
-/* The relay ignores a per-key order: two keys created with different first
-   criteria still route with `x-si-route-objective: price` onto the same
-   replica. So the ladder is read-only — it documents the order the platform
-   actually applies, instead of pretending the user can change it. */
-const RoutePriorityFixed = ({ value, t }) => {
-  const order = normalizeRoutePriority(value);
-  return (
-    <div className='min-w-0'>
-      <div className='mb-2 flex items-start justify-between gap-3'>
-        <div className='min-w-0'>
-          <p className='text-sm font-medium text-page-label'>
-            {t('tokens.routePreference')}
-          </p>
-          <p className='mt-1 text-xs leading-relaxed text-page-secondary'>
-            {t('tokens.routePriorityDesc')}
-          </p>
-        </div>
-        <span className='shrink-0 rounded-full border border-page-divider bg-page-surface px-2 py-0.5 text-[11px] font-medium text-page-muted'>
-          {t('tokens.routePriorityFixedBadge')}
-        </span>
-      </div>
-      <ol className='space-y-1.5'>
-        {order.map((itemValue, index) => {
-          const item = ROUTE_PRIORITY_ITEMS.find(
-            (option) => option.value === itemValue,
-          );
-          if (!item) return null;
-          return (
-            <li
-              key={itemValue}
-              className='flex items-start gap-2.5 rounded-xl border border-page-divider bg-page-surface px-3 py-2 sm:gap-3'
-            >
-              <span className='flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-page-surface-hover font-mono text-[11px] font-semibold text-page-secondary'>
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <span className='min-w-0 flex-1'>
-                <span className='block text-sm font-medium text-page'>
-                  {t(item.nameKey)}
-                </span>
-                <span className='mt-0.5 block text-xs leading-relaxed text-page-secondary'>
-                  {t(item.descKey)}
-                </span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
 };
 
 const normalizeOfficialKeyMaxDiscount = (value) => {
@@ -1749,50 +1652,38 @@ function TokenControlFields({
       </label>
 
       {showSortMode && (
-        <div className='grid min-w-0 gap-4 md:grid-cols-2'>
-          <div className='min-w-0'>
-            <label className='mb-1 block text-sm font-medium text-page-label'>
-              {t('tokens.routeSortMode')}
-            </label>
-            <p className='mb-1.5 text-xs leading-relaxed text-page-secondary'>
-              {t('tokens.routeSortModeDesc')}
-            </p>
-            <RoutingSortModeSelector
-              value={form.subrouter_sort_mode || 'token_price_first'}
-              onChange={(sortMode) =>
-                onChange('subrouter_sort_mode', sortMode)
-              }
-              t={t}
-            />
-            {fullMode && (
-              <label className='mt-3 flex items-start justify-between gap-4 rounded-xl border border-page-divider bg-page-surface px-3 py-2.5'>
-                <span className='min-w-0'>
-                  <span className='block text-sm font-medium text-page'>
-                    {t('tokens.includeCacheHitRate')}
-                  </span>
-                  <span className='mt-1 block break-words text-xs text-page-secondary'>
-                    {t('tokens.includeCacheHitRateDesc')}
-                  </span>
+        <div className='min-w-0'>
+          <label className='mb-1.5 block text-sm font-medium text-page-label'>
+            {t('tokens.routeSortMode')}
+          </label>
+          <RoutingSortModeSelector
+            value={form.subrouter_sort_mode || 'token_price_first'}
+            onChange={(sortMode) =>
+              onChange('subrouter_sort_mode', sortMode)
+            }
+            t={t}
+          />
+          {fullMode && (
+            <label className='mt-3 flex items-start justify-between gap-4 rounded-xl border border-page-divider bg-page-surface px-3 py-2.5'>
+              <span className='min-w-0'>
+                <span className='block text-sm font-medium text-page'>
+                  {t('tokens.includeCacheHitRate')}
                 </span>
-                <input
-                  type='checkbox'
-                  className='mt-0.5 h-4 w-4 shrink-0 accent-brand-500'
-                  checked={Boolean(form.include_cache_hit_rate)}
-                  onChange={(event) =>
-                    onChange('include_cache_hit_rate', event.target.checked)
-                  }
-                />
-              </label>
-            )}
-          </div>
+                <span className='mt-1 block break-words text-xs text-page-secondary'>
+                  {t('tokens.includeCacheHitRateDesc')}
+                </span>
+              </span>
+              <input
+                type='checkbox'
+                className='mt-0.5 h-4 w-4 shrink-0 accent-brand-500'
+                checked={Boolean(form.include_cache_hit_rate)}
+                onChange={(event) =>
+                  onChange('include_cache_hit_rate', event.target.checked)
+                }
+              />
+            </label>
+          )}
         </div>
-      )}
-
-      {showSortMode && (
-        <RoutePriorityFixed
-          value={form.subrouter_route_preference}
-          t={t}
-        />
       )}
 
       {fullMode && (

@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://98915409.wetoken-my.pages.dev（2026-12-06 22:5x，路由优先级阶梯改只读；线上入口 `assets/index-F6uY2MkI.js`，与 `dist/index.html` 一致；`Tokens-CkJb-yxy.js` 线上 200 且含 `routePriorityFixedBadge` / `routeSortModeDesc`、不含 `routePriorityMoveUp`；wetoken.lol 已同步）
+- 最近一次部署：https://91a9f120.wetoken-my.pages.dev（2026-12-06 23:1x，删除路由优先级区块，只留「价格排序方式」；线上入口 `assets/index-C4svFqVD.js`，与 `dist/index.html` 一致；`Tokens-CRMa-qYF.js` 线上 200 且 `routePriority` / `routePreference` / `平台固定` 计数为 0；wetoken.lol 已同步）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -276,6 +276,16 @@
 - 部署：https://98915409.wetoken-my.pages.dev，入口 `assets/index-F6uY2MkI.js`（wetoken.lol 已同步）；线上 `Tokens-CkJb-yxy.js` 含新键、不含 `routePriorityMoveUp`，线上 mock 渲染与本地一致。
 - 未解决：后端为何忽略顺序（无源码可查）；`subrouter_sort_mode` 与 `objective` 的因果还没做 A/B（需要登录态改一次设置再打请求）。
 
+### 3.22 彻底删掉优先级区块（2026-12-06 23:1x）
+**起因**：用户看完只读版反馈「还是把这个删了吧，还更不好了」——一块改不了的列表占着版面，比能点但没用更糟。
+
+- 删除 `RoutePriorityFixed` 组件、`normalizeRoutePriority()`、`ROUTE_PRIORITY_ITEMS` 与渲染块；`DEFAULT_SUBROUTER_ROUTE_PREFERENCE` 改用字面量站点默认串（payload 形状与之前完全一致，不改后端行为）。
+- 「价格排序方式」独占一行：去掉 `md:grid-cols-2` 包裹层和一句 `routeSortModeDesc` 说明（那句里的「唯一能改变选渠方式」本身也没做 A/B，不给未证实的承诺）。表单现在依次为 名称 → 额度 → 无限额度 → 价格排序方式（全宽双按钮）→ 模型白名单 → IP 白名单。
+- i18n：删 15 个 `tokens.routePriority*` / `routePreference` 键 + `routeSortModeDesc`，14 语言同步（`json.loads` 校验，无整体重排），审计仍 611/14。
+- 验证：本地 + 线上各跑 mock 一遍，`hasRoutePreferenceText=false`、`ol` 数 0、`aria-label=上移/下移` 按钮 0、1440 弹窗 768 宽 / 390 宽 358 无横向溢出、提交体仍含默认顺序串、console 0 error。
+- 部署：https://91a9f120.wetoken-my.pages.dev，入口 `assets/index-C4svFqVD.js`（wetoken.lol 已同步）；`Tokens-CRMa-qYF.js` 中 `routePriority` / `routePreference` / `平台固定` 计数均为 0。
+- 顺手清掉 `dist/assets` 里 12 个历史 `Tokens-*.js` 失效分包（`dist` 被 .gitignore，仅 `index.html` 等少数文件被追踪）。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -320,6 +330,7 @@
 40. **「优先级」这种有序选项不要用 `<select>`**。`subrouter_route_preference` 是逗号串，选一个值只表达「只按这一条」，既丢了顺序也丢了其它维度。有序语义要用可调序列表整串写回；渲染前先 `normalize`（保留已知键的顺序 + 补齐缺失键），否则老数据的单键值会把阶梯显示成一行。
 41. **「换不了 Key」不是用户没找到，是界面压根没入口**。只要密钥来源是「localStorage 优先 + 账号首个可用令牌兜底」，就必须同时给一个显式的查看/更换入口；否则新建的 Key 永远不会被用上，还会被误判成「Key 无效」或「优先级配置没生效」。掩码只露头尾，别把整串打到界面上。
 42. **「界面能改」≠「后端会存」**。给一个开关做 UI 之前，先用两个不同取值打真实接口，从响应头 / 账单 / 渠道指纹确认差异；只验证「请求体把字段带上了」远远不够——字段可能被服务端归一化或直接忽略。本次 5 条优先级阶梯的请求体一直是对的（mock 也验过），但两把首位不同的 key 走出完全相同的路由（同 `objective`、同 replica、同价位），说明 UI 一直在做无效承诺。反过来，能观测的证据往往藏在响应头：`x-si-route-objective` / `x-si-buyer-cost-micro` / `routing.serving_pipereplica` 就是这次定性的关键。
+43. **功能被证伪时，删掉比「只读展示」更好**。确认某个控件不生效后，别退化成灰掉的只读版——一块看得见、改不了的列表比原来更碍眼，用户只会更烦；保留字段说明（标题 + 一句解释）也算承诺，未做 A/B 的因果不要写进文案。这次直接整块移除，只留真正能点的「价格排序方式」，表单反而更紧凑（弹窗高度降、1440 下滚动余量从 38px 降到 15px）。
 
 ## 5. 待办（按优先级）
 
