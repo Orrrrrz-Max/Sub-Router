@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 19:2x
+最后更新：2026-12-06 19:3x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://29bfc721.wetoken-my.pages.dev（2026-12-06 19:2x，API 分组改卡片网格 + 右上角「详情」；线上入口 `assets/index-Ckzd646i.js`，与 `dist/index.html` 一致；`Tokens-DynFaHe3.js` 含 `md:grid-cols-2 xl:grid-cols-3` 与新文案键；wetoken.lol 已同步）
+- 最近一次部署：https://6ad63113.wetoken-my.pages.dev（2026-12-06 19:3x，API 分组改为单张连续网格、卡片补厂商标签；线上入口 `assets/index-CCYyweGb.js`，与 `.deploy-out/index.html` 一致；`Tokens-StDhg9-e.js` 含 `sm:grid-cols-2 xl:grid-cols-3`；wetoken.lol 入口已同步）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -219,6 +219,16 @@
 - i18n 新增 6 键 × 14 语言：`tokens.groupDetail / groupMetaModels / groupMetaRoutes / groupMetaDiscount / groupMetaUnlimited / groupMetaStandard`。
 - 验证：1280×800 与 1440×720 面板 `pageScroll=0`、`overflowX=false`；三列等宽（314.66/314.67/314.66）且同行等高；「详情」弹出参考价表（标题「<分组名> · 分组参考价」，2 行数据、7 列表头）；点卡片弹出创建框且名称预填；390 单列、`bodyScroll` 5119 由面板内部滚动；console 0 error；i18n 611/14；`vite build` 通过。
 
+### 3.17 分组卡片改为一张连续网格（2026-12-06 19:3x）
+**症状**：3.16 上线后用户仍说「不要只是一列，设置成一排一排的」。不是 `grid` 没生效，而是**每个厂商分组各开了一个 grid**：`Object.entries(groupedByVendor).map(...)` 里套 `<div className="grid ...">`，本站 2 个分组恰好分属 2 个 `vendor_category` → 两个 section 各 1 张卡，视觉上就是一列。
+
+- 容器：删掉 `groupedByVendor` 与每个 section 的网格，改成 `sortedGroups` 单层数组 + 一个 `grid gap-3 sm:grid-cols-2 xl:grid-cols-3`（手机 1 列、≥640 两列、≥1280 三列）。断点从 `md` 提前到 `sm`，平板上也能一行两张。
+- 排序：`is_recommended` → 普通 → `is_unavailable`，用 `[...keyGroups].sort((a,b)=>rank(a)-rank(b))`。**rank 相同不比较其它键**，靠 JS 稳定排序保留后端 `sort_order` 与同厂商相邻关系。
+- 厂商名下沉到卡片：徽标行首位加 `group.vendor_category`（`border-page-divider` 描边胶囊 + `uppercase tracking-wide`），删分组标题不再丢信息。
+- 分组标题：原「厂商名 + N 个分组」胶囊 → `<h2>{keyGroups.length} {t('tokens.groupCount')}</h2>`（中文「7 个分组」、英文「7 groups」，复用已有键，未新增 i18n）。
+- 验证（`?view=keys` 内嵌面板）：1440 三列 368×3、两行 3+3+1；1280 三列 314.66×3、`pageScroll=0`、`panelScrollW=0`、`overflowX=0`、console 0 error。独立页 `/tokens` 1440/1280 同为三列 360px。390 单列 358px。
+- 部署：手动三步 → https://6ad63113.wetoken-my.pages.dev，入口 `assets/index-CCYyweGb.js`（与 `.deploy-out/index.html` 一致，wetoken.lol 同步）；线上 `Tokens-StDhg9-e.js` 内 `sm:grid-cols-2 xl:grid-cols-3` 计数 1。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -258,6 +268,7 @@
 35. SVG 用 `preserveAspectRatio="none"` 拉伸时，**图内文字会被横向拉伸**，轴标签必须放在 SVG 外面（用 flex 列与 SVG 并排），再用同样的内边距对齐。
 36. **React key 不能和 DOM id 共用 slug**。`vendorGroups` 曾经把两者都算成 `name.replace(/[^a-zA-Z0-9]+/g,'-')`，中文厂商名全塌成 `"-"`：key 重复后 React 认不出新旧分组，筛选到只剩一家时旧 section 不卸载（线上表现为「点 A 厂商看到 B 厂商的模型」）。key 用原始名称，id 用 `encodeURIComponent`，两件事分开。
 37. **整卡可点 + 卡内还有按钮时，外层不能用 `<button>`**（HTML 不允许按钮嵌套，浏览器会拆分 DOM，点击行为错乱）。外层用 `<div role="button" tabIndex={0}>` 自己处理 Enter/Space，内层按钮 `event.stopPropagation()`。想让同一行卡片等高且页脚对齐：grid item 默认 stretch → 卡片 `flex h-full flex-col`，描述给 `min-h`，页脚 `mt-auto`。
+38. **「我设了 grid 还是只有一列」先数容器个数**。3.16 把列表按 `vendor_category` 拆成多个 section，每个 section 内部各自 `grid`；当每个厂商只有 1 个分组时，每张卡都独占一行，整页读起来就是一列。网格要跨分组连续排布，就必须把数据摊平成一个数组、只留一个网格容器，分组信息下沉到卡片内部。
 
 ## 5. 待办（按优先级）
 

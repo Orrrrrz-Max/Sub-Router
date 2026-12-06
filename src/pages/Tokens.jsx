@@ -357,16 +357,14 @@ export default function Tokens({ embedded = false }) {
     showCreate,
   ]);
 
-  // Group by vendor_category
-  const groupedByVendor = useMemo(() => {
-    const map = {};
-    keyGroups.forEach((g) => {
-      const cat = g.vendor_category || t('tokens.otherGroups');
-      if (!map[cat]) map[cat] = [];
-      map[cat].push(g);
-    });
-    return map;
-  }, [keyGroups, t]);
+  /* One flat list, not one grid per vendor: grouping by vendor_category put a
+     single group per section on most sites (one group per vendor), so every
+     card started its own row and the page read as a single column. Ranking is
+     stable, so the server's sort_order and vendor adjacency are preserved. */
+  const sortedGroups = useMemo(() => {
+    const rank = (g) => (g.is_recommended ? 0 : g.is_unavailable ? 2 : 1);
+    return [...keyGroups].sort((a, b) => rank(a) - rank(b));
+  }, [keyGroups]);
 
   const openCreateFromGroup = (group) => {
     if (group.is_unavailable) return;
@@ -860,21 +858,18 @@ export default function Tokens({ embedded = false }) {
         )}
         </div>
 
-        {/* Vendor Category Sections */}
-        {hasGroups && Object.entries(groupedByVendor).map(([vendor, groups]) => (
-          <div key={vendor} className="mt-6">
+        {/* All groups in one continuous grid — cards fill to the right and wrap
+            into rows instead of one card per row. Vendor lives on the card, so
+            dropping the per-vendor sections loses no information. */}
+        {hasGroups && (
+          <div className="mt-6">
             <div className="mb-3 flex items-center gap-2">
-              <h2 className="text-base font-semibold text-page">{vendor}</h2>
-              <span className="rounded-full bg-page-surface px-2 py-0.5 text-[11px] text-page-muted">
-                {groups.length} {t('tokens.groupCount')}
-              </span>
+              <h2 className="text-base font-semibold text-page">
+                {keyGroups.length} {t('tokens.groupCount')}
+              </h2>
             </div>
-            {/* Cards, not rows: a full-width row spent 70% of its width on empty
-                space, so the useful facts (models, routes, settlement rate) are
-                now laid out on the card itself and the pricing table moved
-                behind a labelled button in the top-right corner. */}
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {groups.map((group) => (
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {sortedGroups.map((group) => (
                 <KeyGroupCard
                   key={group.id}
                   group={group}
@@ -886,7 +881,7 @@ export default function Tokens({ embedded = false }) {
               ))}
             </div>
           </div>
-        ))}
+        )}
       </div>
 
       {/* ========== Create Modal ========== */}
@@ -1922,6 +1917,11 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
             </button>
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            {group.vendor_category && (
+              <span className="inline-flex items-center rounded-full border border-page-divider px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-page-muted">
+                {group.vendor_category}
+              </span>
+            )}
             {group.is_recommended && (
               <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-500">
                 {t('tokens.recommended')}
