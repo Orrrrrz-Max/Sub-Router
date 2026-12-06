@@ -2,9 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
-  ArrowDown,
   ArrowRight,
-  ArrowUp,
   CheckCircle2,
   Copy,
   KeyRound,
@@ -122,23 +120,19 @@ const normalizeRoutePriority = (value) => {
   return order;
 };
 
-const routePriorityTopLabel = (value, t) => {
-  const first = String(value || '').split(',')[0].trim();
-  const item = ROUTE_PRIORITY_ITEMS.find((option) => option.value === first);
-  return item ? t('tokens.routePriorityTop', { name: t(item.nameKey) }) : '';
+const routeSortModeLabel = (token, t) => {
+  const mode = token?.subrouter_sort_mode;
+  if (mode === 'per_call_price_first') return t('tokens.perCallPriceFirst');
+  if (mode === 'token_price_first') return t('tokens.tokenPriceFirst');
+  return '';
 };
 
-const RoutePriorityOrder = ({ value, onChange, t }) => {
+/* The relay ignores a per-key order: two keys created with different first
+   criteria still route with `x-si-route-objective: price` onto the same
+   replica. So the ladder is read-only — it documents the order the platform
+   actually applies, instead of pretending the user can change it. */
+const RoutePriorityFixed = ({ value, t }) => {
   const order = normalizeRoutePriority(value);
-  const move = (index, delta) => {
-    const target = index + delta;
-    if (target < 0 || target >= order.length) return;
-    const next = [...order];
-    next[index] = order[target];
-    next[target] = order[index];
-    onChange(next.join(','));
-  };
-
   return (
     <div className='min-w-0'>
       <div className='mb-2 flex items-start justify-between gap-3'>
@@ -150,25 +144,22 @@ const RoutePriorityOrder = ({ value, onChange, t }) => {
             {t('tokens.routePriorityDesc')}
           </p>
         </div>
-        <span className='shrink-0 pt-0.5 text-[11px] font-medium uppercase tracking-wide text-page-muted'>
-          {t('tokens.routePriorityLabel')}
+        <span className='shrink-0 rounded-full border border-page-divider bg-page-surface px-2 py-0.5 text-[11px] font-medium text-page-muted'>
+          {t('tokens.routePriorityFixedBadge')}
         </span>
       </div>
-      <ol className='space-y-2'>
+      <ol className='space-y-1.5'>
         {order.map((itemValue, index) => {
           const item = ROUTE_PRIORITY_ITEMS.find(
             (option) => option.value === itemValue,
           );
-          const isFirst = index === 0;
-          const isLast = index === order.length - 1;
-          const actionClass =
-            'inline-flex h-7 w-7 items-center justify-center rounded-md border border-page-divider text-page-secondary transition-colors hover:bg-page-surface-hover hover:text-page focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent';
+          if (!item) return null;
           return (
             <li
               key={itemValue}
-              className='flex items-center gap-2.5 rounded-xl border border-page-divider bg-page-surface px-3 py-2.5 sm:gap-3'
+              className='flex items-start gap-2.5 rounded-xl border border-page-divider bg-page-surface px-3 py-2 sm:gap-3'
             >
-              <span className='flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 font-mono text-[11px] font-semibold text-brand-500'>
+              <span className='flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-page-surface-hover font-mono text-[11px] font-semibold text-page-secondary'>
                 {String(index + 1).padStart(2, '0')}
               </span>
               <span className='min-w-0 flex-1'>
@@ -178,28 +169,6 @@ const RoutePriorityOrder = ({ value, onChange, t }) => {
                 <span className='mt-0.5 block text-xs leading-relaxed text-page-secondary'>
                   {t(item.descKey)}
                 </span>
-              </span>
-              <span className='flex shrink-0 items-center gap-1'>
-                <button
-                  type='button'
-                  onClick={() => move(index, -1)}
-                  disabled={isFirst}
-                  aria-label={`${t('tokens.routePriorityMoveUp')} ${t(item.nameKey)}`}
-                  title={t('tokens.routePriorityMoveUp')}
-                  className={actionClass}
-                >
-                  <ArrowUp className='h-3.5 w-3.5' aria-hidden='true' />
-                </button>
-                <button
-                  type='button'
-                  onClick={() => move(index, 1)}
-                  disabled={isLast}
-                  aria-label={`${t('tokens.routePriorityMoveDown')} ${t(item.nameKey)}`}
-                  title={t('tokens.routePriorityMoveDown')}
-                  className={actionClass}
-                >
-                  <ArrowDown className='h-3.5 w-3.5' aria-hidden='true' />
-                </button>
               </span>
             </li>
           );
@@ -1629,10 +1598,7 @@ function TokenControlSummary({ token, currency, t }) {
   const expiryText = token.expired_time && token.expired_time > 0
     ? t('tokens.expireAt', { time: new Date(token.expired_time * 1000).toLocaleString() })
     : t('tokens.neverExpire');
-  const routePriorityBadge = routePriorityTopLabel(
-    token.subrouter_route_preference,
-    t,
-  );
+  const routePriorityBadge = routeSortModeLabel(token, t);
 
   return (
     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1785,9 +1751,12 @@ function TokenControlFields({
       {showSortMode && (
         <div className='grid min-w-0 gap-4 md:grid-cols-2'>
           <div className='min-w-0'>
-            <label className='block text-sm font-medium text-page-label mb-1.5'>
+            <label className='mb-1 block text-sm font-medium text-page-label'>
               {t('tokens.routeSortMode')}
             </label>
+            <p className='mb-1.5 text-xs leading-relaxed text-page-secondary'>
+              {t('tokens.routeSortModeDesc')}
+            </p>
             <RoutingSortModeSelector
               value={form.subrouter_sort_mode || 'token_price_first'}
               onChange={(sortMode) =>
@@ -1820,9 +1789,8 @@ function TokenControlFields({
       )}
 
       {showSortMode && (
-        <RoutePriorityOrder
+        <RoutePriorityFixed
           value={form.subrouter_route_preference}
-          onChange={(value) => onChange('subrouter_route_preference', value)}
           t={t}
         />
       )}
