@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 20:5x
+最后更新：2026-12-06 21:0x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://be761319.wetoken-my.pages.dev（2026-12-06 20:5x，创建密钥加路由优先级；线上入口 `assets/index-B18DDuhL.js`，与 `.deploy-out/index.html` 一致；`Tokens-C4r3l8j3.js` 含 5 项优先级与 `provider_credit_first`；wetoken.lol 已同步）
+- 最近一次部署：https://0242c42f.wetoken-my.pages.dev（2026-12-06 21:0x，对话页加「更换密钥」入口；线上入口 `assets/index-CojzUHO6.js`，与 `.deploy-out/index.html` 一致；`Chat-BhMl5QXY.js` / `Chat-ObAnEme1.css` 线上 200 且含 `chat-keybtn`；wetoken.lol 已同步）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -252,6 +252,16 @@
 - 部署：手动三步 → https://14e11f79.wetoken-my.pages.dev，入口 `assets/index-rEcJzffr.js`（wetoken.lol 已同步）；`Pricing-BHqatjng.js` 依赖的新排序模块 `modelVendors-UfipjOzP.js` 线上 200 且含 `lingyiwanwu` 别名；线上 /pricing 实测 13 块顺序与首行一致、0 pageerror。
 - 未做：厂商 chip 在对话页面板宽度下会折行（13 个 × 88px > 面板 1030px，「快手」单独占一行居中）——这是布局问题不是排序，若要改需缩 chip 宽度或改成一行横滚。
 
+### 3.20 对话页加「更换密钥」入口（2026-12-06 21:0x）
+**问题**：有用户建了新的 API Key 却「调用无效」——查下来是对话页取密钥的顺序里，localStorage 已有值就永远赢，而界面上没有任何查看/更换的入口（粘贴卡只在 `needKey`，即一把 Key 都没有时才渲染）。这既让人换不了 Key，也让「Key 级路由偏好」看起来失效。
+
+- 顶栏余额胶囊右侧加「更换密钥」胶囊（`KeyRound` + 文案，28px 高、样式对齐 `.chat-balance`）；窄于 900px 收成 28×28 图标按钮（`aria-label`/`title` 保留文案）。
+- 粘贴卡条件改 `needKey || keyEdit`；编辑态标题「更换 API 密钥」、说明「当前使用 sk-dem…1234。粘贴新密钥后，接下来的对话会改用它，历史记录不受影响。」（`maskKey` 只露前 6 与末 4），并多一个「取消」ghost 按钮；Enter 保存、Esc 取消。
+- `applyDraftKey` 保存前统一补 `sk-`（原来是 `saveApiKey(value)`，从列表自动取的 key 走了 `withPrefix`，手填的却没走，属于同一个 bug 的另一半）；编辑态保存后**不**自动发送输入框里的草稿，空态保存仍沿用「接着把草稿发出去」。
+- 文案 4 键（`keySwitch / keySwitchTitle / keySwitchNote / keyNone`）写进 `chatConsoleTranslations.js` 的 zh 与 en 块——该模块本来就只维护这两门语言，其余语言按既有规则回退英文；`audit-i18n` 仍 611/14。
+- 验证（mock 线上 site/info + models + user，`dist_api_key=sk-demoold-abcdef1234`）：按钮 87×28 位于余额右侧、间距与高度一致；点开卡片标题/说明/掩码正确、输入框 autofocus；粘 `sk-brandnew-9876` 保存后 `localStorage.dist_api_key` 为该值、卡片关闭、按钮仍在；「取消」与 Esc 均关闭且不改值；390 下按钮 28×28 图标态、`labelHidden=true`、卡片行 `scrollW=clientW=332`、`pageOverflowX=0`；console 0 error。
+- 未验证：线上登录态下的真实换 Key（未登录访问 `/dashboard` 会跳 `/login`，只能本地 mock 验证）。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -294,6 +304,7 @@
 38. **「我设了 grid 还是只有一列」先数容器个数**。3.16 把列表按 `vendor_category` 拆成多个 section，每个 section 内部各自 `grid`；当每个厂商只有 1 个分组时，每张卡都独占一行，整页读起来就是一列。网格要跨分组连续排布，就必须把数据摊平成一个数组、只留一个网格容器，分组信息下沉到卡片内部。
 39. **「排序乱」先看是谁在排**。`/pricing` 原先在 `filtered` 里按价格升序，分组顺序又只是「首次出现」——于是同一代际被价格拆散、区块顺序跟后端 `vendors` 表一致但对用户是随机的。列表的最终顺序应当在一处显式定义（类型 → 品牌 → 代际 → 档位），且筛选 chip 与正文共用同一个排序函数；否则两处各排一遍，迟早对不上。价格排序适合「按价格找便宜」，不适合做默认浏览顺序。
 40. **「优先级」这种有序选项不要用 `<select>`**。`subrouter_route_preference` 是逗号串，选一个值只表达「只按这一条」，既丢了顺序也丢了其它维度。有序语义要用可调序列表整串写回；渲染前先 `normalize`（保留已知键的顺序 + 补齐缺失键），否则老数据的单键值会把阶梯显示成一行。
+41. **「换不了 Key」不是用户没找到，是界面压根没入口**。只要密钥来源是「localStorage 优先 + 账号首个可用令牌兜底」，就必须同时给一个显式的查看/更换入口；否则新建的 Key 永远不会被用上，还会被误判成「Key 无效」或「优先级配置没生效」。掩码只露头尾，别把整串打到界面上。
 
 ## 5. 待办（按优先级）
 

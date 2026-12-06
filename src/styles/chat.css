@@ -570,6 +570,47 @@
   background: rgb(var(--page-success));
 }
 
+/* Key switch sits beside the balance pill: both describe "what this console
+   spends / with what", and neither is a destructive action. On narrow
+   screens the label collapses to the key glyph only. */
+.chat-keybtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--page-divider);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgb(var(--page-text-secondary));
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.chat-keybtn svg {
+  flex: none;
+}
+
+.chat-keybtn:hover {
+  background: var(--page-surface);
+  border-color: var(--page-input-border);
+  color: rgb(var(--page-text));
+}
+
+@media (max-width: 900px) {
+  .chat-keybtn {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .chat-keybtn span {
+    display: none;
+  }
+}
+
 .chat-icon-btn {
   height: 32px;
   width: 32px;
@@ -823,6 +864,19 @@
 
 .chat-keycard__row button:disabled {
   opacity: 0.4;
+}
+
+/* Same row, lower emphasis: cancelling must never look like the default. */
+.chat-keycard__row button.chat-keycard__ghost {
+  background: transparent;
+  color: rgb(var(--page-text-secondary));
+  font-weight: 500;
+  border: 1px solid var(--page-divider);
+}
+
+.chat-keycard__row button.chat-keycard__ghost:hover {
+  color: rgb(var(--page-text));
+  border-color: var(--page-input-border);
 }
 
 .chat-keycard__row a {

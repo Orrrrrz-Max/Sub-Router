@@ -238,6 +238,14 @@ const withPrefix = (raw) => {
   return /^sk-/i.test(value) ? value : `sk-${value}`;
 };
 
+/* Show enough to recognise a key, never enough to reuse it. */
+const maskKey = (raw) => {
+  const value = normalizeKey(raw);
+  if (!value) return '';
+  const head = value.slice(0, value.startsWith('sk-') ? 6 : 3);
+  return `${head}…${value.slice(-4)}`;
+};
+
 /* ── Streaming request ─────────────────────────────────────────────────────
    The /v1 proxy is a pass-through (Response body is not buffered), so SSE
    arrives incrementally. Lines are parsed one at a time because upstreams
@@ -326,6 +334,11 @@ export default function Chat() {
   const [busy, setBusy] = useState(false);
   const [needKey, setNeedKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState('');
+  /* Switching keys used to be impossible once a key existed: the paste card
+     only rendered for `needKey`, i.e. when the account had none. `keyEdit`
+     opens the same card on demand and remembers which key is in force. */
+  const [keyEdit, setKeyEdit] = useState(false);
+  const [keyNow, setKeyNow] = useState('');
   const [notice, setNotice] = useState(null);
   const [railOpen, setRailOpen] = useState(false);
 
@@ -953,13 +966,34 @@ export default function Chat() {
     if (id === activeId) setActiveId('');
   };
 
+  const openKeyEdit = () => {
+    setKeyNow(getApiKey());
+    setKeyDraft('');
+    setKeyEdit(true);
+    setNeedKey(false);
+    setNotice(null);
+  };
+
+  const cancelKeyEdit = () => {
+    setKeyEdit(false);
+    setKeyDraft('');
+    areaRef.current?.focus();
+  };
+
   const applyDraftKey = () => {
     const value = normalizeKey(keyDraft);
     if (!value) return;
-    saveApiKey(value);
+    const wasEdit = keyEdit;
+    saveApiKey(withPrefix(value));
     setKeyDraft('');
     setNeedKey(false);
+    setKeyEdit(false);
+    setKeyNow('');
     setNotice(null);
+    if (wasEdit) {
+      areaRef.current?.focus();
+      return;
+    }
     /* The prompt that triggered the key prompt is still in the box — send it
        now instead of making the user press Enter twice. */
     if (input.trim()) {
@@ -1146,26 +1180,49 @@ export default function Chat() {
      and docked to the bottom once a thread exists. */
   const composer = (
     <div className={`chat-compose ${hasThread ? 'is-docked' : 'is-inline'}`}>
-      {needKey && (
+      {(needKey || keyEdit) && (
         <div className="chat-keycard">
           <div className="chat-keycard__head">
-            <AlertCircle className="h-4 w-4" />
-            <strong>{t('chat.noKeyTitle')}</strong>
+            {keyEdit ? (
+              <KeyRound className="h-4 w-4" />
+            ) : (
+              <AlertCircle className="h-4 w-4" />
+            )}
+            <strong>
+              {keyEdit ? t('chat.keySwitchTitle') : t('chat.noKeyTitle')}
+            </strong>
           </div>
-          <p className="chat-keycard__note">{t('chat.noKeyNote')}</p>
+          <p className="chat-keycard__note">
+            {keyEdit
+              ? t('chat.keySwitchNote', {
+                  key: keyNow ? maskKey(keyNow) : t('chat.keyNone'),
+                })
+              : t('chat.noKeyNote')}
+          </p>
           <div className="chat-keycard__row">
             <input
               value={keyDraft}
               onChange={(e) => setKeyDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') applyDraftKey();
+                if (e.key === 'Escape') cancelKeyEdit();
               }}
               placeholder={t('chat.noKeyPaste')}
               spellCheck={false}
+              autoFocus={keyEdit}
             />
             <button type="button" onClick={applyDraftKey} disabled={!keyDraft.trim()}>
               {t('chat.noKeySave')}
             </button>
+            {keyEdit && (
+              <button
+                type="button"
+                className="chat-keycard__ghost"
+                onClick={cancelKeyEdit}
+              >
+                {t('chat.cancel')}
+              </button>
+            )}
             <Link to="/tokens">{t('chat.goKeys')}</Link>
           </div>
         </div>
@@ -1634,6 +1691,16 @@ export default function Chat() {
               <span className="chat-balance__label">{t('chat.balance')}</span>
               {symbol}
               {balance.toFixed(2)}
+            </button>
+            <button
+              type="button"
+              className="chat-keybtn"
+              onClick={openKeyEdit}
+              aria-label={t('chat.keySwitch')}
+              title={t('chat.keySwitch')}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>{t('chat.keySwitch')}</span>
             </button>
             <button
               type="button"
