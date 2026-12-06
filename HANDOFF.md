@@ -13,7 +13,7 @@
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
 ```
-占用：console-sidebar-split ｜ 开始：2026-12-06 11:5x ｜ 范围：src/pages/Chat.jsx, src/pages/Dashboard.jsx, src/pages/Tokens.jsx, src/pages/Topup.jsx, src/pages/Pricing.jsx, src/components/chat/console/*, src/styles/chat.css, src/i18n/*, HANDOFF.md
+状态：空闲            ← 收工时必须改回这一行
 ```
 
 **开工五步**
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://d0cdb08d.wetoken-my.pages.dev（2026-12-06 11:1x，模型弹层按厂商版本倒序 + 品牌列固定顺序；线上入口 `assets/index-sKzsudmv.js`，与 `dist/index.html` 一致）
+- 最近一次部署：https://5ee5874e.wetoken-my.pages.dev（2026-12-06 12:2x，左栏五个内嵌面板；线上入口 `assets/index-BKwmRXBe.js`，与 `dist/index.html` 一致；`Chat-CtYlT0ZI.js` 含 `chat-rail__menu`，`Chat-D68W6-T4.css` 含 `chat-panel__body`；wetoken.lol 已同步）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -184,6 +184,7 @@
 - 新增 i18n 键 33 个（`chat.usage*` / `keysTitle` / `modelsSquare` 等，zh/en 双语，其它语言回落英文）。audit 仍 611/14（`chatConsoleTranslations` 不在 critical 列表里）。
 - 验证（puppeteer 拦 `/api/dist/*`，`dist_user_id=1`）：1280×800 / 1440×720 / 390×844 三档 `pageScroll=0`、`overflowX=false`；五个面板 `panelTitle` 依次为 用量信息/API 密钥/充值/邀请/模型广场，`.is-active` 同步；`?view=usage` 直开可用、刷新不丢；面板内「新对话」回到 composer；390 下抽屉打开→点「邀请」→面板出现且抽屉自动关闭；API 面板「全站调用」弹窗 `z-[60]` 全屏覆盖 rail、中心点击命中 `.modal-overlay`；用量分页 1/3→2/3；概览 7 卡收起态 `pageScroll=0`、展开后 `InvitePanel` 正常；console 0 error；`vite build --outDir ../.check-out` 通过。
 - 未做：左栏没有「记忆 / 模型银行」（用户截图里有，但文字需求只列了五项，未确认）；概览页 `/dashboard/overview` 不再是左栏入口，只能从用户菜单或直接访问。
+- 部署：手动三步（第 1 节 / 坑 24）→ https://5ee5874e.wetoken-my.pages.dev。产物校验：线上入口 `assets/index-BKwmRXBe.js` 与本地一致，`Chat-CtYlT0ZI.js` 的 `chat-rail__menu` 计数 1、`Chat-D68W6-T4.css` 的 `chat-panel__body` 计数 1；`Tokens` / `Pricing` / `Topup` 各自独立 chunk（lazy 生效）。
 
 
 
