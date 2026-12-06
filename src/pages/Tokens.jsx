@@ -2,7 +2,9 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   CheckCircle2,
   Copy,
   KeyRound,
@@ -33,8 +35,41 @@ import { useCurrency, useSite } from '../context/SiteContext';
 import { formatPricingDetailRows } from '../utils/pricingDetails';
 import toast from 'react-hot-toast';
 
-const DEFAULT_SUBROUTER_ROUTE_PREFERENCE =
-  'first_token_first,stability_first,authenticity_first,price_first';
+/* The backend stores routing policy as an ordered list: the first key wins,
+   the next one is only consulted when the one above cannot decide. Keeping the
+   five keys here means the UI can always render the full ladder, even for
+   tokens saved earlier with a single key. */
+const ROUTE_PRIORITY_ITEMS = [
+  {
+    value: 'stability_first',
+    nameKey: 'tokens.stabilityFirst',
+    descKey: 'tokens.routePriorityStabilityDesc',
+  },
+  {
+    value: 'authenticity_first',
+    nameKey: 'tokens.routePriorityFidelity',
+    descKey: 'tokens.routePriorityFidelityDesc',
+  },
+  {
+    value: 'provider_credit_first',
+    nameKey: 'tokens.routePriorityCredit',
+    descKey: 'tokens.routePriorityCreditDesc',
+  },
+  {
+    value: 'first_token_first',
+    nameKey: 'tokens.routePrioritySpeed',
+    descKey: 'tokens.routePrioritySpeedDesc',
+  },
+  {
+    value: 'price_first',
+    nameKey: 'tokens.priceFirst',
+    descKey: 'tokens.routePriorityPriceDesc',
+  },
+];
+
+const DEFAULT_SUBROUTER_ROUTE_PREFERENCE = ROUTE_PRIORITY_ITEMS.map(
+  (item) => item.value,
+).join(',');
 
 const ROUTING_SORT_MODES = [
   { value: 'token_price_first', label: 'tokens.tokenPriceFirst' },
@@ -66,6 +101,110 @@ const RoutingSortModeSelector = ({ value, onChange, t }) => {
           </button>
         );
       })}
+    </div>
+  );
+};
+
+const normalizeRoutePriority = (value) => {
+  const known = ROUTE_PRIORITY_ITEMS.map((item) => item.value);
+  const order = [];
+  String(value || '')
+    .split(',')
+    .map((item) => item.trim())
+    .forEach((item) => {
+      if (known.includes(item) && !order.includes(item)) order.push(item);
+    });
+  /* Saved keys may be partial (older tokens carry one key only) — append the
+     missing ones so the ladder always shows five rungs. */
+  known.forEach((item) => {
+    if (!order.includes(item)) order.push(item);
+  });
+  return order;
+};
+
+const routePriorityTopLabel = (value, t) => {
+  const first = String(value || '').split(',')[0].trim();
+  const item = ROUTE_PRIORITY_ITEMS.find((option) => option.value === first);
+  return item ? t('tokens.routePriorityTop', { name: t(item.nameKey) }) : '';
+};
+
+const RoutePriorityOrder = ({ value, onChange, t }) => {
+  const order = normalizeRoutePriority(value);
+  const move = (index, delta) => {
+    const target = index + delta;
+    if (target < 0 || target >= order.length) return;
+    const next = [...order];
+    next[index] = order[target];
+    next[target] = order[index];
+    onChange(next.join(','));
+  };
+
+  return (
+    <div className='min-w-0'>
+      <div className='mb-2 flex items-start justify-between gap-3'>
+        <div className='min-w-0'>
+          <p className='text-sm font-medium text-page-label'>
+            {t('tokens.routePreference')}
+          </p>
+          <p className='mt-1 text-xs leading-relaxed text-page-secondary'>
+            {t('tokens.routePriorityDesc')}
+          </p>
+        </div>
+        <span className='shrink-0 pt-0.5 text-[11px] font-medium uppercase tracking-wide text-page-muted'>
+          {t('tokens.routePriorityLabel')}
+        </span>
+      </div>
+      <ol className='space-y-2'>
+        {order.map((itemValue, index) => {
+          const item = ROUTE_PRIORITY_ITEMS.find(
+            (option) => option.value === itemValue,
+          );
+          const isFirst = index === 0;
+          const isLast = index === order.length - 1;
+          const actionClass =
+            'inline-flex h-7 w-7 items-center justify-center rounded-md border border-page-divider text-page-secondary transition-colors hover:bg-page-surface-hover hover:text-page focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent';
+          return (
+            <li
+              key={itemValue}
+              className='flex items-center gap-2.5 rounded-xl border border-page-divider bg-page-surface px-3 py-2.5 sm:gap-3'
+            >
+              <span className='flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-500/10 font-mono text-[11px] font-semibold text-brand-500'>
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span className='min-w-0 flex-1'>
+                <span className='block text-sm font-medium text-page'>
+                  {t(item.nameKey)}
+                </span>
+                <span className='mt-0.5 block text-xs leading-relaxed text-page-secondary'>
+                  {t(item.descKey)}
+                </span>
+              </span>
+              <span className='flex shrink-0 items-center gap-1'>
+                <button
+                  type='button'
+                  onClick={() => move(index, -1)}
+                  disabled={isFirst}
+                  aria-label={`${t('tokens.routePriorityMoveUp')} ${t(item.nameKey)}`}
+                  title={t('tokens.routePriorityMoveUp')}
+                  className={actionClass}
+                >
+                  <ArrowUp className='h-3.5 w-3.5' aria-hidden='true' />
+                </button>
+                <button
+                  type='button'
+                  onClick={() => move(index, 1)}
+                  disabled={isLast}
+                  aria-label={`${t('tokens.routePriorityMoveDown')} ${t(item.nameKey)}`}
+                  title={t('tokens.routePriorityMoveDown')}
+                  className={actionClass}
+                >
+                  <ArrowDown className='h-3.5 w-3.5' aria-hidden='true' />
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 };
@@ -184,9 +323,12 @@ const buildTokenControlPayload = (
   };
 	if (includeModelLimits) {
 	  payload.model_limits = parseModelLimits(form.model_limits).join(',');
+	  /* Routing order applies to ordinary keys in every display mode; the
+	     full-mode-only fields below are a separate, opt-in scope. */
+	  const routePriority = String(form.subrouter_route_preference || '').trim();
+	  if (routePriority) payload.subrouter_route_preference = routePriority;
 	}
 	if (fullMode && includeModelLimits) {
-	  payload.subrouter_route_preference = form.subrouter_route_preference;
 	  payload.subrouter_providers = parseModelLimits(form.subrouter_providers).join(',');
 	  payload.subrouter_model_providers = String(form.subrouter_model_providers || '').trim();
 	  payload.subrouter_model_price_limits = String(form.subrouter_model_price_limits || '').trim();
@@ -1487,6 +1629,10 @@ function TokenControlSummary({ token, currency, t }) {
   const expiryText = token.expired_time && token.expired_time > 0
     ? t('tokens.expireAt', { time: new Date(token.expired_time * 1000).toLocaleString() })
     : t('tokens.neverExpire');
+  const routePriorityBadge = routePriorityTopLabel(
+    token.subrouter_route_preference,
+    t,
+  );
 
   return (
     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1506,9 +1652,9 @@ function TokenControlSummary({ token, currency, t }) {
           {t('tokens.ipLimited')}
         </span>
       )}
-      {token.subrouter_route_preference && (
+      {routePriorityBadge && (
         <span className='px-2 py-0.5 rounded-full text-[11px] bg-page-surface text-page-secondary'>
-          {token.subrouter_route_preference}
+          {routePriorityBadge}
         </span>
       )}
       {token.include_shared_subscriptions && (
@@ -1670,35 +1816,15 @@ function TokenControlFields({
               </label>
             )}
           </div>
-          {fullMode && (
-            <div className='min-w-0'>
-              <label className='block text-sm font-medium text-page-label mb-1.5'>
-                {t('tokens.routePreference')}
-              </label>
-              <select
-                className='input'
-                value={form.subrouter_route_preference}
-                onChange={(event) =>
-                  onChange('subrouter_route_preference', event.target.value)
-                }
-              >
-                <option value={DEFAULT_SUBROUTER_ROUTE_PREFERENCE}>
-                  {t('tokens.routePreferenceBalanced')}
-                </option>
-                <option value='first_token_first'>
-                  {t('tokens.routePreferenceLatency')}
-                </option>
-                <option value='stability_first'>
-                  {t('tokens.stabilityFirst')}
-                </option>
-                <option value='authenticity_first'>
-                  {t('tokens.authenticityFirst')}
-                </option>
-                <option value='price_first'>{t('tokens.priceFirst')}</option>
-              </select>
-            </div>
-          )}
         </div>
+      )}
+
+      {showSortMode && (
+        <RoutePriorityOrder
+          value={form.subrouter_route_preference}
+          onChange={(value) => onChange('subrouter_route_preference', value)}
+          t={t}
+        />
       )}
 
       {fullMode && (

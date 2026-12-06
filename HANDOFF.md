@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-06 20:2x
+最后更新：2026-12-06 20:5x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://14e11f79.wetoken-my.pages.dev（2026-12-06 20:2x，模型广场排序：厂商货架序 + 类型/代际自然序；线上入口 `assets/index-rEcJzffr.js`，与 `.deploy-out/index.html` 一致；排序模块 `modelVendors-UfipjOzP.js`；wetoken.lol 已同步）
+- 最近一次部署：https://be761319.wetoken-my.pages.dev（2026-12-06 20:5x，创建密钥加路由优先级；线上入口 `assets/index-B18DDuhL.js`，与 `.deploy-out/index.html` 一致；`Tokens-C4r3l8j3.js` 含 5 项优先级与 `provider_credit_first`；wetoken.lol 已同步）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -229,6 +229,19 @@
 - 验证（`?view=keys` 内嵌面板）：1440 三列 368×3、两行 3+3+1；1280 三列 314.66×3、`pageScroll=0`、`panelScrollW=0`、`overflowX=0`、console 0 error。独立页 `/tokens` 1440/1280 同为三列 360px。390 单列 358px。
 - 部署：手动三步 → https://6ad63113.wetoken-my.pages.dev，入口 `assets/index-CCYyweGb.js`（与 `.deploy-out/index.html` 一致，wetoken.lol 同步）；线上 `Tokens-StDhg9-e.js` 内 `sm:grid-cols-2 xl:grid-cols-3` 计数 1。
 
+### 3.19 创建密钥加「路由偏好」优先级阶梯（2026-12-06 20:5x）
+**需求**：创建 API 密钥时按优先级选择模型渠道（参考图：5 条可上下调序的规则，带序号、标题、说明与优先级列）。
+
+- 后端口径早就存在：`subrouter_route_preference` 就是**逗号分隔的有序列表**，站点默认值 `authenticity_first,price_first,first_token_first,provider_credit_first,stability_first`；旧 UI 只有一个 `<select>`，选中即写入单个键，等于把「阶梯」压成了一条。
+- 新组件 `RoutePriorityOrder`（`src/pages/Tokens.jsx`）：五条固定规则 `stability_first / authenticity_first / provider_credit_first / first_token_first / price_first`，`01–05` 序号徽标 + 标题 + 一句说明 + 上下箭头（首行禁用上移、末行禁用下移），改序后写回逗号串。`normalizeRoutePriority()` 会保留已存顺序、补齐缺失键，所以旧密钥的单键值也能显示成完整五级。
+- 位置：`TokenControlFields` 里「价格排序方式」之后、「模型白名单」之前，整行铺开（原 `md:grid-cols-2` 右列那个 select 已删除）。显示条件 `showSortMode`（普通密钥），**不再依赖 fullMode**——线上 `display_mode=simple`，之前该选项在线上根本看不到。
+- 提交：`buildTokenControlPayload` 把 `subrouter_route_preference` 从 `fullMode` 分支移到 `includeModelLimits` 分支，普通密钥在简化模式下也会带上；官方/共享密钥仍不传。
+- 卡片徽标：原来直接印 `price_first,stability_first,…` 原始串，现在只显示「首选：低价优先」（`routePriorityTop` + 首项名），去掉技术字段噪音。
+- i18n：13 个新键 × 14 语言（`routePriorityLabel/Desc/MoveUp/MoveDown/Top`、`Fidelity/Credit/Speed` 及其 Desc、`StabilityDesc/PriceDesc`），脚本插入 `tokens.routePreference` 行后并逐文件 `json.loads` 校验；审计仍 611/14。
+- 验证（mock 线上 site/info，`full_mode=false`）：弹窗内 5 行顺序 = 站点默认 `真实度→低价→首字→信用→稳定`，首行上箭头/末行下箭头 disabled；点第 3 行上移后顺序变 `真实度→首字→低价→信用→稳定`，提交体 `subrouter_route_preference="authenticity_first,first_token_first,price_first,provider_credit_first,stability_first"` 一致；编辑弹窗对单键 `price_first` 显示为 5 行且首项为「低价优先」，保存体同步更新；卡片徽标「首选：模型真实度优先」；1440/390 无横向溢出、console 0 error；移动端弹窗内滚动。
+- 部署：手动三步 → https://be761319.wetoken-my.pages.dev，入口 `assets/index-B18DDuhL.js`（wetoken.lol 已同步），线上 `Tokens-C4r3l8j3.js` 200 且含 `provider_credit_first`。
+- 未验证：线上真实账号创建一次带自定义顺序的密钥（本地只能证明请求体正确，后端接收需登录后实测）。
+
 ### 3.18 模型广场排序：厂商货架序 + 机型自然序（2026-12-06 20:2x）
 **症状**：`/pricing`（对话页「模型广场」同一组件）里分组顺序是 DeepSeek / 其他 / OpenAI / 智谱 / 阿里…，组内又是按价格从低到高——同一代际被价格拆散（`gpt-5.6` 排在 `gpt-6-sol` 前）、同一家族被切开（`seedance-2.5`、`seedance-2.0-proxy`、`seedance-2.5-flash` 交错）。用户原话「排序有点乱」。
 
@@ -280,6 +293,7 @@
 37. **整卡可点 + 卡内还有按钮时，外层不能用 `<button>`**（HTML 不允许按钮嵌套，浏览器会拆分 DOM，点击行为错乱）。外层用 `<div role="button" tabIndex={0}>` 自己处理 Enter/Space，内层按钮 `event.stopPropagation()`。想让同一行卡片等高且页脚对齐：grid item 默认 stretch → 卡片 `flex h-full flex-col`，描述给 `min-h`，页脚 `mt-auto`。
 38. **「我设了 grid 还是只有一列」先数容器个数**。3.16 把列表按 `vendor_category` 拆成多个 section，每个 section 内部各自 `grid`；当每个厂商只有 1 个分组时，每张卡都独占一行，整页读起来就是一列。网格要跨分组连续排布，就必须把数据摊平成一个数组、只留一个网格容器，分组信息下沉到卡片内部。
 39. **「排序乱」先看是谁在排**。`/pricing` 原先在 `filtered` 里按价格升序，分组顺序又只是「首次出现」——于是同一代际被价格拆散、区块顺序跟后端 `vendors` 表一致但对用户是随机的。列表的最终顺序应当在一处显式定义（类型 → 品牌 → 代际 → 档位），且筛选 chip 与正文共用同一个排序函数；否则两处各排一遍，迟早对不上。价格排序适合「按价格找便宜」，不适合做默认浏览顺序。
+40. **「优先级」这种有序选项不要用 `<select>`**。`subrouter_route_preference` 是逗号串，选一个值只表达「只按这一条」，既丢了顺序也丢了其它维度。有序语义要用可调序列表整串写回；渲染前先 `normalize`（保留已知键的顺序 + 补齐缺失键），否则老数据的单键值会把阶梯显示成一行。
 
 ## 5. 待办（按优先级）
 
