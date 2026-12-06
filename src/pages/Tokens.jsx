@@ -659,10 +659,6 @@ export default function Tokens({ embedded = false }) {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const parseTags = (tagsStr) => {
-    try { return JSON.parse(tagsStr || '[]'); } catch { return []; }
-  };
-
   const handleToggleSupportedModels = async (tokenId) => {
     const isExpanded = !!expandedTokens[tokenId];
     setExpandedTokens((prev) => ({ ...prev, [tokenId]: !isExpanded }));
@@ -884,12 +880,12 @@ export default function Tokens({ embedded = false }) {
                 {keyGroups.length} {t('tokens.groupCount')}
               </h2>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {/* Square tiles: more columns, far fewer rows. */}
+            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
               {sortedGroups.map((group) => (
                 <KeyGroupCard
                   key={group.id}
                   group={group}
-                  parseTags={parseTags}
                   onSelect={openCreateFromGroup}
                   onViewPricing={openGroupPricing}
                   t={t}
@@ -1858,8 +1854,11 @@ function TokenControlFields({
 }
 
 /* ========== Key Group Card ========== */
-function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
-  const tags = parseTags(group.tags);
+/* Square tiles, not rows: seventeen groups used to stack into six 124px rows of
+   mostly empty width. A square holds the mark, the name and the model count —
+   everything else (description, tags, exchange rate) was width the tile did not
+   have and the dropdown did not need. */
+function KeyGroupCard({ group, onSelect, onViewPricing, t }) {
   const isUnavailable = group.is_unavailable;
   const vendorMark = vendorMarkFor(group.vendor_category);
   /* Limits are comma-joined lists; an empty one means the group is not
@@ -1872,6 +1871,7 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
     <article
       role={isUnavailable ? undefined : 'button'}
       tabIndex={isUnavailable ? undefined : 0}
+      title={group.name}
       onClick={() => !isUnavailable && onSelect(group)}
       onKeyDown={(event) => {
         if (isUnavailable) return;
@@ -1880,94 +1880,59 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
           onSelect(group);
         }
       }}
-      className={`group glass-sm relative flex h-full flex-col rounded-xl p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
+      className={`group glass-sm relative flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl p-2 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
         isUnavailable
           ? 'opacity-65'
           : 'cursor-pointer hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-lg hover:shadow-brand-500/5'
       }`}
     >
-      <div className="flex items-center gap-2.5">
-        {/* The icon slot next to the name carries the vendor mark; the generic
-            layer glyph stays only for groups without a vendor category. */}
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-page-divider bg-page-surface text-page">
-          {vendorMark ? (
-            <VendorIcon
-              icon={vendorMark}
-              name={group.vendor_category || group.name}
-              size={20}
-            />
-          ) : (
-            <Layers3 className="h-4 w-4 text-page-secondary" />
-          )}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="min-w-0 truncate text-sm font-bold leading-5 text-page" title={group.name}>
-              {group.name}
-            </p>
-            <button
-              type="button"
-              title={t('tokens.viewGroupPricing')}
-              aria-label={t('tokens.viewGroupPricing')}
-              onClick={(event) => {
-                event.stopPropagation();
-                onViewPricing(group);
-              }}
-              className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-page-divider px-1.5 text-[10px] font-semibold text-page-secondary transition-colors hover:border-brand-500/40 hover:text-brand-500"
-            >
-              <Table2 className="h-3 w-3" />
-              {t('tokens.groupDetail')}
-            </button>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1">
-            {group.vendor_category && (
-              <span className="inline-flex max-w-full items-center truncate rounded-full border border-page-divider px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-page-muted">
-                {group.vendor_category}
-              </span>
-            )}
-            {group.is_recommended && (
-              <span className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-500">
-                {t('tokens.recommended')}
-              </span>
-            )}
-            {isUnavailable && (
-              <span className="inline-flex items-center rounded-full bg-red-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-red-500">
-                {t('tokens.unavailable')}
-              </span>
-            )}
-            {group.rmb_per_usd > 0 && (
-              <span className="rounded-full bg-page-surface px-1.5 py-0.5 text-[10px] font-semibold text-page-secondary">
-                {group.rmb_per_usd} {t('tokens.rmbPerUsd')}
-              </span>
-            )}
-            {tags.map((tag, i) => (
-              <span key={i} className="rounded-full bg-page-surface px-1.5 py-0.5 text-[10px] font-medium text-page-secondary">
-                {tag}
-              </span>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {group.description && (
-        <p className="mt-2 line-clamp-1 text-xs leading-5 text-page-muted" title={group.description}>
-          {group.description}
-        </p>
-      )}
-
-      <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-        <span className="truncate text-[11px] font-medium text-page-muted">
-          {modelCount
-            ? `${modelCount} ${t('tokens.groupMetaModels')}`
-            : t('tokens.groupMetaUnlimited')}
-        </span>
-        {!isUnavailable && (
-          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-brand-500">
-            {t('tokens.create')}
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-          </span>
+      {/* The icon slot carries the vendor mark; the generic layer glyph stays
+          only for groups without a vendor category. */}
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-page-divider bg-page-surface text-page">
+        {vendorMark ? (
+          <VendorIcon
+            icon={vendorMark}
+            name={group.vendor_category || group.name}
+            size={18}
+          />
+        ) : (
+          <Layers3 className="h-4 w-4 text-page-secondary" />
         )}
-      </div>
+      </span>
+      <p className="line-clamp-2 w-full break-words text-[11px] font-bold leading-4 text-page">
+        {group.name}
+      </p>
+      <span className="w-full truncate text-[10px] leading-3 text-page-muted">
+        {modelCount
+          ? `${modelCount} ${t('tokens.groupMetaModels')}`
+          : t('tokens.groupMetaUnlimited')}
+      </span>
+      {group.is_recommended && (
+        <span
+          className="absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500"
+          title={t('tokens.recommended')}
+        />
+      )}
+      {isUnavailable && (
+        <span
+          className="absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500"
+          title={t('tokens.unavailable')}
+        />
+      )}
+      {!isUnavailable && (
+        <button
+          type="button"
+          title={t('tokens.viewGroupPricing')}
+          aria-label={t('tokens.viewGroupPricing')}
+          onClick={(event) => {
+            event.stopPropagation();
+            onViewPricing(group);
+          }}
+          className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-md border border-page-divider bg-page-surface/70 text-page-muted transition-colors hover:border-brand-500/40 hover:bg-page-surface hover:text-brand-500"
+        >
+          <Table2 className="h-3 w-3" />
+        </button>
+      )}
     </article>
   );
 }
