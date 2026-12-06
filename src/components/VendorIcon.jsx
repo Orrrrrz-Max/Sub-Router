@@ -20,6 +20,11 @@ import Minimax from './vendor-icons/Minimax/components/Color.mjs';
 import Kling from './vendor-icons/Kling/components/Color.mjs';
 import Spark from './vendor-icons/Spark/components/Color.mjs';
 import Doubao from './vendor-icons/Doubao/components/Color.mjs';
+import Meta from './vendor-icons/Meta/components/Color.mjs';
+import XiaomiMiMo from './vendor-icons/XiaomiMiMo/components/Mono.mjs';
+import Hunyuan from './vendor-icons/Hunyuan/components/Color.mjs';
+import WorkBuddy from './vendor-icons/WorkBuddy/components/Color.mjs';
+import Mistral from './vendor-icons/Mistral/components/Color.mjs';
 
 const BASE_ICONS = {
   OpenAI,
@@ -34,6 +39,11 @@ const BASE_ICONS = {
   Kling,
   Spark,
   Doubao,
+  Meta,
+  XiaomiMiMo,
+  Hunyuan,
+  WorkBuddy,
+  Mistral,
 };
 
 function resolve(icon) {

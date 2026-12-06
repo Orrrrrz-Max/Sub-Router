@@ -13,7 +13,15 @@ Only the files actually rendered by `VendorIcon.jsx` are vendored. The
 package itself is not a dependency, because its root entry pulls in
 `@lobehub/ui`, which requires React 19 while this app runs React 18.
 
-To refresh: reinstall the package and copy the same files again.
+Two liberties taken while copying: the trailing `//# sourceMappingURL=` comments
+are stripped, and `hooks/useFillId.mjs` has es-toolkit's `kebabCase` inlined so
+the icons need nothing beyond React.
+
+To refresh: reinstall the package and copy the same files again. The set covers
+every `vendor_category` the key-group cards can show — the last five
+(WorkBuddy, Meta, XiaomiMiMo, Hunyuan, Mistral) were added for that, using
+`Color` where the package has it and `Mono` where the mark is monochrome by
+design (XiaomiMiMo).
 
 MIT License
 

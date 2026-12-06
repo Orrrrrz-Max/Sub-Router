@@ -29,6 +29,8 @@ import {
 import ConfigExporter from '../components/ConfigExporter';
 import CreatedKeyResultModal from '../components/CreatedKeyResultModal';
 import DownloadCatalog from '../components/DownloadCatalog';
+import VendorIcon from '../components/VendorIcon';
+import { vendorMarkFor } from '../lib/vendorMarks';
 import { useCurrency, useSite } from '../context/SiteContext';
 import { formatPricingDetailRows } from '../utils/pricingDetails';
 import toast from 'react-hot-toast';
@@ -917,7 +919,16 @@ export default function Tokens({ embedded = false }) {
                   return selectedCreateGroup ? (
                     <div className="rounded-lg border border-page-divider bg-page-surface p-3">
                       <p className="text-xs text-page-muted">{t('tokens.selectedGroup')}</p>
-                      <p className="break-words text-sm font-medium text-page">{selectedCreateGroup.name}</p>
+                      <div className="flex items-center gap-2">
+                        {vendorMarkFor(selectedCreateGroup.vendor_category) && (
+                          <VendorIcon
+                            icon={vendorMarkFor(selectedCreateGroup.vendor_category)}
+                            name={selectedCreateGroup.vendor_category}
+                            size={16}
+                          />
+                        )}
+                        <p className="break-words text-sm font-medium text-page">{selectedCreateGroup.name}</p>
+                      </div>
                     </div>
                   ) : null;
                 })()}
@@ -1850,6 +1861,7 @@ function TokenControlFields({
 function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
   const tags = parseTags(group.tags);
   const isUnavailable = group.is_unavailable;
+  const vendorMark = vendorMarkFor(group.vendor_category);
   const priceDiscount = Number(group.price_discount || 0);
   const hasDiscount = priceDiscount > 0 && priceDiscount < 1;
   /* Both limits are stored as comma-joined lists. An empty value means the
@@ -1903,7 +1915,15 @@ function KeyGroupCard({ group, parseTags, onSelect, onViewPricing, t }) {
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {group.vendor_category && (
-              <span className="inline-flex items-center rounded-full border border-page-divider px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-page-muted">
+              <span className="inline-flex items-center gap-1 rounded-full border border-page-divider py-0.5 pl-1 pr-2 text-[10px] font-semibold uppercase tracking-wide text-page-muted">
+                {vendorMark && (
+                  <VendorIcon
+                    icon={vendorMark}
+                    name={group.vendor_category}
+                    size={14}
+                    className="shrink-0 text-page-secondary"
+                  />
+                )}
                 {group.vendor_category}
               </span>
             )}
@@ -2004,9 +2024,18 @@ function GroupPricingModal({
         <div className="max-h-[38%] shrink-0 overflow-y-auto border-b border-page-divider px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="break-words text-base font-heading font-semibold leading-6 text-page sm:text-lg">
-                {displayGroup.name} · {t('tokens.groupPricingTitle')}
-              </h2>
+              <div className="flex items-center gap-2.5">
+                {vendorMarkFor(displayGroup.vendor_category) && (
+                  <VendorIcon
+                    icon={vendorMarkFor(displayGroup.vendor_category)}
+                    name={displayGroup.vendor_category}
+                    size={22}
+                  />
+                )}
+                <h2 className="break-words text-base font-heading font-semibold leading-6 text-page sm:text-lg">
+                  {displayGroup.name} · {t('tokens.groupPricingTitle')}
+                </h2>
+              </div>
               <p className="mt-1 max-w-3xl text-sm leading-6 text-page-secondary">
                 {t('tokens.groupPricingSubtitle')}
               </p>

@@ -13,7 +13,9 @@
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
 ```
-状态：空闲            ← 收工时必须改回这一行
+状态：占用            ← 收工时必须改回这一行
+任务：分组卡片厂商图标｜开始：2026-12-07 01:15
+路径：src/pages/Tokens.jsx, src/components/VendorIcon.jsx, src/lib/vendorMarks.js, src/components/vendor-icons/*
 ```
 
 **开工五步**
@@ -46,7 +48,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://91a9f120.wetoken-my.pages.dev（2026-12-06 23:1x，删除路由优先级区块，只留「价格排序方式」；线上入口 `assets/index-C4svFqVD.js`，与 `dist/index.html` 一致；`Tokens-CRMa-qYF.js` 线上 200 且 `routePriority` / `routePreference` / `平台固定` 计数为 0；wetoken.lol 已同步）
+- 最近一次部署：https://f3d833e9.wetoken-my.pages.dev（2026-12-07 01:2x，分组卡片加厂商图标；线上入口 `assets/index-h4pfFV1k.js`，与 `dist/index.html` 一致；`Tokens-BfSESVSJ.js` 线上 200 且含 WorkBuddy / Meta / XiaomiMiMo / Hunyuan / Mistral；wetoken.lol 已同步并线上复验 16/17 图标）
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -285,6 +287,18 @@
 - 验证：本地 + 线上各跑 mock 一遍，`hasRoutePreferenceText=false`、`ol` 数 0、`aria-label=上移/下移` 按钮 0、1440 弹窗 768 宽 / 390 宽 358 无横向溢出、提交体仍含默认顺序串、console 0 error。
 - 部署：https://91a9f120.wetoken-my.pages.dev，入口 `assets/index-C4svFqVD.js`（wetoken.lol 已同步）；`Tokens-CRMa-qYF.js` 中 `routePriority` / `routePreference` / `平台固定` 计数均为 0。
 - 顺手清掉 `dist/assets` 里 12 个历史 `Tokens-*.js` 失效分包（`dist` 被 .gitignore，仅 `index.html` 等少数文件被追踪）。
+
+### 3.23 分组卡片加厂商图标（2026-12-07 01:2x）
+**起因**：用户要求「为现在 api 分组的各个厂商加上模型厂商图标」——分组卡片上只有一行灰色大写厂商名。
+
+- 数据面：`/api/dist/site/key-groups` 的 17 个分组带 `vendor_category`，但**没有 `vendor_icon`**（恒为 null），且写法不统一：`Open AI` / `OpenAI`、`Anthropic`、`Google`、`xAI`、`阿里巴巴`、`字节跳动`、`腾讯`、`小米`…（还有一个空值）。
+- 新增 `src/lib/vendorMarks.js`：`vendorMarkFor(category)` 先归一化（小写、去空格与 `_ - . / ·`）再按正则表匹配，返回 `VendorIcon` 的图标名。首次匹配优先，窄品牌在前（Claude 在 OpenAI 前、Doubao 在 Qwen 前等）。
+- `VendorIcon.jsx` 扩到 17 个品牌：新增 `Meta` / `XiaomiMiMo` / `Hunyuan` / `WorkBuddy` / `Mistral`（自 `@lobehub/icons@6.21.0` 拷入 `style.mjs` + 对应变体；XiaomiMiMo 只有 `Mono`，其余取 `Color`），同样删掉 `sourceMappingURL` 注释。
+- 渲染点三处：① 分组卡片厂商胶囊（图标 14px + 文字，`pl-1 pr-2` 让图标贴边不顶格，无图标时退化成纯文字、不显示字母方块）；② 分组参考价弹窗标题左侧（22px）；③ 创建弹窗「已选分组」框（16px）。
+- 单色标志（OpenAI / XAI / Moonshot / 小米）默认继承 `currentColor`，在 muted 胶囊里偏淡 → 给图标加 `text-page-secondary`。
+- 验证：本地 + 线上 mock（`/site/key-groups` 喂真实 17 条）：17 个胶囊中 16 个带 `<svg>`（缺的那个是 `vendor_category` 为空的「图像生成」），1440/1160/390 三档无溢出、无换行折断，弹窗标题与已选分组框各 1 个 svg，console 0 error。
+- 部署：https://f3d833e9.wetoken-my.pages.dev，入口 `assets/index-h4pfFV1k.js`（wetoken.lol 已同步）；`Tokens-BfSESVSJ.js` 中 5 个新品牌名各出现 1 次。
+- 未做：`图像生成` 这类空 `vendor_category` 的分组没有图标（不猜）；`modelVendors.js` 里的 mistral/midjourney 图标只在 `VendorIcon` 注册了 Mistral，模型选择器尚未使用。
 
 ## 4. 必须遵守的坑（都踩过）
 
