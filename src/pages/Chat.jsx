@@ -19,6 +19,7 @@ import {
   CreditCard,
   Download,
   History,
+  Home,
   ImageOff,
   ImagePlus,
   KeyRound,
@@ -1561,6 +1562,17 @@ export default function Chat() {
   return (
     <div className="chat-page" ref={shellRef}>
       <aside className={`chat-rail ${railOpen ? 'is-open' : ''}`}>
+        {/* The console hides the site header, so this is the only way back to
+            the marketing site — keep it above everything, not buried at the
+            bottom of the rail. */}
+        <Link
+          to="/"
+          className="chat-rail__home"
+          onClick={() => setRailOpen(false)}
+        >
+          <Home className="h-3.5 w-3.5" />
+          {t('nav.backToHome')}
+        </Link>
         <div className="chat-rail__top">
           <button type="button" className="chat-new" onClick={newChat}>
             <MessageSquarePlus className="h-4 w-4" />

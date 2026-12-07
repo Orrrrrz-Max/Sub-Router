@@ -10,6 +10,7 @@
     "nav.providerApplication": "طلب مزوّد",
     "nav.dashboard": "لوحة التحكم",
     "nav.backToDashboard": "العودة إلى لوحة التحكم",
+    "nav.backToHome": "العودة إلى الرئيسية",
     "nav.apiKeys": "مفاتيح API",
     "nav.login": "تسجيل الدخول",
     "nav.signUp": "إنشاء حساب",

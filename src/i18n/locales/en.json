@@ -11,6 +11,7 @@
     "nav.providerApplication": "Provider Application",
     "nav.dashboard": "Dashboard",
     "nav.backToDashboard": "Back to dashboard",
+    "nav.backToHome": "Back to home",
     "nav.apiKeys": "API Keys",
     "nav.login": "Login",
     "nav.signUp": "Sign Up",

@@ -43,6 +43,33 @@
   gap: 6px;
 }
 
+/* Way back to the site. The console renders no header, so without this the
+   only exit is the browser's back button. Sized to its text, not full width,
+   so it reads as a secondary affordance next to "new chat". */
+.chat-rail__home {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -4px 0 -2px;
+  padding: 5px 10px 5px 12px;
+  border-radius: 8px;
+  color: rgb(var(--page-text-secondary));
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.chat-rail__home:hover {
+  background: var(--page-surface);
+  color: rgb(var(--page-text));
+}
+
+.chat-rail__home:focus-visible {
+  outline: 2px solid rgb(var(--page-text) / 0.35);
+  outline-offset: 1px;
+}
+
 .chat-new {
   flex: 1;
   display: inline-flex;

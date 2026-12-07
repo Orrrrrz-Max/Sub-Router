@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 15:3x
+最后更新：2026-12-07 15:4x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://d6c82bd5.wetoken-my.pages.dev（2026-12-07 15:3x，页签改名「快速导出 / 快速下载」+ 手机端 2×2；线上入口 `assets/index-DJiETHNj.js` 与 `dist/index.html` 一致，`Tokens-Bwu5O2_Y.js` 93,463 字节）。线上复验：四页签文案正确、两页内容照常渲染、390 下页签栏 90px 无横向滚动、console 0 error。上一版 https://24ae9ee6.wetoken-my.pages.dev（14:0x，API 页面拆四页签）。
+- 最近一次部署：https://9c8692c4.wetoken-my.pages.dev（2026-12-07 15:4x，控制台加「返回首页」；线上入口 `assets/index-BKRPFrWB.js`、`Chat-BA3O1kIq.js` / `Chat-BUv-HydJ.css`）。线上复验：1280 与 390（抽屉内）都有入口、点击落到 `/` 且站点头部恢复、console 0 error。上一版 https://d6c82bd5.wetoken-my.pages.dev（15:3x，页签改名快速导出/快速下载）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -390,6 +390,15 @@
 - 手机端页签从 `grid-cols-4` 改 `grid-cols-2`（`sm` 起仍是单行 `inline-flex`）：四列时 fr 的 `Téléchargement rapide` 会被劈成 `Téléchargem / ent rapide`，de/ru/ja/es/tr 同样中招——不是字号问题，是列宽 83px 装不下任何 >10 字符的单词，2×2 让每个页签有 175px。代价：页签栏 52px → 90px（+38px），整页仍比拆分前短得多。
 - 顺带把按钮内 `gap-1.5 → gap-1`（`sm:gap-1.5`）、徽标 `px-1.5 → px-1`（`sm:px-1.5`），让「名称 + 计数」在窄屏不互相挤破。
 - 验证：14 语言 × 1440/390 全量测 `scrollWidth/scrollHeight` 无一处溢出（`docW` 恒等于视口宽），两页签点击后内容照常（快速下载首屏 h2 =「快捷安装与下载」），本地与线上各一轮、console 0 error，i18n 审计仍 611/14。
+
+### 3.32 控制台加「返回首页」（2026-12-07 15:4x）
+**起因**：用户「控制台没有一个回到首页的入口，可以加一个回到首页的按钮吗」。
+
+- 根因是 3.6 的 `isConsole` 把站点外壳（含 `BaiHeader`，唯一的总导航）在 `/dashboard` 整块跳过；3.6 当年用 `ChatNav` 补过一次侧栏站点导航，后来侧栏重做时 `ChatNav` 被移除，回首页的路径就彻底断了——只剩浏览器返回键。
+- 最小恢复：`pages/Chat.jsx` 左栏最顶部（「新对话」之上）加一条 `<Link to="/">`，`Home` 图标 + `t('nav.backToHome')`，点击时 `setRailOpen(false)` 顺带收起手机抽屉。放在顶部不放页脚：用户要的是入口，不是免责声明旁边的脚注。
+- 样式 `chat.css` 新增 `.chat-rail__home`：`align-self:flex-start`（宽度跟随文字，91×29，不铺满 268px 栏）、12.5px / 500、`--page-text-secondary`（先用 muted 实测偏灰像禁用态，改 secondary）、hover 出 `--page-surface` 底、补 `:focus-visible`。
+- i18n 新增 `nav.backToHome` ×14（紧随 `nav.backToDashboard`）：返回首页 / 返回首頁 / Back to home / Volver al inicio / Voltar ao início / Retour à l'accueil / Zurück zur Startseite / العودة إلى الرئيسية / ホームに戻る / Kembali ke beranda / На главную / 홈으로 돌아가기 / Về trang chủ / Ana sayfaya dön。
+- 验证：1280×800 桌面左栏顶部可见（`href="/"`、含 svg、在栏内、不压「新对话」）；390 抽屉打开后同样可见；点击后 URL 到 `/` 且站点 header 回来了；本地 + 线上各一轮，console 0 error，i18n 611/14。
 
 ## 4. 必须遵守的坑（都踩过）
 

@@ -10,6 +10,7 @@
     "nav.providerApplication": "Solicitud de proveedor",
     "nav.dashboard": "Panel",
     "nav.backToDashboard": "Volver al panel",
+    "nav.backToHome": "Volver al inicio",
     "nav.apiKeys": "Claves API",
     "nav.login": "Iniciar sesión",
     "nav.signUp": "Registrarse",
