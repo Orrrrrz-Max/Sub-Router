@@ -1163,6 +1163,19 @@
     "tokens.tabKeys": "المفاتيح",
     "tokens.tabsLabel": "أقسام صفحة API",
     "tokens.tabConfig": "تصدير سريع",
-    "tokens.tabCatalog": "تنزيل سريع"
+    "tokens.tabCatalog": "تنزيل سريع",
+    "chat.attachFile": "رفع ملف",
+    "chat.attachFileNote": "PDF أو Word أو Excel أو صورة أو نص · حتى 12 ميغابايت",
+    "chat.attachReading": "جارٍ القراءة…",
+    "chat.attachChars": "{{n}} حرفًا",
+    "chat.attachTruncated": "مقتطع",
+    "chat.attachMax": "بحد أقصى {{n}} ملفات",
+    "chat.attachPrompt": "اقرأ الملف المرفق وحلّله",
+    "chat.attachRemove": "إزالة المرفق",
+    "chat.attachTooLarge": "حجم الملف أكبر من 12 ميغابايت",
+    "chat.attachUnsupported": "هذا النوع من الملفات غير مدعوم",
+    "chat.attachEmpty": "الملف فارغ",
+    "chat.attachNoText": "لم يُعثر على نص، قد يكون مسحًا ضوئيًا",
+    "chat.attachReadFailed": "تعذّرت قراءة الملف"
   }
 }

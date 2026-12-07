@@ -1163,6 +1163,19 @@
     "tokens.tabKeys": "키",
     "tokens.tabsLabel": "API 페이지 섹션",
     "tokens.tabConfig": "빠른 내보내기",
-    "tokens.tabCatalog": "빠른 다운로드"
+    "tokens.tabCatalog": "빠른 다운로드",
+    "chat.attachFile": "파일 업로드",
+    "chat.attachFileNote": "PDF · Word · Excel · 이미지 · 텍스트, 최대 12MB",
+    "chat.attachReading": "읽는 중…",
+    "chat.attachChars": "{{n}}자",
+    "chat.attachTruncated": "잘림",
+    "chat.attachMax": "최대 {{n}}개 파일",
+    "chat.attachPrompt": "첨부한 파일을 읽고 분석해 주세요",
+    "chat.attachRemove": "첨부 삭제",
+    "chat.attachTooLarge": "파일이 12MB를 넘습니다",
+    "chat.attachUnsupported": "지원하지 않는 파일 형식입니다",
+    "chat.attachEmpty": "빈 파일입니다",
+    "chat.attachNoText": "텍스트를 찾지 못했습니다. 스캔본일 수 있습니다",
+    "chat.attachReadFailed": "파일을 읽지 못했습니다"
   }
 }

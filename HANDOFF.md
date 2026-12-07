@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 17:1x
+最后更新：2026-12-07 18:0x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://e0b59a6a.wetoken-my.pages.dev（2026-12-07 17:1x，套餐卡片换成 5 张照片海报背景 + 2:3 竖卡；线上入口 `assets/index-CBkg8nUk.js`、`PackageCarousel-BSfdo1l4.js` 13,850B，背景图 `plan-1..5-*.webp` 共 97KB）。线上复验：五卡 195×293（ratio 0.667）、图片全部加载、`bodyScrollW` = 1172、390 单卡 208×311、切卡到 ¥48.00 / ¥280.00、280 弹窗余额不足确认禁用、en 有效期英文、console 0 error。上一版 https://d804dc33.wetoken-my.pages.dev（16:3x，套餐入口挪进控制台左栏）。
+- 最近一次部署：https://86d2ebd6.wetoken-my.pages.dev（2026-12-07 18:0x，对话页支持上传文件分析；线上入口 `assets/index-CbXCnmcp.js`、`Chat-DvGj-emw.js` 80,615B，懒加载 `pdf-*.js` 501KB + `pdf.worker.min-*.mjs` 1.27MB + `xlsx-*.js` 429KB + mammoth 共享块 308KB）。线上复验：md/csv/pdf/docx/xlsx 五个 `<file>` 块齐全、`image_url` 以 `data:image/jpeg;base64` 开头、纯附件发送为 `text,image_url` 数组、PDF/docx/xlsx 抽取内容正确、`dist_sessions` 无 base64、390 `docW` 390 且回形针隐藏、console 0 error。上一版 https://e0b59a6a.wetoken-my.pages.dev（17:1x，套餐卡片照片背景）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -454,6 +454,20 @@
 - 验证：本地 + 线上各一轮。1440 五卡 195×293、图片全部 `naturalWidth>0`、`bodyScrollW = clientW = 1172`、`docW` 1440；390 单卡 208×311、`docW` 390；点第 3 张详情切 ¥48.00、第 5 张切 ¥280.00、280 弹窗「余额 ¥68.00 / 不足」确认禁用；en 下有效期显示 `Valid for 30 days`；console 0 error、i18n 611/14。
 - `/packages` 落地页（`pages/Packages.jsx` 的浅色栅格卡）**没有动**，只在控制台轮播上生效。
 
+### 3.38 对话页支持上传文件分析（2026-12-07 18:0x）
+**起因**：用户「在对话界面加上一个可以上传文件分析」。**全部在浏览器里解析**——`/v1` 只是透传代理，没有文件存储，也不该有。
+
+- 新依赖（均按需动态加载，不进首屏）：`pdfjs-dist@6.5.438`、`mammoth@1.13.1`、`xlsx@0.18.5`。产物分包：`pdf-*.js` 501KB、`pdf.worker.min-*.mjs` 1.27MB、`xlsx-*.js` 429KB、mammoth 被提升到共享块 `index-*.js` 308KB（只被懒加载的 `Chat-*.js` 引用，入口不引）。
+- 新增 `src/lib/attachments.js`：`readAttachment(file)` 永远 resolve，失败给 `{status:'error', code}`。支持 ① 文本/代码（按扩展名，未知类型先看头 4KB 有无 NUL 再决定）② 图片（`createImageBitmap` → canvas 长边 1400 → JPEG q0.9 dataURL）③ PDF（pdfjs，逐页 `getTextContent`，按 y 差换行、x 间距补空格，页分隔 `[page N]`）④ DOCX（mammoth `extractRawText`）⑤ XLSX/XLS/ODS（每个 sheet 转 CSV，带 `[sheet: name]`）。
+- 上限：6 个文件、12MB、每文件 6 万字符、PDF 60 页、每个 sheet 300 行 / 前 8 个 sheet；超了标 `truncated` 并在 chip 上写「已截断」。
+- 新增 `src/components/chat/Attach.jsx`：`useAttachments(t, onError)` + `AttachChips`。解析**串行**（多个 PDF 并行会把输入框卡死）。
+- 发送载荷（`toRequestMessage`）：文本类拼成 `\n\n<file name="x.csv" format="sheet">…</file>` 追加在用户输入之后，**任何模型都能用**；有图片时 `content` 变成数组 `[{type:'text'},{type:'image_url',image_url:{url:'data:image/jpeg;base64,…'}}]`，需要模型支持视觉（上游不支持会报错，前端不做能力判断，模型元数据里也没有 vision 字段）。
+- 只有附件没有文字时补一句 `chat.attachPrompt`（「请阅读附件并分析」），避免空 user turn 被上游拒。
+- 入口三处：`+` 菜单第一项「上传文件」（所有宽度都有）、桌面端加号右侧的回形针（`<1024px` 隐藏）、拖拽到输入框、`Ctrl+V` 粘截图。
+- 状态清理：发送后、新建对话、切换会话、进入生图模式都会 `clearAttachments()`（生图走 `/v1/images/generations`，不吃附件，不能静默丢弃）。
+- 持久化：`writeSessions` 里 `stripAttachments` 永远去掉 `dataUrl`（base64 一条就能顶掉 3.8MB 预算），预算超了再连 `text` 一起丢；文本类附件重载后仍能从 `attachments[].text` 重建 `<file>` 块，图片则只剩文件名。
+- i18n 新增 13 键 `chat.attach*` ×14 语言（`attachFile/attachFileNote/attachReading/attachChars/attachTruncated/attachMax/attachPrompt/attachRemove/attachTooLarge/attachUnsupported/attachEmpty/attachNoText/attachReadFailed`）；审计仍是 611（它只统计 `criticalKeys` 白名单）。
+- 验证：本地 + 线上各一轮，用真实 6 个文件（md / csv / pdf / docx / xlsx / png）。请求体确认：三个文档 `<file>` 块齐全、`image_url` 1 个且以 `data:image/jpeg;base64,` 开头、纯附件发送时 `content` 是 `text,image_url` 数组；PDF 抽出 `[page 1]` + 五行正文、docx 四段、xlsx 两 sheet CSV 均正确；重载后文本附件仍进 prompt、`dist_sessions` 不含 `data:image`；`bad.bin` 显示「不支持这种文件类型」+ 顶部 notice；7 个文件只收前 6；390 下 `docW` 390、回形针 `display:none`、chip 两列换行；console 0 error。
 
 ## 4. 必须遵守的坑（都踩过）
 
@@ -513,6 +527,9 @@
 52. **控制台新增一个界面 = 三处一起改，少一处就点不动**。`pages/Chat.jsx` 里一个 `?view=` 界面由 `RAIL_VIEWS`（白名单，不在里面 `view` 直接退回 chat）、左栏 `nav` 菜单数组（id/icon/label）、以及 `{view === '<id>' && <ConsolePanel>}` 渲染块三部分组成；漏改 `RAIL_VIEWS` 的表现是「点了菜单没反应、URL 也不带参数」，很容易误判成事件没绑上。整页型组件塞进来时给它 `embedded` 或 `className="mb-0"`，别让页面级 `mb-14` 在面板里留下半屏空白。
 53. **`npx wrangler pages deploy` 偶发 `auth token has expired … server could not be reached`**，是网络/代理问题而非登录失效（凭据没被改），原样重跑一次即可成功；不要急着重登把 token 弄丢。
 54. **照片当卡片背景的三件事**：① 弱化未选中卡只能降 `<img>` 的 `brightness`，**给整卡加 `opacity` 会连白色文字一起变虚**（浅色背景上基本读不出来）；② 竖版图塞进宽扁卡，`object-cover` 会裁掉约 40% 的构图，所以先定卡片的 `aspect-ratio` 再出图，本案反过来——图是 2:3，就把卡改成 `aspect-[2/3]` 零裁切；③ 单段 `from-black/45 via-transparent to-black/85` 会把画面中段压平发灰，改用两段独立遮罩（顶部 80px 管标签、底部 50% 管标题价格），天空能保住原色。
+55. **390px 的输入行是满的，别再往里塞按钮**。`加号 38 + 模型 30vw + 发送 38` 已经占满一行（各版本都为此把 `flex-wrap` 调到 wrap 才勉强放下）。新的上传入口在手机上只能住进 `+` 菜单；桌面端才给它一个回形针按钮（`<1024px` `display:none`）。判据是 `document.documentElement.scrollWidth === 390` 且输入行仍是一行。
+56. **图片 dataURL 绝不能进 localStorage**：一张 1400px 的 JPEG 就有几百 KB，`SAVE_BUDGET` 是 3.8MB，两条消息就爆，之后整份会话历史会静默丢图片。落盘前必须 `stripAttachments`（去 `dataUrl`），预算仍超再连抽取的 `text` 一起丢——文本附件能在重载后重建 `<file>` 块，图片不能，这属于可接受的有损。
+57. **pdfjs 的 worker 必须用 `?url` 导入**：`import('pdfjs-dist/build/pdf.worker.min.mjs?url')` → `GlobalWorkerOptions.workerSrc = mod.default`，否则线上（尤其 Pages 的 hash 路径）会报「worker 加载失败 / 需要 fake worker」。另：`getTextContent()` 的 items 只有 `transform` 没有语义换行，得自己按 y 差（>2）换行、按 x 间距（>14）补空格，否则整页会粘成一长串。
 
 ## 5. 待办（按优先级）
 

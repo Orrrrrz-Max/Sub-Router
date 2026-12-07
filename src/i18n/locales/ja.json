@@ -1075,6 +1075,19 @@
     "tokens.tabKeys": "キー",
     "tokens.tabsLabel": "API ページのセクション",
     "tokens.tabConfig": "クイックエクスポート",
-    "tokens.tabCatalog": "クイックダウンロード"
+    "tokens.tabCatalog": "クイックダウンロード",
+    "chat.attachFile": "ファイルをアップロード",
+    "chat.attachFileNote": "PDF・Word・Excel・画像・テキスト、最大 12MB",
+    "chat.attachReading": "読み取り中…",
+    "chat.attachChars": "{{n}} 文字",
+    "chat.attachTruncated": "切り詰め",
+    "chat.attachMax": "最大 {{n}} ファイル",
+    "chat.attachPrompt": "添付ファイルを読んで分析してください",
+    "chat.attachRemove": "添付を削除",
+    "chat.attachTooLarge": "ファイルが 12MB を超えています",
+    "chat.attachUnsupported": "この形式には対応していません",
+    "chat.attachEmpty": "ファイルが空です",
+    "chat.attachNoText": "テキストを抽出できません（スキャンの可能性）",
+    "chat.attachReadFailed": "読み取りに失敗しました"
   }
 }

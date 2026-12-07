@@ -1139,6 +1139,114 @@
   color: rgb(var(--page-text));
 }
 
+/* ── Composer attachments ────────────────────────────────────────────
+   Chips sit above the input row inside the same pill, so the composer grows
+   upward instead of sideways. */
+.chat-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 2px 6px;
+}
+
+.chat-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(240px, 100%);
+  padding: 4px 4px 4px 6px;
+  border: 1px solid var(--page-divider);
+  border-radius: 12px;
+  background: var(--page-surface);
+}
+
+.chat-file.is-error {
+  border-color: rgb(var(--page-danger-text) / 0.35);
+}
+
+.chat-file__ico {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--page-surface-hover);
+  color: rgb(var(--page-text-muted));
+}
+
+.chat-file__ico img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chat-file__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.chat-file__text strong {
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgb(var(--page-text));
+}
+
+.chat-file__text em {
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-style: normal;
+  line-height: 1.3;
+  color: rgb(var(--page-text-muted));
+}
+
+.chat-file.is-error .chat-file__text em {
+  color: rgb(var(--page-danger-text));
+}
+
+.chat-file__x {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: rgb(var(--page-text-muted));
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.chat-file__x:hover {
+  background: var(--page-surface-hover);
+  color: rgb(var(--page-text));
+}
+
+.chat-file__x:focus-visible {
+  outline: 2px solid rgb(var(--page-text) / 0.45);
+  outline-offset: 1px;
+}
+
+/* Files dropped straight onto the composer. */
+.chat-box.is-drop {
+  border-color: rgb(var(--page-text) / 0.42);
+  box-shadow: 0 0 0 3px rgb(var(--page-text) / 0.07);
+}
+
+.chat-attach:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 /* Popovers are fixed-positioned from JS so the scrolling column's overflow
    cannot clip them. */
 .chat-pop {
@@ -1804,6 +1912,21 @@
   .chat-plus__btn {
     width: 38px;
     height: 38px;
+  }
+
+  /* No room for a second 38px button: the row is already exactly full at
+     390px, so upload lives in the + menu on phones. */
+  .chat-attach {
+    display: none;
+  }
+
+  .chat-file {
+    max-width: 100%;
+  }
+
+  .chat-file__text strong,
+  .chat-file__text em {
+    max-width: min(168px, 42vw);
   }
 
   .chat-send {

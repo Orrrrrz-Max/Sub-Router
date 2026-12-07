@@ -1075,6 +1075,19 @@
     "tokens.tabKeys": "Khóa",
     "tokens.tabsLabel": "Các phần của trang API",
     "tokens.tabConfig": "Xuất nhanh",
-    "tokens.tabCatalog": "Tải nhanh"
+    "tokens.tabCatalog": "Tải nhanh",
+    "chat.attachFile": "Tải tệp lên",
+    "chat.attachFileNote": "PDF, Word, Excel, hình ảnh hoặc văn bản · tối đa 12 MB",
+    "chat.attachReading": "Đang đọc…",
+    "chat.attachChars": "{{n}} ký tự",
+    "chat.attachTruncated": "đã cắt bớt",
+    "chat.attachMax": "Tối đa {{n}} tệp",
+    "chat.attachPrompt": "Hãy đọc và phân tích tệp đính kèm",
+    "chat.attachRemove": "Xoá tệp đính kèm",
+    "chat.attachTooLarge": "Tệp lớn hơn 12 MB",
+    "chat.attachUnsupported": "Không hỗ trợ loại tệp này",
+    "chat.attachEmpty": "Tệp rỗng",
+    "chat.attachNoText": "Không tìm thấy văn bản, có thể là bản scan",
+    "chat.attachReadFailed": "Không đọc được tệp"
   }
 }

@@ -1075,6 +1075,19 @@
     "tokens.tabKeys": "Ключи",
     "tokens.tabsLabel": "Разделы страницы API",
     "tokens.tabConfig": "Быстрый экспорт",
-    "tokens.tabCatalog": "Быстрая загрузка"
+    "tokens.tabCatalog": "Быстрая загрузка",
+    "chat.attachFile": "Загрузить файл",
+    "chat.attachFileNote": "PDF, Word, Excel, изображения или текст · до 12 МБ",
+    "chat.attachReading": "Читаю…",
+    "chat.attachChars": "{{n}} символов",
+    "chat.attachTruncated": "обрезано",
+    "chat.attachMax": "Не более {{n}} файлов",
+    "chat.attachPrompt": "Прочитай приложенный файл и проанализируй его",
+    "chat.attachRemove": "Удалить вложение",
+    "chat.attachTooLarge": "Файл больше 12 МБ",
+    "chat.attachUnsupported": "Этот тип файлов не поддерживается",
+    "chat.attachEmpty": "Файл пустой",
+    "chat.attachNoText": "Текст не найден — возможно, это скан",
+    "chat.attachReadFailed": "Не удалось прочитать файл"
   }
 }

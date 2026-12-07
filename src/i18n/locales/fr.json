@@ -1075,6 +1075,19 @@
     "tokens.tabKeys": "Clés",
     "tokens.tabsLabel": "Sections de la page API",
     "tokens.tabConfig": "Export rapide",
-    "tokens.tabCatalog": "Téléchargement rapide"
+    "tokens.tabCatalog": "Téléchargement rapide",
+    "chat.attachFile": "Importer un fichier",
+    "chat.attachFileNote": "PDF, Word, Excel, images ou texte · jusqu’à 12 Mo",
+    "chat.attachReading": "Lecture…",
+    "chat.attachChars": "{{n}} caractères",
+    "chat.attachTruncated": "tronqué",
+    "chat.attachMax": "{{n}} fichiers maximum",
+    "chat.attachPrompt": "Lis le fichier joint et analyse-le",
+    "chat.attachRemove": "Retirer la pièce jointe",
+    "chat.attachTooLarge": "Le fichier dépasse 12 Mo",
+    "chat.attachUnsupported": "Ce type de fichier n'est pas pris en charge",
+    "chat.attachEmpty": "Le fichier est vide",
+    "chat.attachNoText": "Aucun texte trouvé, peut-être un scan",
+    "chat.attachReadFailed": "Impossible de lire le fichier"
   }
 }

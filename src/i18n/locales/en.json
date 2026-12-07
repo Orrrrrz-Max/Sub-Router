@@ -1226,6 +1226,19 @@
     "tokens.tabKeys": "Keys",
     "tokens.tabsLabel": "API page sections",
     "tokens.tabConfig": "Quick export",
-    "tokens.tabCatalog": "Quick download"
+    "tokens.tabCatalog": "Quick download",
+    "chat.attachFile": "Upload file",
+    "chat.attachFileNote": "PDF, Word, Excel, images or text · up to 12 MB",
+    "chat.attachReading": "Reading…",
+    "chat.attachChars": "{{n}} chars",
+    "chat.attachTruncated": "truncated",
+    "chat.attachMax": "Up to {{n}} files",
+    "chat.attachPrompt": "Read the attached file and analyse it",
+    "chat.attachRemove": "Remove attachment",
+    "chat.attachTooLarge": "File is larger than 12 MB",
+    "chat.attachUnsupported": "This file type isn't supported",
+    "chat.attachEmpty": "The file is empty",
+    "chat.attachNoText": "No text found — it may be a scan",
+    "chat.attachReadFailed": "Couldn't read the file, try again"
   }
 }

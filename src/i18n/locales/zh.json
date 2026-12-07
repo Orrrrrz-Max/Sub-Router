@@ -1226,6 +1226,19 @@
     "tokens.tabKeys": "密钥",
     "tokens.tabsLabel": "API 页面分区",
     "tokens.tabConfig": "快速导出",
-    "tokens.tabCatalog": "快速下载"
+    "tokens.tabCatalog": "快速下载",
+    "chat.attachFile": "上传文件",
+    "chat.attachFileNote": "PDF / Word / Excel / 图片 / 文本，最大 12MB",
+    "chat.attachReading": "解析中…",
+    "chat.attachChars": "{{n}} 字符",
+    "chat.attachTruncated": "已截断",
+    "chat.attachMax": "最多 {{n}} 个文件",
+    "chat.attachPrompt": "请阅读附件并分析",
+    "chat.attachRemove": "移除附件",
+    "chat.attachTooLarge": "文件超过 12MB，换个小一点的",
+    "chat.attachUnsupported": "不支持这种文件类型",
+    "chat.attachEmpty": "文件是空的",
+    "chat.attachNoText": "没有提取到文字，可能是扫描件",
+    "chat.attachReadFailed": "读取失败，请重试"
   }
 }

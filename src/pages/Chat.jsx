@@ -28,6 +28,7 @@ import {
   Maximize2,
   MessageSquarePlus,
   Package,
+  Paperclip,
   Plus,
   Search,
   Square,
@@ -54,10 +55,16 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/SiteContext';
 import ModelIcon from '../components/chat/modelIcons';
+import { AttachChips, useAttachments } from '../components/chat/Attach';
 import ConsolePanel from '../components/chat/console/ConsolePanel';
 import InvitePanel from '../components/chat/console/InvitePanel';
 import UsagePanel from '../components/chat/console/UsagePanel';
 import { groupByVendor, vendorOf } from '../lib/modelVendors';
+import {
+  dropAttachmentText,
+  persistAttachment,
+  toRequestMessage,
+} from '../lib/attachments';
 import '../styles/chat.css';
 
 /* The console rail carries six surfaces. Three of them are whole site pages
@@ -177,16 +184,32 @@ const readSessions = () => {
    budget only guards against legacy threads that still carry inline data. */
 const SAVE_BUDGET = 3_800_000;
 
-const dropInlineImages = (list) =>
+/* Attachments ride along with the message so follow-up turns still see the
+   file. The base64 of an image (and, when the budget is tight, the extracted
+   text) is dropped before it reaches localStorage — 3.8MB fills up fast. */
+const stripAttachments = (list, { keepText }) =>
   list.map((s) => ({
     ...s,
     messages: s.messages.map((m) => {
-      if (!m.images || !m.images.length) return m;
-      const keep = m.images.map(persistImage).filter(Boolean);
-      if (keep.length === m.images.length) return m;
-      return { ...m, images: keep, trimmed: true };
+      if (!m.attachments || !m.attachments.length) return m;
+      const next = m.attachments.map(keepText ? persistAttachment : dropAttachmentText);
+      return { ...m, attachments: next };
     }),
   }));
+
+const dropInlineImages = (list) =>
+  stripAttachments(
+    list.map((s) => ({
+      ...s,
+      messages: s.messages.map((m) => {
+        if (!m.images || !m.images.length) return m;
+        const keep = m.images.map(persistImage).filter(Boolean);
+        if (keep.length === m.images.length) return m;
+        return { ...m, images: keep, trimmed: true };
+      }),
+    })),
+    { keepText: false },
+  );
 
 const writeSessions = (list) => {
   const cutoff = Date.now() - RETENTION_MS;
@@ -202,7 +225,7 @@ const writeSessions = (list) => {
       ),
     }));
   try {
-    const payload = JSON.stringify(trimmed);
+    const payload = JSON.stringify(stripAttachments(trimmed, { keepText: true }));
     if (payload.length <= SAVE_BUDGET) {
       localStorage.setItem(SESSIONS_KEY, payload);
       return;
@@ -369,6 +392,23 @@ export default function Chat() {
   const [paramPos, setParamPos] = useState(null);
   const [modelPos, setModelPos] = useState(null);
   const [viewer, setViewer] = useState(null);
+  const [dragging, setDragging] = useState(false);
+
+  /* Files are parsed in the browser: text-ish → inlined into the prompt,
+     images → `image_url` parts. See lib/attachments.js. */
+  const {
+    items: attachments,
+    reading: attachReading,
+    addFiles,
+    removeOne: removeAttachment,
+    clearAll: clearAttachments,
+    openPicker: openAttachPicker,
+    inputRef: attachInputRef,
+  } = useAttachments(t, (text) => setNotice({ kind: 'error', text }));
+  const readyAttachments = useMemo(
+    () => attachments.filter((a) => a.status === 'ready'),
+    [attachments],
+  );
 
   const shellRef = useRef(null);
   const listRef = useRef(null);
@@ -748,7 +788,13 @@ export default function Chat() {
   const send = useCallback(
     async (raw) => {
       const text = String(raw ?? input).trim();
-      if (!text || busy) return;
+      const files = attachments.filter((a) => a.status === 'ready');
+      const stillReading = attachments.some((a) => a.status === 'reading');
+      if ((!text && !files.length) || busy) return;
+      if (stillReading) {
+        setNotice({ kind: 'error', text: t('chat.attachReading') });
+        return;
+      }
 
       const key = await ensureKey();
       if (!key) {
@@ -760,13 +806,22 @@ export default function Chat() {
       setNeedKey(false);
       setNotice(null);
       setInput('');
+      clearAttachments();
       setRailOpen(false);
       stickRef.current = true;
 
       const now = Date.now();
       let session = sessions.find((s) => s.id === activeId) || null;
       let sessionId = session?.id;
-      const userMsg = { id: uid('m'), role: 'user', content: text };
+      /* A file with no question is still a question — some models refuse an
+         empty user turn, so give it one. */
+      const body = text || (files.length ? t('chat.attachPrompt') : '');
+      const userMsg = {
+        id: uid('m'),
+        role: 'user',
+        content: body,
+        ...(files.length ? { attachments: files } : {}),
+      };
       const pendingId = uid('m');
       const pendingMsg = imageMode
         ? {
@@ -779,8 +834,10 @@ export default function Chat() {
             loading: true,
           }
         : { id: pendingId, role: 'assistant', content: '' };
-      const history = [...(session?.messages || []), userMsg].map(
-        ({ role, content }) => ({ role, content }),
+      const history = [...(session?.messages || []), userMsg].map((m) =>
+        m.role === 'user'
+          ? toRequestMessage(m)
+          : { role: m.role, content: m.content },
       );
 
       if (!session) {
@@ -890,7 +947,9 @@ export default function Chat() {
     },
     [
       activeId,
+      attachments,
       busy,
+      clearAttachments,
       describeError,
       ensureKey,
       imageMode,
@@ -934,6 +993,9 @@ export default function Chat() {
     setNotice(null);
     setRailOpen(false);
     setImageMode(false);
+    /* Pending files belong to the draft you were writing, not to the next
+       conversation — carrying them over silently would attach the wrong PDF. */
+    clearAttachments();
     /* "New chat" also has to leave a console panel: pressing it while looking
        at usage should land back on the composer, not on an empty usage view. */
     if (view !== 'chat') openView('chat');
@@ -944,6 +1006,7 @@ export default function Chat() {
     setActiveId(id);
     setRailOpen(false);
     setNotice(null);
+    clearAttachments();
     requestAnimationFrame(() => {
       stickRef.current = true;
       pinBottom();
@@ -1251,7 +1314,42 @@ export default function Chat() {
         </div>
       )}
 
-      <div className={`chat-box ${imageMode ? 'is-image' : ''}`} ref={boxRef}>
+      <div
+        className={`chat-box ${imageMode ? 'is-image' : ''} ${dragging ? 'is-drop' : ''}`}
+        ref={boxRef}
+        onDragOver={(e) => {
+          if (imageMode || !e.dataTransfer?.types?.includes('Files')) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget)) return;
+          setDragging(false);
+        }}
+        onDrop={(e) => {
+          if (imageMode || !e.dataTransfer?.files?.length) return;
+          e.preventDefault();
+          setDragging(false);
+          addFiles(e.dataTransfer.files);
+        }}
+      >
+        <input
+          ref={attachInputRef}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+
+        <AttachChips
+          items={attachments}
+          onRemove={removeAttachment}
+          t={t}
+        />
+
         <div className="chat-box__row">
           <div className="chat-plus" ref={plusBoxRef}>
             <button
@@ -1271,6 +1369,29 @@ export default function Chat() {
                 role="menu"
                 style={{ left: plusPos.left, bottom: plusPos.bottom, width: plusPos.width }}
               >
+                {/* Files first: on a phone the row has no room for another
+                    button (390px is already fully spoken for), so the menu is
+                    the one entry point that fits every width. */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="chat-menu__item"
+                  disabled={imageMode}
+                  onClick={() => {
+                    if (imageMode) return;
+                    setPlusOpen(false);
+                    openAttachPicker();
+                  }}
+                >
+                  <span className="chat-menu__ico">
+                    <Paperclip className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className="chat-menu__text">
+                    <strong>{t('chat.attachFile')}</strong>
+                    <em>{t('chat.attachFileNote')}</em>
+                  </span>
+                </button>
+
                 <button
                   type="button"
                   role="menuitemradio"
@@ -1280,6 +1401,9 @@ export default function Chat() {
                   onClick={() => {
                     if (!hasImageModels) return;
                     setImageMode(true);
+                    /* Image mode posts to the generation endpoint, which takes
+                       no attachments — drop them rather than silently ignore. */
+                    clearAttachments();
                     setPlusOpen(false);
                     setTimeout(() => areaRef.current?.focus(), 0);
                   }}
@@ -1317,6 +1441,26 @@ export default function Chat() {
               </div>
             )}
           </div>
+
+          {/* Desktop affordance for the same action. Hidden below 1024px: at
+              390px the row is already exactly full (see the mobile block in
+              chat.css), so the menu carries it there. */}
+          {!imageMode && (
+            <button
+              type="button"
+              className="chat-plus__btn chat-attach"
+              onClick={openAttachPicker}
+              aria-label={t('chat.attachFile')}
+              title={t('chat.attachFile')}
+              disabled={attachReading > 0}
+            >
+              {attachReading > 0 ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Paperclip className="h-4 w-4" strokeWidth={2} />
+              )}
+            </button>
+          )}
 
           {imageMode && (
             <div className="chat-params__anchor" ref={paramBoxRef}>
@@ -1421,6 +1565,14 @@ export default function Chat() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
+            onPaste={(e) => {
+              // Screenshot straight from the clipboard, no trip through a file.
+              const pasted = e.clipboardData?.files;
+              if (!imageMode && pasted && pasted.length) {
+                e.preventDefault();
+                addFiles(pasted);
+              }
+            }}
             placeholder={imageMode ? t('chat.imagePlaceholder') : t('chat.placeholder')}
             aria-label={t('chat.placeholder')}
             className="chat-box__input"
@@ -1547,9 +1699,9 @@ export default function Chat() {
           ) : (
             <button
               type="button"
-              className={`chat-send ${input.trim() ? 'is-armed' : ''}`}
+              className={`chat-send ${input.trim() || readyAttachments.length ? 'is-armed' : ''}`}
               onClick={() => send()}
-              disabled={!input.trim()}
+              disabled={!input.trim() && !readyAttachments.length}
               aria-label={t('chat.send')}
               title={t('chat.send')}
             >
@@ -2056,6 +2208,9 @@ function Message({ message, t, onOpenImage }) {
   return (
     <div className={`chat-msg ${isUser ? 'is-user' : 'is-bot'}`}>
       {!isUser && <span className="chat-msg__who">{t('chat.assistant')}</span>}
+      {isUser && (message.attachments || []).length > 0 && (
+        <AttachChips items={message.attachments} t={t} />
+      )}
       {message.content && (
         <div className="chat-msg__body">{message.content}</div>
       )}

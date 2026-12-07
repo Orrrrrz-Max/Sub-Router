@@ -1163,6 +1163,19 @@
     "tokens.tabKeys": "Kunci",
     "tokens.tabsLabel": "Bagian halaman API",
     "tokens.tabConfig": "Ekspor cepat",
-    "tokens.tabCatalog": "Unduhan cepat"
+    "tokens.tabCatalog": "Unduhan cepat",
+    "chat.attachFile": "Unggah file",
+    "chat.attachFileNote": "PDF, Word, Excel, gambar, atau teks · maks 12 MB",
+    "chat.attachReading": "Membaca…",
+    "chat.attachChars": "{{n}} karakter",
+    "chat.attachTruncated": "terpotong",
+    "chat.attachMax": "Maksimal {{n}} file",
+    "chat.attachPrompt": "Baca file terlampir dan analisis",
+    "chat.attachRemove": "Hapus lampiran",
+    "chat.attachTooLarge": "File lebih dari 12 MB",
+    "chat.attachUnsupported": "Jenis file ini tidak didukung",
+    "chat.attachEmpty": "File kosong",
+    "chat.attachNoText": "Tidak ada teks, mungkin hasil pindai",
+    "chat.attachReadFailed": "Gagal membaca file"
   }
 }

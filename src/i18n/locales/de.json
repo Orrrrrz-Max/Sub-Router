@@ -1163,6 +1163,19 @@
     "tokens.tabKeys": "Schlüssel",
     "tokens.tabsLabel": "API-Seitenbereiche",
     "tokens.tabConfig": "Schnell-Export",
-    "tokens.tabCatalog": "Schnell-Download"
+    "tokens.tabCatalog": "Schnell-Download",
+    "chat.attachFile": "Datei hochladen",
+    "chat.attachFileNote": "PDF, Word, Excel, Bilder oder Text · bis 12 MB",
+    "chat.attachReading": "Wird gelesen…",
+    "chat.attachChars": "{{n}} Zeichen",
+    "chat.attachTruncated": "gekürzt",
+    "chat.attachMax": "Maximal {{n}} Dateien",
+    "chat.attachPrompt": "Lies die angehängte Datei und analysiere sie",
+    "chat.attachRemove": "Anhang entfernen",
+    "chat.attachTooLarge": "Datei ist größer als 12 MB",
+    "chat.attachUnsupported": "Dieser Dateityp wird nicht unterstützt",
+    "chat.attachEmpty": "Die Datei ist leer",
+    "chat.attachNoText": "Kein Text gefunden – vielleicht ein Scan",
+    "chat.attachReadFailed": "Datei konnte nicht gelesen werden"
   }
 }

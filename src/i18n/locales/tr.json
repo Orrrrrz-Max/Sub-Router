@@ -1163,6 +1163,19 @@
     "tokens.tabKeys": "Anahtarlar",
     "tokens.tabsLabel": "API sayfası bölümleri",
     "tokens.tabConfig": "Hızlı dışa aktarma",
-    "tokens.tabCatalog": "Hızlı indirme"
+    "tokens.tabCatalog": "Hızlı indirme",
+    "chat.attachFile": "Dosya yükle",
+    "chat.attachFileNote": "PDF, Word, Excel, görsel veya metin · en fazla 12 MB",
+    "chat.attachReading": "Okunuyor…",
+    "chat.attachChars": "{{n}} karakter",
+    "chat.attachTruncated": "kırpıldı",
+    "chat.attachMax": "En fazla {{n}} dosya",
+    "chat.attachPrompt": "Ekli dosyayı oku ve analiz et",
+    "chat.attachRemove": "Eki kaldır",
+    "chat.attachTooLarge": "Dosya 12 MB’den büyük",
+    "chat.attachUnsupported": "Bu dosya türü desteklenmiyor",
+    "chat.attachEmpty": "Dosya boş",
+    "chat.attachNoText": "Metin bulunamadı, taranmış olabilir",
+    "chat.attachReadFailed": "Dosya okunamadı"
   }
 }

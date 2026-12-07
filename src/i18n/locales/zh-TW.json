@@ -1087,6 +1087,19 @@
     "tokens.tabKeys": "密鑰",
     "tokens.tabsLabel": "API 頁面分區",
     "tokens.tabConfig": "快速匯出",
-    "tokens.tabCatalog": "快速下載"
+    "tokens.tabCatalog": "快速下載",
+    "chat.attachFile": "上傳檔案",
+    "chat.attachFileNote": "PDF / Word / Excel / 圖片 / 文字，最大 12MB",
+    "chat.attachReading": "解析中…",
+    "chat.attachChars": "{{n}} 字元",
+    "chat.attachTruncated": "已截斷",
+    "chat.attachMax": "最多 {{n}} 個檔案",
+    "chat.attachPrompt": "請閱讀附件並分析",
+    "chat.attachRemove": "移除附件",
+    "chat.attachTooLarge": "檔案超過 12MB，換個小一點的",
+    "chat.attachUnsupported": "不支援這種檔案類型",
+    "chat.attachEmpty": "檔案是空的",
+    "chat.attachNoText": "沒有擷取到文字，可能是掃描檔",
+    "chat.attachReadFailed": "讀取失敗，請重試"
   }
 }
