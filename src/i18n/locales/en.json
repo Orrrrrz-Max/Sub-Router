@@ -10,6 +10,7 @@
     "nav.sharedSubscriptions": "Shared Subscriptions",
     "nav.providerApplication": "Provider Application",
     "nav.dashboard": "Dashboard",
+    "nav.agent": "Agent",
     "nav.backToDashboard": "Back to dashboard",
     "nav.backToHome": "Back to home",
     "nav.apiKeys": "API Keys",

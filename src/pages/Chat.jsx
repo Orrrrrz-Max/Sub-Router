@@ -31,6 +31,7 @@ import {
   Paperclip,
   Plus,
   Search,
+  Sparkles,
   Square,
   Store,
   Trash2,
@@ -1792,6 +1793,16 @@ export default function Chat() {
               {label}
             </button>
           ))}
+          {/* The desktop-style agent client lives on its own full-screen route;
+              a plain link keeps the rail's view-swapping logic untouched. */}
+          <Link
+            to="/agent"
+            className="chat-rail__link chat-rail__menu-item"
+            onClick={() => setRailOpen(false)}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {t('nav.agent')}
+          </Link>
         </nav>
 
         <div className="chat-rail__list">

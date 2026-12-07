@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 18:0x
+最后更新：2026-12-07 23:0x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -469,6 +469,23 @@
 - i18n 新增 13 键 `chat.attach*` ×14 语言（`attachFile/attachFileNote/attachReading/attachChars/attachTruncated/attachMax/attachPrompt/attachRemove/attachTooLarge/attachUnsupported/attachEmpty/attachNoText/attachReadFailed`）；审计仍是 611（它只统计 `criticalKeys` 白名单）。
 - 验证：本地 + 线上各一轮，用真实 6 个文件（md / csv / pdf / docx / xlsx / png）。请求体确认：三个文档 `<file>` 块齐全、`image_url` 1 个且以 `data:image/jpeg;base64,` 开头、纯附件发送时 `content` 是 `text,image_url` 数组；PDF 抽出 `[page 1]` + 五行正文、docx 四段、xlsx 两 sheet CSV 均正确；重载后文本附件仍进 prompt、`dist_sessions` 不含 `data:image`；`bad.bin` 显示「不支持这种文件类型」+ 顶部 notice；7 个文件只收前 6；390 下 `docW` 390、回形针 `display:none`、chip 两列换行；console 0 error。
 
+### 3.39 新增 `/agent`：桌面风格的 wetoken agent（2026-12-07 23:0x）
+**起因**：用户拿 `E:\trans\Trans Agent`（Electron 打包的商用客户端）说「直接照抄这个，做一个 wetoken agent」。做法是**照界面重写**，不搬运它的 200MB 二进制、`app.asar`（16MB `backend.mjs`）与 Nuxt 编译产物——那是别人的代码。视觉基准从它的实际界面截图取：220–270px 中性灰侧栏、白底 + 一层柔和极光、衬线标题「想做点什么？」、单张浮动输入卡 + 圆形发送键、底部一行 chip。
+
+- 路由：`App.jsx` 加 `<Route path="/agent" element={<AgentApp />} />`，**在 `<Layout>` 之外**（整页客户端，不带站点导航与页脚），懒加载 chunk `AgentApp-*.js` ≈ 39KB。
+- 文件：`src/pages/AgentApp.jsx`；`src/components/agentapp/` 下 `Sidebar / Composer / ChatView / MarkdownLite / ModelMenu / SettingsDialog / CommandPalette / store.js / strings.js / relay.js`；样式 `src/styles/agentapp.css`（全部 `wa-` 前缀 + 独立 CSS 变量，暗色走 `[data-theme='dark']`，不污染控制台）。
+- 会话：`localStorage` 三键 `wa_sessions_v1 / wa_active_v1 / wa_model_v1`（另 `wa_theme_v1 / wa_send_mode_v1 / wa_side_hidden_v1`）。按「今天 / 昨天 / 更早」分组（只有一组时不显示分组名）；最多 80 条会话、单会话 80 条消息、落盘前 `persistAttachment` 去 base64，预算超了 `dropAttachmentText`。
+- 交互：`Ctrl/Cmd K` 搜索面板（↑↓ 选择、Enter 打开、Esc 关闭）、`Ctrl N` 新对话、`Ctrl ,` 设置；模型下拉从 `/api/dist/site/models` 取 `category==='chat'` 且 `enabled!==false`，带搜索（线上 142 个）；发送/停止/复制/重新生成；Markdown 自带渲染器（代码块带复制、表格、引用、列表，无 `dangerouslySetInnerHTML`）。
+- 流式：`agentapp/relay.js` 与 `Chat.jsx` 同口径（Bearer、`/v1/chat/completions`、SSE 兼容 `\n`/`\r\n`、非 stream 的 JSON 兜底），绘制按 36ms 步进补字，避免代理缓冲后整段糊上来。
+- 凭证：先读 `dist_api_key`，再 `getTokens()` 自动挑一个 `status===1` 且有额度的 key 并补 `sk-`；两者都没有时顶部黄条给「去创建令牌」，未登录则给「去登录」（`/login?redirect=/agent`）。
+- 附件：直接复用 `lib/attachments.js` + `chat/Attach.jsx`（`+` 按钮、拖拽、粘贴）。文本类拼 `<file name format>`，图片走 `image_url` 的 dataURL；chip 文案用站点的 14 语言 `chat.attach*`（`attachT` prop）。`AgentApp` 里额外 `import '../styles/chat.css'`，否则直接打开 `/agent` 时 chip 没有样式，图片会按原图尺寸撑开。
+- 设置弹窗：左导航（通用 / 模型 / 账户 / 关于）+ 卡片行。通用=主题（跟随系统/亮/暗）、发送方式（Enter 或 Ctrl+Enter，`wa_send_mode_v1`）、清空本地会话；模型=默认模型下拉 + 「模型广场」链接；账户=余额/已用（`quota`、`used_quota` ÷ `Q` × `rate`）+ 令牌/用量/充值；关于=版本 0.1.0。
+- 入口：`Chat.jsx` 左栏菜单末尾加第 7 项 `Agent`（`<Link to="/agent">`，不走 `RAIL_VIEWS` 的视图切换）；新增 i18n 键 `nav.agent` ×14 语言（值统一 `Agent`），`npm run i18n:audit` 仍 611。
+- 页面标题：`SiteContext` 会在数据回来后写 `document.title`，用 `MutationObserver` 盯住 `<title>` 改回 `wetoken agent`。
+- 验证：本地 mock（site info / models / user / tokens / SSE）与线上各一轮。桌面 1440、手机 390 `docW` 均等于视口；空态、模型下拉、Markdown 表格与代码块、设置四个页签、Ctrl K 面板、暗色、英文（`dist_site_i18nextLng=en`）、登录态/未登录态都截图确认；附件：md 文本进 `<file>` 块、png 变成 `text + image_url`；`Ctrl+Enter` 模式下 Enter 不发、组合键才发；重载后会话与标题还在；console 0 error。控制台左栏 7 项顺序 `用量信息/API/充值/套餐/邀请/模型广场/Agent`，点 Agent 落到 `/agent`。
+- 部署：https://9057f2f0.wetoken-my.pages.dev（入口 `assets/index-B7UVaoct.js`、`AgentApp-7d-u1Dfp.js`），wetoken.lol 已同步；`wetoken.lol/agent` 200。
+- 没做（下一会话可接）：`项目`（会话分组/文件夹）、定时任务、生图/视频/短剧入口、工具调用与思考过程的折叠展示、把 `wetoken.lol/agent` 挂到营销站导航。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -530,6 +547,14 @@
 55. **390px 的输入行是满的，别再往里塞按钮**。`加号 38 + 模型 30vw + 发送 38` 已经占满一行（各版本都为此把 `flex-wrap` 调到 wrap 才勉强放下）。新的上传入口在手机上只能住进 `+` 菜单；桌面端才给它一个回形针按钮（`<1024px` `display:none`）。判据是 `document.documentElement.scrollWidth === 390` 且输入行仍是一行。
 56. **图片 dataURL 绝不能进 localStorage**：一张 1400px 的 JPEG 就有几百 KB，`SAVE_BUDGET` 是 3.8MB，两条消息就爆，之后整份会话历史会静默丢图片。落盘前必须 `stripAttachments`（去 `dataUrl`），预算仍超再连抽取的 `text` 一起丢——文本附件能在重载后重建 `<file>` 块，图片不能，这属于可接受的有损。
 57. **pdfjs 的 worker 必须用 `?url` 导入**：`import('pdfjs-dist/build/pdf.worker.min.mjs?url')` → `GlobalWorkerOptions.workerSrc = mod.default`，否则线上（尤其 Pages 的 hash 路径）会报「worker 加载失败 / 需要 fake worker」。另：`getTextContent()` 的 items 只有 `transform` 没有语义换行，得自己按 y 差（>2）换行、按 x 间距（>14）补空格，否则整页会粘成一长串。
+58. **站点全局样式会给 `textarea:focus-visible` 画一圈 `rgba(194,65,12,.72) 2px` 的橙棕描边**。agent 的输入框自己已经有 composer 的紫色 ring，必须显式 `.wa-root .wa-input:focus,:focus-visible{outline:none;box-shadow:none}`，否则看起来像「输入框被标红报错」。
+59. **`.wa-btn` 继承 `justify-content:center`**（为的是按钮文字居中），所有列表类按钮（nav / session / menu / palette / settings-nav / user）都要单独补 `justify-content:flex-start`，否则图标和文字会被推到容器中间，左侧留一大块空。
+60. **`useAttachments` 返回的是对象不是数组**（`{items, addFiles, removeOne, clearAll}`）。把整个对象当 `attachments` 传进 Composer 再 `.filter()`，会以 `D.filter is not a function` 白屏，且压缩后的栈只指向 `AgentApp` 文件头；取 `attachments.items` 再用。
+61. **`AttachChips` 的文案键是站点的 `chat.attach*`**，agent 自己的 zh/en 字典里没有这些键。必须把 `useTranslation()` 的 `t` 作为 `attachT` 传给 chip（`useAttachments(tSite, …)`），否则 chip 上直接显示 `chat.attachChars` 这类原始 key。
+62. **Puppeteer 的 `elementHandle.uploadFile(路径)` 在 headless 下会失败**：`file.text()` 抛 `NotFoundError: A requested file or directory could not be found…`，chip 变 `is-error`，这不是代码问题。要验证附件链路，用 `page.evaluate` 构造 `new File([...])` + `DataTransfer` + `dispatchEvent(new Event('change'))`。
+63. **`SiteContext` 会在 site info 回来后才写 `document.title`**，晚于页面的 `useEffect`。设标题要用 `MutationObserver` 盯 `<title>` 节点改回来；`setTimeout(0)` 也不够（数据是网络回来的）。同理，agent 的 `t` 也依赖 `i18n.language`，语言键是 `dist_site_i18nextLng`（不是 `i18nextLng`）。
+64. **`vite build` 会清空 `dist/functions`**，部署前必须走 `npm run build`（= build + `sync-functions.mjs`），否则 `/api`、`/v1` 全 404；或者手动 `node scripts/sync-functions.mjs`。
+65. **本目录的 python heredoc 编辑偶尔会执行两遍**（同一段 replace 落两次），表现为 `The symbol "xxx" has already been declared`。改完 `grep -c` 一遍再 build。
 
 ## 5. 待办（按优先级）
 

@@ -12,6 +12,7 @@ const Register = lazy(() => import("./pages/Register"));
 const OAuthCallback = lazy(() => import("./pages/OAuthCallback"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Chat = lazy(() => import("./pages/Chat"));
+const AgentApp = lazy(() => import("./pages/AgentApp"));
 const AffiliateCenter = lazy(() => import("./pages/AffiliateCenter"));
 const Tokens = lazy(() => import("./pages/Tokens"));
 const Pricing = lazy(() => import("./pages/Pricing"));
@@ -208,6 +209,9 @@ function ThemedRoutes() {
             <Route path="/account" element={<Account />} />
           </Route>
         </Route>
+
+        {/* Desktop-style agent client — full screen, own chrome, no site layout */}
+        <Route path="/agent" element={<AgentApp />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

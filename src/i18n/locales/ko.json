@@ -9,6 +9,7 @@
     "nav.sharedSubscriptions": "공유 구독",
     "nav.providerApplication": "공급자 신청",
     "nav.dashboard": "대시보드",
+    "nav.agent": "Agent",
     "nav.backToDashboard": "대시보드로 돌아가기",
     "nav.backToHome": "홈으로 돌아가기",
     "nav.apiKeys": "API 키",

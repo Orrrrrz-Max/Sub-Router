@@ -6,6 +6,7 @@
     "nav.apps": "Marché des applications",
     "nav.officialChannels": "Canaux officiels",
     "nav.dashboard": "Console",
+    "nav.agent": "Agent",
     "nav.backToDashboard": "Retour à la console",
     "nav.backToHome": "Retour à l'accueil",
     "nav.apiKeys": "Clés API",

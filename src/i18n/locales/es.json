@@ -9,6 +9,7 @@
     "nav.sharedSubscriptions": "Suscripciones compartidas",
     "nav.providerApplication": "Solicitud de proveedor",
     "nav.dashboard": "Panel",
+    "nav.agent": "Agent",
     "nav.backToDashboard": "Volver al panel",
     "nav.backToHome": "Volver al inicio",
     "nav.apiKeys": "Claves API",
