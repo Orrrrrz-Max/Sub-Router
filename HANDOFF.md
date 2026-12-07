@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 16:1x
+最后更新：2026-12-07 16:2x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://71dcc171.wetoken-my.pages.dev（2026-12-07 16:1x，充值页加套餐区块；线上入口 `assets/index-DqerUEqN.js`、`Topup-Dm1vun6c.js`）。线上复验：`/topup` 与 `?view=topup` 都出现套餐区块（5 卡、3+2）、排在在线充值之下、280 元包弹窗余额不足且确认 disabled、console 0 error。上一版 https://9f7a5d6d.wetoken-my.pages.dev（15:5x，下掉公告浮球）。
+- 最近一次部署：https://3062e59e.wetoken-my.pages.dev（2026-12-07 16:2x，充值页套餐换成定价页那套轮播界面；线上入口 `assets/index-BZf1g3XL.js`、`Topup-BMf6xEv2.js` 42,417 字节）。线上复验：1440 五卡 234/142 + 详情/规格表、390 单张大卡、控制台内嵌 285/173、`docW` 无溢出；点卡与箭头切换正常；280 元包弹窗余额不足且确认 disabled；`/packages` 仍 5 卡；en/de/ru 无溢出；console 0 error。上一版 https://71dcc171.wetoken-my.pages.dev（16:1x，充值页加极简套餐卡，已被替换）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -408,6 +408,7 @@
 - 验证：`/`、`/pricing`、`/docs` × 1440/390 均无 `button[aria-label*=公告]`、无红点、正文不含「公告通知」，`button.fixed` 计数 0；本地 + 线上 console 0 error。右边缘那条竖排「查看节点状态」是 `NodeStatusRail`（另一个组件），未动。
 
 ### 3.34 充值页在线充值下方加套餐（2026-12-07 16:1x）
+> 已被 3.35 替换：同一位置现在挂的是 `PackageCarousel`（原定价页那套），`PackagePlans` 已删。本节保留当时的决策过程。
 **起因**：用户「在充值页面加入套餐吧，可以就放在在线充值的下面」——充值和买套餐都是「付钱」这一件事，不该分散在两个页面。
 
 - 新增 `components/PackagePlans.jsx`（约 230 行，自带 `getSitePackages` 拉取 + 订阅确认弹窗 + `subscribePackage`），在 `pages/Topup.jsx` 里紧跟「在线充值」那张 glass 卡之后挂载：`<PackagePlans className="mb-6" onSubscribed={loadData} />`，排在兑换码之前。`onSubscribed` 让宿主刷新自己的余额（`refreshUser()` 只更新全局 auth 快照，页面顶部的余额卡读的是 `usage`）。
@@ -416,6 +417,17 @@
 - 余额判定沿用 `/packages` 的口径（`trunc(price/usdRate*Q)` 与 `user.quota` 比整数），保证换显示币种不影响能否购买；余额不足时「确认」disabled 并给红条提示。
 - 无套餐（或接口挂掉）时组件直接 `return null`，充值页不会多出一张空卡；控制台 `?view=topup` 内嵌视图同步出现该区块。
 - 验证：1440 / 390、独立 `/topup` 与控制台内嵌各一轮——区块排在「在线充值」之下（1440：在线充值 h2 y=506，套餐 y=922）、5 张卡、无横向溢出、点 280 元包弹窗显示「余额 ¥68.00 / 余额不足」且确认按钮 disabled、console 0 error、i18n 611/14。
+
+
+### 3.35 套餐区块换成原定价页的轮播界面（2026-12-07 16:2x）
+**起因**：用户「用原先那个在模型广场定价的那个套餐界面啊，这个太简陋了……直接在充值下面加一个套餐界面，沿用我说的那个」——3.34 的极简卡被否，要的是定价页那套「渐变磁贴轮播 + 选中包的大号详情 + 规格表」。
+
+- 从 `071305a` 取回 `components/PackageCarousel.jsx`（574 行，原本给定价页写的），删掉 `components/PackagePlans.jsx`，`pages/Topup.jsx` 挂载点改为 `<PackageCarousel className="mb-6" showHeader onSubscribed={loadData} />`——位置不变，仍紧跟「在线充值」、在兑换码之上。
+- 组件加了三个可选 props：`className`（默认 `mb-14`，宿主可改为 `mb-6`）、`showHeader`（false 时维持定价页的 `sr-only` h2，true 时渲染可见的「套餐方案 / 副标题」，与充值页其它区块的 `text-lg` 标题同级）、`onSubscribed`（订阅成功后回调宿主 `loadData`，刷新页面顶部余额卡；组件自己的 `refreshUser` 只更新全局快照）。
+- **布局从固定宽改成分摊**：原卡片是 `w-60` / `w-40` 写死，5 张 = 940px，塞进充值页 `max-w-4xl`（内容 848px）会横向溢出。改成 `flex-[1.65]`（激活）/ `flex-1`（其余）、高度仍 `h-40 / h-32`（sm 下 `h-48`），任何容器宽度都自动铺满不溢出：848px 容器下 234 / 4×142px，控制台内嵌 285 / 4×173px，跟原设计比例几乎一致（原 240 / 160）。
+- **左右箭头从卡片两侧移到圆点两侧**：卡片铺满容器后，`absolute left-0 / right-0` 的箭头会压在第一张、最后一张卡上。改成「‹ ···· ›」一条导航行，任何宽度都不遮挡。
+- 订阅逻辑、官方等价横幅（`RotatingEquiv` + `calcOfficialEquivList`）、余额判定（`trunc(price/usdRate*Q)` 比整数）、确认弹窗、「我的订阅」分页全部沿用组件原文，没有重写。
+- 验证：本地 + 线上各一轮，1440（5 卡 234/142、详情 ¥6.80、规格表两行、`docW` = 1440 无溢出）、390（只剩激活大卡 342×160 + 导航行）、控制台 `?view=topup` 内嵌（285/173）三种容器；点第 3 张卡详情切到 ¥48.00 / 30 天，右箭头切到「100元站内畅享包」；点 280 元包弹窗「余额 ¥68.00 / 余额不足」且确认 disabled；`/packages` 未受影响（5 卡）；en/de/ru 标题与副标题正常、无溢出；console 0 error、i18n 611/14。
 
 
 ## 4. 必须遵守的坑（都踩过）
@@ -472,6 +484,7 @@
 49. **分段控件按「等分四格」排版，长语言的单词会被劈开**。390px 四列时每个页签只有 ~83px（文字位 ~71px），德语 `Schnellexport`、法语 `Téléchargement`、俄语复合词都超过这个宽度，而站点全局开了 `overflow-wrap:break-word`，于是浏览器选择从词中间断行——截图里就是 `Gruppe n 1 7`、`Téléchargem / ent rapide`，看着像排版坏了而不是换行。两个解法：给语言留合法断点（德语 `Schnell-Export`），以及窄屏改 `grid-cols-2`（每格 175px，一行放下）。判断依据不要靠肉眼：量 `button.scrollWidth/clientWidth` + 截图逐语言看，`scrollWidth` 不超也可能已经劈词。
 
 50. **部署完立刻复验会撞见一次 `Failed to load module script / MIME type`**。浏览器手里还是旧的 `index.html`，里头的 `assets/index-<旧 hash>.js` 已被这次上传替换掉，Pages 对不存在的路径回一个 `text/html` 的 404，于是模块加载报 MIME 错；刷新一次就没了，不是代码问题。判断方法：同一脚本隔一次跑不再出现、`document.body` 正文正常、`script[src]` 已是新 hash。
+51. **复制「成品界面」到窄容器，先算总宽再决定改哪里**。`PackageCarousel` 的卡宽是写死的 `w-60 / w-40`（5 张 940px），搬进 `max-w-4xl`（848px）就横向溢出，而它自己不报错、只是把页面撑出横向滚动条。这种「一排固定宽卡片」改成 `flex-[1.65]` + `flex-1` 让容器分配宽度，比一套套改像素值稳；改完要两件事一起查：`document.documentElement.scrollWidth` 等于视口宽，且 `absolute left-0/right-0` 的浮层箭头没有压到卡片（铺满后必压，改到圆点两侧）。
 
 ## 5. 待办（按优先级）
 
