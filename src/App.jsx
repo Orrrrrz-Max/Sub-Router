@@ -1,7 +1,6 @@
 import React, { lazy, Suspense } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import AuthGuard from "./components/AuthGuard";
-import NotificationBell from "./components/NotificationBell";
 import { useSite } from "./context/SiteContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { useTranslation } from "react-i18next";
@@ -137,8 +136,6 @@ function FullModeRoute({ children, requireApplication = false }) {
 
 function ThemedRoutes() {
   const { Home, Layout } = useTheme();
-  const { pathname } = useLocation();
-  const isConsole = pathname === "/dashboard";
 
   return (
     <Suspense fallback={<Loading />}>
@@ -214,9 +211,11 @@ function ThemedRoutes() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {/* Same rule as NodeStatusRail: the console owns its viewport, and a
-          floating ball in the bottom-right corner covers the composer. */}
-      {!isConsole && <NotificationBell />}
+      {/* The announcement ball (components/NotificationBell.jsx) is no longer
+          mounted anywhere: the owner asked for it to be hidden, since the
+          fixed bottom-right circle sits on top of the hero and the composer.
+          The component is kept as-is — re-mount {!isConsole && <NotificationBell />}
+          here (plus the import) if announcements need a floating entry again. */}
     </Suspense>
   );
 }
