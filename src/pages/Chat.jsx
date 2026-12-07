@@ -27,6 +27,7 @@ import {
   Loader2,
   Maximize2,
   MessageSquarePlus,
+  Package,
   Plus,
   Search,
   Square,
@@ -65,8 +66,9 @@ import '../styles/chat.css';
 const KeysView = React.lazy(() => import('./Tokens'));
 const TopupView = React.lazy(() => import('./Topup'));
 const PricingView = React.lazy(() => import('./Pricing'));
+const PackagesView = React.lazy(() => import('../components/PackageCarousel'));
 
-const RAIL_VIEWS = ['usage', 'keys', 'topup', 'invite', 'models'];
+const RAIL_VIEWS = ['usage', 'keys', 'topup', 'packages', 'invite', 'models'];
 
 /* ── Image mode ────────────────────────────────────────────────────────────
    The composer can drive either a chat model or an image model. Option
@@ -1612,6 +1614,11 @@ export default function Chat() {
               label: t('chat.topup'),
             },
             {
+              id: 'packages',
+              icon: Package,
+              label: t('nav.packages'),
+            },
+            {
               id: 'invite',
               icon: Users,
               label: t('chat.inviteEntry', { defaultValue: '邀请' }),
@@ -1802,6 +1809,15 @@ export default function Chat() {
                 })}
               >
                 <TopupView embedded />
+              </ConsolePanel>
+            )}
+
+            {view === 'packages' && (
+              <ConsolePanel
+                title={t('nav.packages')}
+                note={t('packages.subtitle')}
+              >
+                <PackagesView className="mb-0" />
               </ConsolePanel>
             )}
 

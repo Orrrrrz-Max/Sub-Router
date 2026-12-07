@@ -19,7 +19,6 @@ import {
 } from '../api';
 import { useCurrency } from '../context/SiteContext';
 import CountUp from '../components/bits/CountUp';
-import PackageCarousel from '../components/PackageCarousel';
 import toast from 'react-hot-toast';
 import CryptoTopupReconcileModal from '../components/CryptoTopupReconcileModal';
 import {
@@ -1066,10 +1065,9 @@ export default function Topup({ embedded = false }) {
         </div>
       )}
 
-      {/* Packages sit directly under the amount picker: same intent (pay us),
-          two shapes — pay-as-you-go credit or a fixed plan. Renders nothing
-          when the site has no package configured. */}
-      <PackageCarousel className="mb-6" showHeader onSubscribed={loadData} />
+      {/* Packages moved to the console rail (?view=packages): a top-up page
+          should stay about putting credit in, not sell plans next to the
+          amount picker. */}
 
       <CryptoTopupReconcileModal
         record={reconcileRecord}

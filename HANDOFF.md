@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 16:2x
+最后更新：2026-12-07 16:3x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://3062e59e.wetoken-my.pages.dev（2026-12-07 16:2x，充值页套餐换成定价页那套轮播界面；线上入口 `assets/index-BZf1g3XL.js`、`Topup-BMf6xEv2.js` 42,417 字节）。线上复验：1440 五卡 234/142 + 详情/规格表、390 单张大卡、控制台内嵌 285/173、`docW` 无溢出；点卡与箭头切换正常；280 元包弹窗余额不足且确认 disabled；`/packages` 仍 5 卡；en/de/ru 无溢出；console 0 error。上一版 https://71dcc171.wetoken-my.pages.dev（16:1x，充值页加极简套餐卡，已被替换）。
+- 最近一次部署：https://d804dc33.wetoken-my.pages.dev（2026-12-07 16:3x，套餐入口挪进控制台左栏 `?view=packages`，充值页恢复原样；线上入口 `assets/index-C0jZ-lSU.js`、`Chat-Bl0JfL7i.js`、`PackageCarousel-BPIgmWOy.js`）。线上复验：左栏 6 项、点「套餐」高亮且标题副标题正确、五卡 285/173、`scrollWidth` = `clientWidth` 1172、切卡到 ¥95.00、390 抽屉 6×255×33 + 单卡 358×160、en 下 Packages/Subscribe Now、`/topup` 无套餐、console 0 error。上一版 https://3062e59e.wetoken-my.pages.dev（16:2x，套餐塞在充值页，位置已被纠正）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -420,6 +420,7 @@
 
 
 ### 3.35 套餐区块换成原定价页的轮播界面（2026-12-07 16:2x）
+> 位置被 3.36 纠正：用户要的是「控制台左栏里加一个套餐界面」，不是塞在充值页。组件保留，挂载点从 `Topup` 移到 `Chat` 的左栏视图，`/topup` 恢复原样。本节保留组件适配（flex 分摊、箭头挪位、三个 props）的过程。
 **起因**：用户「用原先那个在模型广场定价的那个套餐界面啊，这个太简陋了……直接在充值下面加一个套餐界面，沿用我说的那个」——3.34 的极简卡被否，要的是定价页那套「渐变磁贴轮播 + 选中包的大号详情 + 规格表」。
 
 - 从 `071305a` 取回 `components/PackageCarousel.jsx`（574 行，原本给定价页写的），删掉 `components/PackagePlans.jsx`，`pages/Topup.jsx` 挂载点改为 `<PackageCarousel className="mb-6" showHeader onSubscribed={loadData} />`——位置不变，仍紧跟「在线充值」、在兑换码之上。
@@ -428,6 +429,16 @@
 - **左右箭头从卡片两侧移到圆点两侧**：卡片铺满容器后，`absolute left-0 / right-0` 的箭头会压在第一张、最后一张卡上。改成「‹ ···· ›」一条导航行，任何宽度都不遮挡。
 - 订阅逻辑、官方等价横幅（`RotatingEquiv` + `calcOfficialEquivList`）、余额判定（`trunc(price/usdRate*Q)` 比整数）、确认弹窗、「我的订阅」分页全部沿用组件原文，没有重写。
 - 验证：本地 + 线上各一轮，1440（5 卡 234/142、详情 ¥6.80、规格表两行、`docW` = 1440 无溢出）、390（只剩激活大卡 342×160 + 导航行）、控制台 `?view=topup` 内嵌（285/173）三种容器；点第 3 张卡详情切到 ¥48.00 / 30 天，右箭头切到「100元站内畅享包」；点 280 元包弹窗「余额 ¥68.00 / 余额不足」且确认 disabled；`/packages` 未受影响（5 卡）；en/de/ru 标题与副标题正常、无溢出；console 0 error、i18n 611/14。
+
+
+### 3.36 套餐入口挪进控制台左栏（2026-12-07 16:2x）
+**起因**：用户「我是说（放）在左边的栏里，加一个套餐界面」——3.35 把套餐塞进充值页是理解错了位置，要的是左栏导航里的一个独立界面。
+
+- `pages/Topup.jsx`：撤掉 `<PackageCarousel>` 与它的 import，`/topup` 回到只有余额卡 + 在线充值 + 兑换码（`pageH` 1244），原位置留注释说明入口已移到控制台。
+- `pages/Chat.jsx`：`RAIL_VIEWS` 加 `'packages'`；左栏菜单在「充值」之后插入 `{ id: 'packages', icon: Package, label: t('nav.packages') }`，顺序变成 用量信息 / API / 充值 / 套餐 / 邀请 / 模型广场；新增 `const PackagesView = React.lazy(() => import('../components/PackageCarousel'))`（不把 20KB 轮播塞进主 chunk，`PackageCarousel-*.js` 独立分包）与 `view === 'packages'` 的 `ConsolePanel`（`title={t('nav.packages')}`、`note={t('packages.subtitle')}`、`<PackagesView className="mb-0" />`）。
+- 面板标题与副标题复用既有 `nav.packages` / `packages.subtitle`（14 语言齐全，**没有新增 i18n 键**，审计仍 611/14）。控制台里 `showHeader` 保持 false（原生 sr-only h2），标题交给 `ConsolePanel`，避免两套标题叠在一起。
+- 切换沿用 `?view=` 机制：点菜单写 `?view=packages`、`setSearchParams(replace)`、不换路由，`BrandLayout` 仍按 `/dashboard` 隐藏站点外壳；直接访问 `/dashboard?view=packages` 也能落到同一界面；手机端点菜单会先关抽屉。
+- 验证：本地 + 线上各一轮。1440 左侧 6 项菜单顺序正确、点「套餐」后高亮 + 标题「套餐」+ 副标题、轮播 285/173 五卡、`chat-panel__body` 的 `scrollWidth` 等于 `clientWidth`（1172，无横向滚动）、点第 4 张卡详情切到 ¥95.00；390 抽屉里六项各 255×33、进界面后单张大卡 358×160、`docW` 390；en 下菜单是 Packages、副标题英文、CTA「Subscribe Now」；`/topup` 已无套餐区块；console 0 error、i18n 611/14。
 
 
 ## 4. 必须遵守的坑（都踩过）
@@ -485,6 +496,8 @@
 
 50. **部署完立刻复验会撞见一次 `Failed to load module script / MIME type`**。浏览器手里还是旧的 `index.html`，里头的 `assets/index-<旧 hash>.js` 已被这次上传替换掉，Pages 对不存在的路径回一个 `text/html` 的 404，于是模块加载报 MIME 错；刷新一次就没了，不是代码问题。判断方法：同一脚本隔一次跑不再出现、`document.body` 正文正常、`script[src]` 已是新 hash。
 51. **复制「成品界面」到窄容器，先算总宽再决定改哪里**。`PackageCarousel` 的卡宽是写死的 `w-60 / w-40`（5 张 940px），搬进 `max-w-4xl`（848px）就横向溢出，而它自己不报错、只是把页面撑出横向滚动条。这种「一排固定宽卡片」改成 `flex-[1.65]` + `flex-1` 让容器分配宽度，比一套套改像素值稳；改完要两件事一起查：`document.documentElement.scrollWidth` 等于视口宽，且 `absolute left-0/right-0` 的浮层箭头没有压到卡片（铺满后必压，改到圆点两侧）。
+52. **控制台新增一个界面 = 三处一起改，少一处就点不动**。`pages/Chat.jsx` 里一个 `?view=` 界面由 `RAIL_VIEWS`（白名单，不在里面 `view` 直接退回 chat）、左栏 `nav` 菜单数组（id/icon/label）、以及 `{view === '<id>' && <ConsolePanel>}` 渲染块三部分组成；漏改 `RAIL_VIEWS` 的表现是「点了菜单没反应、URL 也不带参数」，很容易误判成事件没绑上。整页型组件塞进来时给它 `embedded` 或 `className="mb-0"`，别让页面级 `mb-14` 在面板里留下半屏空白。
+53. **`npx wrangler pages deploy` 偶发 `auth token has expired … server could not be reached`**，是网络/代理问题而非登录失效（凭据没被改），原样重跑一次即可成功；不要急着重登把 token 弄丢。
 
 ## 5. 待办（按优先级）
 
