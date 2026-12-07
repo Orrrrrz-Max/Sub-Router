@@ -528,6 +528,15 @@
 - **未验**：wetoken 自己的 `/v1/responses` 带真实密钥的完整回合（手上没有 wetoken 令牌，登录要过 Turnstile）。中转侧另有一个纯模型行为问题：`gpt-6.2-sol`（`asiasouth.up.railway.app`）在这套工具声明下只回文字、不调 shell/`apply_patch`（同 prompt 在 mock 上游能出工具调用），说明链路没问题、是模型愿不愿意动手——真机上用带工具的模型（`gpt-5-codex` 一类）才有 Codex 的手感。
 - **另一条实测结论**：把 `WA_CODEX_BASE_URL` 直接指到境外中转时，Electron 里跑出来的回合会长时间没有任何 `item/*` 事件（同步 `fetch` 走系统代理 2 秒就回包，codex 直连不走代理由此挂住）。所以**别用 `WA_CODEX_BASE_URL` 直连境外地址做验收**，要么用 `WA_UPSTREAM` 让本地反代带着代理去连，要么用 mock。
 
+### 3.43 按 Codex 协议“抄全”界面（2026-12-08 03:0x）
+**起因**：用户「就是全部沿用 codex 的设计，比如 ui 和设置之类的全部，不需要你加自己的创意，但是一定要抄全」。
+
+- **没去解包官方包**：官方 Windows 端现在只发 MSIX（ChatGPT 桌面应用，Codex 是其中一个模式），`developers.openai.com` 与商店链接生成器对本出口都 403，本机也只装了 CLI。所以改用**协议表当尺子**——`codex app-server generate-json-schema` 里 `ThreadItem` 的 19 个判别值就是官方时间线要渲染的全部节点：`userMessage / agentMessage / reasoning / commandExecution / fileChange / plan / webSearch / mcpToolCall / dynamicToolCall / collabAgentToolCall / subAgentActivity / functionCallOutput / hookPrompt / imageView / imageGeneration / contextCompaction / enteredReviewMode / exitedReviewMode / sleep`。改之前只覆盖 8 个。
+- **本批已补**：上面全部 19 种的渲染分支（工具行统一 `ToolLine`，可展开参数与输出）；`turn/diff/updated` 的回合级聚合 diff 面板（`+/-` 统计 + 逐行着色）；运行中回车 = 插话（`turn/steer`，带 `expectedTurnId` 做乐观并发检查），不再只能停。
+- **看图要协议**：`imageView` / `imageGeneration` 只给本地 `path`，renderer 读不了 file://。main 里 `protocol.registerSchemesAsPrivileged` + `protocol.handle('wetoken-file')`，只放行工作区、`CODEX_HOME`、临时目录与 userData，其余 403。
+- **还没抄的部分**（协议里都有，界面还没做）：`thread/section/*`（左栏项目分组）、`thread/shellCommand`（内置终端）、`fuzzyFileSearch`（文件快速打开/预览）、`thread/revert`（回滚到某回合）、`thread/search`、归档；设置页也还没按 `config/*` 全量展开。
+- **外观细节别猜**：用户要“抄全”，但结构可以照协议，像素级只能照截图。当前这版的用户消息是右对齐气泡（更像 ChatGPT 网页），官方 Codex 是左对齐；时间线也没有内容区最大宽度。**没有官方截图就不该继续凭感觉调**。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
