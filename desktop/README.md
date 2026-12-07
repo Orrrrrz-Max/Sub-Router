@@ -48,3 +48,12 @@ WA_UPSTREAM=https://api.example.com "wetoken agent.exe"
 - 会话、主题、登录态都在 `%APPDATA%\wetoken agent`；删掉这个目录等于恢复出厂。
 - `F12` / `Ctrl+Shift+I` 开发者工具，`F5` / `Ctrl+R` 刷新，`Ctrl+Shift+R` 忽略缓存刷新。
 - 站外链接（文档、支付、邮箱）一律交给系统浏览器打开，窗口内只允许本地 origin。
+
+## 如果双击后窗口一闪就没了
+
+这是显卡驱动/远程桌面下 Chromium 的 GPU 进程崩了（日志里是 `GPU process isn't usable`）。给快捷方式的目标加两个参数即可改用软件渲染：
+
+```
+"…\wetoken agent.exe" --disable-gpu --in-process-gpu
+```
+
