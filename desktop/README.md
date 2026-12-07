@@ -21,11 +21,13 @@ npm run desktop:build -- --shortcut   # 顺便在桌面建快捷方式
 
 ## 换后端
 
-默认代理到 `https://wetoken.lol`。改 `WA_UPSTREAM` 即可指向自建实例：
+默认代理到 `https://ai.orbitlink.me`（和网页版 `functions/` 走同一个入口）。改 `WA_UPSTREAM` 即可指向自建实例：
 
 ```bash
 WA_UPSTREAM=https://api.example.com "wetoken agent.exe"
 ```
+
+上游会按路径补不同的站点域名头：`/api/dist/*` 用 `wetoken.lol`，其余（登录、用户、令牌、`/v1`）用 `www.wetoken.lol`。给错头值后端会回 403「该接口不能通过当前站点域名访问」，登录就永远失败——这是曾经踩过的坑。
 
 ## 网络
 

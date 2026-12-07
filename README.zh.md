@@ -75,13 +75,16 @@ npx wrangler pages deploy dist --project-name wetoken-my --branch main
 部署前必须知道的三件事：
 
 1. **`functions/` 是 API 代理，不能丢**。`functions/api/[[path]].js` 与 `functions/v1/[[path]].js`
-   把请求转发到 `https://ai.orbitlink.me`，并补上 `X-Forwarded-Host: wetoken.lol`
-   —— 后端靠这个头识别站点。`npm run build` 会自动把 `functions/` 复制进 `dist/`，所以
-   **不要跳过 build 直接部署旧 dist**。
+   把请求转发到 `https://ai.orbitlink.me`，并补上站点域名头 —— 后端靠这个头识别站点。
+   **两个头值不一样**：`/api/dist/*`（站点信息、模型、定价）要 `wetoken.lol`，其余
+   （登录、用户、令牌、`/v1`）要 `www.wetoken.lol`。头值给错，登录会返回
+   403「该接口不能通过当前站点域名访问」。`npm run build` 会自动把 `functions/`
+   复制进 `dist/`，所以**不要跳过 build 直接部署旧 dist**。
 2. **`VITE_FORCE_THEME=bai` 用来覆盖后端主题**。该后端 `theme_template` 仍是 `market`，
    不设这个变量，部署上去显示的是 market 主题。想改回由后端控制，去掉变量重新构建即可。
-3. **中国大陆访问会被后端拦截**（`dist_site_mainland_china_access_block_enabled: true`），
-   这是后端配置，与本前端无关。需要放行请在后台关闭该开关。
+3. **中国大陆不再被拦**。后端仍会返回 `mainland_china_access_block_enabled: true`，
+   但它只是个前端展示开关（接口本身不拦 CN），源码里那个拦截页已经删掉了，
+   现在没有 `VITE_ALLOW_MAINLAND` 需要记。代理同时会剥掉 `CF-IPCountry` 等地理头。
 > 字体：`public/fonts/dm-sans-*.woff2`、`public/fonts/instrument-serif-400.woff2`（均为 OFL 授权，可商用）。
 
 ### 工作原理

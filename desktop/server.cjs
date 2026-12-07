@@ -19,9 +19,18 @@ const path = require('node:path');
 
 // WA_UPSTREAM lets a self-hosted backend (or a test double) stand in for the
 // public site without rebuilding the shell.
-const UPSTREAM = new URL(process.env.WA_UPSTREAM || 'https://wetoken.lol');
+const UPSTREAM = new URL(process.env.WA_UPSTREAM || 'https://ai.orbitlink.me');
 const UPSTREAM_HTTP = UPSTREAM.protocol === 'http:';
 const UPSTREAM_PORT = Number(UPSTREAM.port) || (UPSTREAM_HTTP ? 80 : 443);
+// The backend decides which site a request belongs to from the forwarded site
+// domain, and the two families expect different answers: /api/dist/* wants the
+// distributor domain, everything else (login, user, tokens, /v1) wants the main
+// site. Mismatch it and the reply is 403 "该接口不能通过当前站点域名访问" — which
+// is exactly what happened while both used wetoken.lol.
+const DIST_SITE_HOST = 'wetoken.lol';
+const MAIN_SITE_HOST = 'www.wetoken.lol';
+const siteHostFor = (url) =>
+  String(url || '').startsWith('/api/dist/') ? DIST_SITE_HOST : MAIN_SITE_HOST;
 const PROXY_PREFIXES = ['/api/', '/v1/'];
 // The app's own assets are content-hashed, so they can be cached hard.
 const IMMUTABLE_PREFIX = '/assets/';
@@ -66,6 +75,16 @@ const HOP_BY_HOP = new Set([
   'upgrade',
 ]);
 
+/** Country/geolocation headers the upstream would read as "this is a CN IP". */
+const GEO_HEADERS = new Set([
+  'cf-ipcountry',
+  'cf-connecting-ip',
+  'x-forwarded-for',
+  'x-real-ip',
+  'true-client-ip',
+  'forwarded',
+]);
+
 /** Strip the bits of a Set-Cookie that can't survive a 127.0.0.1 origin. */
 function cleanCookie(cookie) {
   return cookie
@@ -78,7 +97,7 @@ function cleanCookie(cookie) {
 
 /** Upstream absolute URLs become local ones so redirects stay in the shell. */
 function toLocal(value, port) {
-  const hosts = [UPSTREAM.host, `www.${UPSTREAM.host}`, 'wetoken.lol', 'www.wetoken.lol']
+  const hosts = [UPSTREAM.host, `www.${UPSTREAM.host}`, 'ai.orbitlink.me', 'wetoken.lol', 'www.wetoken.lol']
     .map((host) => host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('|');
   return String(value).replace(new RegExp(`https?://(?:${hosts})`, 'gi'), `http://127.0.0.1:${port}`);
@@ -101,6 +120,10 @@ function proxy(req, res, port, agent) {
     if (HOP_BY_HOP.has(lower)) continue;
     // Let the upstream see its own host; drop the dataless ones entirely.
     if (lower === 'host' || lower === 'origin' || lower === 'referer') continue;
+    // Geo hints would tag the shell's traffic with the local network's country.
+    // The app no longer gates on that, but keeping the header set clean means a
+    // future backend rule can't turn this into a second block screen.
+    if (GEO_HEADERS.has(lower)) continue;
     // Ask for identity encoding: the body is streamed straight through SSE and
     // we don't want to inflate gzip on the way.
     if (lower === 'accept-encoding') continue;
@@ -108,6 +131,11 @@ function proxy(req, res, port, agent) {
   }
   headers.host = UPSTREAM.host;
   headers['accept-encoding'] = 'identity';
+  // Tell the backend which site this shell is acting for (see siteHostFor).
+  const siteHost = siteHostFor(req.url);
+  headers['x-forwarded-host'] = siteHost;
+  headers['x-original-host'] = siteHost;
+  headers['x-forwarded-proto'] = 'https';
 
   const upstream = (UPSTREAM_HTTP ? http : https).request(
     {
