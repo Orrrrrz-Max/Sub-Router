@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 15:5x
+最后更新：2026-12-07 16:1x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://9f7a5d6d.wetoken-my.pages.dev（2026-12-07 15:5x，下掉公告浮球；线上入口 `assets/index-DQNfQakD.js`）。线上复验：`/`、`/pricing`、`/docs` 无公告球、无红点、console 0 error。上一版 https://9c8692c4.wetoken-my.pages.dev（15:4x，控制台返回首页）。
+- 最近一次部署：https://71dcc171.wetoken-my.pages.dev（2026-12-07 16:1x，充值页加套餐区块；线上入口 `assets/index-DqerUEqN.js`、`Topup-Dm1vun6c.js`）。线上复验：`/topup` 与 `?view=topup` 都出现套餐区块（5 卡、3+2）、排在在线充值之下、280 元包弹窗余额不足且确认 disabled、console 0 error。上一版 https://9f7a5d6d.wetoken-my.pages.dev（15:5x，下掉公告浮球）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -406,6 +406,16 @@
 - 那个东西是 `components/NotificationBell.jsx`：`fixed bottom-6 right-6 z-40` 的 56px 品牌色圆球 + 红底未读数（当时是 2 条，`/api/dist/site/info` 的 `notifications` 2026-09-21 起就有内容），点击弹公告列表。它是**全站唯一**的公告入口。
 - 处理：`App.jsx` 摘掉 `{!isConsole && <NotificationBell />}` 与 import，顺带清掉因此不再使用的 `useLocation` / `pathname` / `isConsole`（`isConsole` 原先只服务于这个条件）。组件文件保留，`App.jsx` 在原地留了注释说明如何恢复（把 import 和那一行加回去即可）。按用户「隐藏」的字面执行全站下掉，不做「只在首页隐藏」——同一个球在定价页/文档页同样压内容，只藏首页会变成「换个页面又冒出来」。
 - 验证：`/`、`/pricing`、`/docs` × 1440/390 均无 `button[aria-label*=公告]`、无红点、正文不含「公告通知」，`button.fixed` 计数 0；本地 + 线上 console 0 error。右边缘那条竖排「查看节点状态」是 `NodeStatusRail`（另一个组件），未动。
+
+### 3.34 充值页在线充值下方加套餐（2026-12-07 16:1x）
+**起因**：用户「在充值页面加入套餐吧，可以就放在在线充值的下面」——充值和买套餐都是「付钱」这一件事，不该分散在两个页面。
+
+- 新增 `components/PackagePlans.jsx`（约 230 行，自带 `getSitePackages` 拉取 + 订阅确认弹窗 + `subscribePackage`），在 `pages/Topup.jsx` 里紧跟「在线充值」那张 glass 卡之后挂载：`<PackagePlans className="mb-6" onSubscribed={loadData} />`，排在兑换码之前。`onSubscribed` 让宿主刷新自己的余额（`refreshUser()` 只更新全局 auth 快照，页面顶部的余额卡读的是 `usage`）。
+- 为什么不复用 `/packages` 或已删除的 `PackageCarousel`：`Packages.jsx` 把「我的订阅分页 + 官方等价横幅 + 整页 hero」全焊在页面里，`PackageCarousel`（`071305a` 里可找回）是给首页奶白色调做的横向轮播。这里要的是「另一种付款方式」，所以只保留 名称 / 描述(1–2 行) / 价格+划线原价 / 时长 / 额度 / 全部模型可用 / 订阅按钮 六件，其余全部砍掉。文案全部复用既有 `packages.*` 键，**没有新增 i18n 键**（审计仍 611/14）。
+- 布局：外层 glass 卡（与在线充值、兑换码同款），内部 `grid gap-3 sm:grid-cols-2 xl:grid-cols-3`，5 个套餐排成 3+2；卡片 `rounded-xl` + `border-page-divider` + `--page-card-bg`，`p-3.5 sm:p-4`，手机单列、描述 `line-clamp-1`（`sm:line-clamp-2`）。三列是按「控制台内嵌宽 1128 / 独立页 848」两种容器折中的结果：两列在控制台里卡片会被拉到 430px 太散，三列在 848px 下每张 275px 仍然装得下 ¥280.00 + 按钮。
+- 余额判定沿用 `/packages` 的口径（`trunc(price/usdRate*Q)` 与 `user.quota` 比整数），保证换显示币种不影响能否购买；余额不足时「确认」disabled 并给红条提示。
+- 无套餐（或接口挂掉）时组件直接 `return null`，充值页不会多出一张空卡；控制台 `?view=topup` 内嵌视图同步出现该区块。
+- 验证：1440 / 390、独立 `/topup` 与控制台内嵌各一轮——区块排在「在线充值」之下（1440：在线充值 h2 y=506，套餐 y=922）、5 张卡、无横向溢出、点 280 元包弹窗显示「余额 ¥68.00 / 余额不足」且确认按钮 disabled、console 0 error、i18n 611/14。
 
 
 ## 4. 必须遵守的坑（都踩过）

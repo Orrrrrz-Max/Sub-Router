@@ -19,6 +19,7 @@ import {
 } from '../api';
 import { useCurrency } from '../context/SiteContext';
 import CountUp from '../components/bits/CountUp';
+import PackagePlans from '../components/PackagePlans';
 import toast from 'react-hot-toast';
 import CryptoTopupReconcileModal from '../components/CryptoTopupReconcileModal';
 import {
@@ -1064,6 +1065,11 @@ export default function Topup({ embedded = false }) {
           )}
         </div>
       )}
+
+      {/* Packages sit directly under the amount picker: same intent (pay us),
+          two shapes — pay-as-you-go credit or a fixed plan. Renders nothing
+          when the site has no package configured. */}
+      <PackagePlans className="mb-6" onSubscribed={loadData} />
 
       <CryptoTopupReconcileModal
         record={reconcileRecord}
