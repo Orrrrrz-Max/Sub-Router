@@ -103,6 +103,8 @@ class CodexBridge extends EventEmitter {
     this.lastError = '';
     this.sandboxState = 'unknown';
     this.sandboxSetupTried = false;
+    this.sandboxSetupWaiter = null;
+    this.sandboxSetupError = '';
   }
 
   /* ── settings ─────────────────────────────────────────────────────────── */
@@ -165,6 +167,11 @@ class CodexBridge extends EventEmitter {
     if (settings.cwd) {
       lines.push('', `[projects.${lit(settings.cwd)}]`, 'trust_level = "trusted"');
     }
+    // Codex persists this itself once the Windows sandbox is provisioned. It has
+    // to survive a rewrite: without it `windowsSandbox/readiness` answers
+    // `notConfigured` even on a provisioned machine, `workspace-write` silently
+    // degrades to read-only, and we would downgrade to no isolation for nothing.
+    lines.push('', '[windows]', 'sandbox = "unelevated"');
     fs.writeFileSync(path.join(this.home, 'config.toml'), lines.join('\n') + '\n', 'utf8');
   }
 
@@ -344,8 +351,20 @@ class CodexBridge extends EventEmitter {
     }
 
     if (msg.method) {
+      if (msg.method === 'windowsSandbox/setupCompleted') {
+        const params = msg.params || {};
+        this.sandboxSetupError = params.success ? '' : String(params.error || '未知原因');
+        const waiter = this.sandboxSetupWaiter;
+        this.sandboxSetupWaiter = null;
+        if (waiter) waiter();
+      }
       if (this.verbose && !/delta$/.test(msg.method)) {
         this.log('event', msg.method);
+      }
+      // Warnings and errors are the only notifications whose payload explains a
+      // stuck turn, so keep them in the log even when it is otherwise quiet.
+      if (msg.method === 'warning' || /error/i.test(msg.method)) {
+        this.log(msg.method, JSON.stringify(msg.params || {}).slice(0, 500));
       }
       this.emit('event', { type: 'notification', method: msg.method, params: msg.params || {} });
     }
@@ -430,15 +449,32 @@ class CodexBridge extends EventEmitter {
       return this.sandboxState;
     }
     await this.probeSandbox();
-    if (this.sandboxState === 'ready' || this.sandboxSetupTried) return this.sandboxState;
+    if (this.sandboxState === 'ready') return this.sandboxState;
 
-    this.sandboxSetupTried = true;
-    try {
-      await this.rpc('windowsSandbox/setupStart', { mode: 'unelevated' }, 15000);
-      await new Promise((resolve) => setTimeout(resolve, 4000));
+    if (!this.sandboxSetupTried) {
+      this.sandboxSetupTried = true;
+      try {
+        // `setupStart` only acknowledges the request; the real outcome arrives as
+        // a `windowsSandbox/setupCompleted` notification. Waiting for it beats a
+        // fixed sleep, which reported "not configured" on a merely slow setup.
+        const done = new Promise((resolve) => {
+          this.sandboxSetupWaiter = resolve;
+        });
+        await this.rpc('windowsSandbox/setupStart', { mode: 'unelevated' }, 20000);
+        await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 20000))]);
+      } catch (error) {
+        this.log('sandbox setup failed', String(error && error.message));
+      } finally {
+        this.sandboxSetupWaiter = null;
+      }
+    }
+
+    for (let attempt = 0; attempt < 3 && this.sandboxState !== 'ready'; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
       await this.probeSandbox();
-    } catch (error) {
-      this.log('sandbox setup failed', String(error && error.message));
+    }
+    if (this.sandboxState !== 'ready' && this.sandboxSetupError) {
+      this.log('sandbox setup error', this.sandboxSetupError);
     }
     return this.sandboxState;
   }
@@ -489,6 +525,10 @@ class CodexBridge extends EventEmitter {
 
   async startThread({ cwd, model, effort, approvalPolicy, sandbox }) {
     const settings = this.readSettings();
+    // The sandbox verdict only exists once the engine is up, so ask for it after
+    // `ensure()` — otherwise a cold start reports "unknown" and downgrades a
+    // perfectly provisioned workspace before Codex ever probed it.
+    await this.ensure();
     const result = await this.call('thread/start', {
       cwd: cwd || settings.cwd,
       model: model || settings.model,

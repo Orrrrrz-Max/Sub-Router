@@ -18,7 +18,7 @@
 - 每次保存设置都会重写那份 `config.toml`：`wire_api` 只能是 `"responses"`（0.17x 起不再支持 `"chat"`），并且必须带 `requires_openai_auth = false`，否则 Codex 会要求 ChatGPT 登录；
 - 模型接口默认指向本地转发 `${origin}/v1`，因此密钥、站点域名头、系统代理都由已有的 `server.cjs` 统一处理。
 
-**Windows 沙箱**：`workspace-write` 由 Codex 自己的 Windows 沙箱执行，需要先初始化一次（低权限令牌 + ACL）。没初始化时 Codex 会把工作区当成只读，`apply_patch` 一律被拒，模型还会回一句「当前工作区是只读的」——看着像我们的 bug。应用启动后会 `windowsSandbox/readiness` 探一次、再试一次非提权初始化；仍不可用就把 `workspace-write` 降级成 `danger-full-access` 并发一条提示（命令不再逐条确认，想更保守就在设置里把审批策略改成「每一处都询问」）。
+**Windows 沙箱**：`workspace-write` 由 Codex 自己的 Windows 沙箱执行，需要先初始化一次（低权限令牌 + ACL）。没初始化时 Codex 会把工作区当成只读，`apply_patch` 一律被拒，模型还会回一句「当前工作区是只读的」——看着像我们的 bug。生成的 `config.toml` 因此固定写入 `[windows] sandbox = "unelevated"`（Codex 也会往同一份文件里持久化这段，谁整份重写谁就得带上它）。应用启动后会 `windowsSandbox/readiness` 探一次，必要时发 `setupStart{unelevated}` 并等 `windowsSandbox/setupCompleted` 的真实结果再复探；确实不可用时才把 `workspace-write` 降级成 `danger-full-access` 并发一条提示（命令不再逐条确认，想更保守就在设置里把审批策略改成「每一处都询问」）。
 
 引擎路径的兜底顺序：`WA_CODEX_EXE` → 包内 `resources/codex` → 仓库 `node_modules`（开发）→ 用户自己装的 Codex（`%LOCALAPPDATA%\OpenAI\Codex\bin\*`）。
 

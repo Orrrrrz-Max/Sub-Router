@@ -523,8 +523,10 @@
 - **界面**：`src/pages/CodexApp.jsx` + `src/components/codex/*` + `src/styles/codex.css`（`cx-` 前缀）。左栏线程（按今天的/更早分组）、顶部工作区与模型、时间线渲染命令卡片（实时输出 + exit 码）、文件改动卡片（+/- 与逐行 diff）、思考折叠、审批条、底部 token 用量；设置弹层含工作区、模型、强度、审批策略、沙箱、接口地址、密钥（可「从账号读取」= `/api/dist/token/list` 取首个启用令牌）。
 - **桌面壳默认路由改成 `/codex`**；`/agent`（纯对话版）保留可访问，但不再作为入口。网页版打开 `/codex` 只显示「Codex 引擎只在桌面版里运行」。
 - **验证**（真机、真模型、真中转）：`codex exec` + mock `/v1/responses` 确认 provider 配置与事件格式；应用内跑真回合——审批条出现→允许→shell 建 `hello.txt`→输出 `hi`、exit 0、agent 收尾；用量 19395 in / 135 out 正常；关掉重开点历史会话可恢复命令卡片；经本地反代（`WA_UPSTREAM` 指 mock）走 `/v1/responses` 也能流式回包。
-- **Windows 沙箱这一坑**：`workspace-write` 要靠 Codex 自己的 Windows 沙箱，`windowsSandbox/readiness` 为 `notConfigured` 时它把工作区当只读，`apply_patch` 全被拒、模型回「当前工作区是只读的」。启动后探一次 + 试一次 `windowsSandbox/setupStart{mode:'unelevated'}`（这台机器仍是 `notConfigured`），随后**降级为 `danger-full-access`** 并给橙色提示条。降级后 patch 正常（`notes.txt` 的 beta → BETA，出现 fileChange 卡片 `+1/−1`）。
-- **未验**：wetoken 自己的 `/v1/responses` 带真实密钥的完整回合（手上没有 wetoken 令牌，登录要过 Turnstile）；模型是否具备工具调用能力（chat 类模型可能只会写文字、不调 shell/apply_patch）。
+- **Windows 沙箱这一坑（02:4x 已修）**：`workspace-write` 要靠 Codex 自己的 Windows 沙箱，`windowsSandbox/readiness` 为 `notConfigured` 时它把工作区当只读，`apply_patch` 全被拒、模型回「当前工作区是只读的」。**根因不是机器没配好**：Codex 会把 `[windows] sandbox = "unelevated"` 持久化进 `config.toml`，而桥每次启动都整份重写 `config.toml`、把这段冲掉，于是 readiness 永远 `notConfigured`、程序永远降级成 `danger-full-access` 并挂橙色提示条。修法：① 生成的 `config.toml` 固定带上 `[windows] sandbox = "unelevated"`；② `setupStart` 只回 `{started:true}`，真实结果走 `windowsSandbox/setupCompleted` 通知（含 `success`/`error`），等它再探、最多再试 3 次，别用固定 sleep；③ `startThread` 先 `await ensure()` 再取沙箱判定，否则冷启动那一次读到 `unknown` 就直接降级（`notice` 在 `spawn` 之前就发出去了）。
+- **修复后实测**：`sandbox ready`，真回合在 `workspace-write` 下建出 `notes.md` 并 cat 回读（exit 0），无提示条。
+- **未验**：wetoken 自己的 `/v1/responses` 带真实密钥的完整回合（手上没有 wetoken 令牌，登录要过 Turnstile）。中转侧另有一个纯模型行为问题：`gpt-6.2-sol`（`asiasouth.up.railway.app`）在这套工具声明下只回文字、不调 shell/`apply_patch`（同 prompt 在 mock 上游能出工具调用），说明链路没问题、是模型愿不愿意动手——真机上用带工具的模型（`gpt-5-codex` 一类）才有 Codex 的手感。
+- **另一条实测结论**：把 `WA_CODEX_BASE_URL` 直接指到境外中转时，Electron 里跑出来的回合会长时间没有任何 `item/*` 事件（同步 `fetch` 走系统代理 2 秒就回包，codex 直连不走代理由此挂住）。所以**别用 `WA_CODEX_BASE_URL` 直连境外地址做验收**，要么用 `WA_UPSTREAM` 让本地反代带着代理去连，要么用 mock。
 
 ## 4. 必须遵守的坑（都踩过）
 
@@ -661,3 +663,5 @@
 - 不要在转场回调里用 rAF 轮询。
 - 不要把用户 API key、上游地址或后台凭据写进代码、日志或本文件。
 86. **`workspace-write` 在 Windows 上不是「默认就能写」**：它依赖 Codex 自建的 Windows 沙箱（`windowsSandbox/readiness`，需一次初始化、要低权限令牌）。`notConfigured` 时 Codex 把工作区当只读，`apply_patch` 全部被拒，模型会回「当前工作区是只读的，无法修改」——这句是模型的结论，不是错误码，极容易被误读成权限配置写错。判据是 readiness 状态，不是 `sandbox_mode`。降级到 `danger-full-access` 才能改文件，但那样命令就不再逐条请示了，必须同时在界面上说清楚。
+87. **自己生成的 `config.toml` 会反过来伪造 readiness**：Codex 把 `[windows] sandbox = "unelevated"` 写进同一份 `config.toml`，谁整份重写谁就把这段弄丢，之后 `windowsSandbox/readiness` 稳定返回 `notConfigured`，看起来像“这台机器不支持沙箱”。排查顺序：先 `codex app-server` 手跑一次 readiness（`{"status":"ready"}` 就说明配置在作怪），再看自己写的模板里有没有 `[windows]`。另：`setupStart` 的返回值只有 `{started:true}`，`success`/`error` 在 `windowsSandbox/setupCompleted` 通知里，别用固定 `sleep` 猜。
+88. **冷启动那一刻取沙箱判定会读到 `unknown`**：`startThread` 里先算 `effectiveSandbox()` 再 `call()`（而 `call()` 才触发 `ensure()`）就等于在引擎没起来前下结论，于是每次开新会话都误报一次「已改用不隔离执行」。判定必须在 `ensure()` 之后取，或者让 notice 只在状态确实为 `notConfigured`/`updateRequired` 时发。
