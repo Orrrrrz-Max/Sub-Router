@@ -18,6 +18,7 @@ import {
   FilePenLine,
   Search,
   Sparkles,
+  Clock,
 } from 'lucide-react';
 import MarkdownLite from '../components/agentapp/MarkdownLite';
 import CodexComposer from '../components/codex/CodexComposer';
@@ -203,6 +204,52 @@ function UnknownBlock({ item }) {
   );
 }
 
+/** 通用工具行：除了命令与文件改动，Codex 其余工具调用都长这样。 */
+function ToolLine({ item, icon, label, detail, status, children }) {
+  const [open, setOpen] = useState(false);
+  const failed = status === 'failed' || status === 'error' || item.success === false;
+  return (
+    <div className={cx('cx-tool', 'is-plain', failed && 'is-failed')}>
+      <button type="button" className="cx-tool__head" onClick={() => setOpen((v) => !v)}>
+        {icon || <Terminal size={14} />}
+        <span className="cx-tool__files">{label}</span>
+        {detail && <span className="cx-tool__meta">{detail}</span>}
+        <span className="cx-chip">{failed ? '失败' : status === 'running' || status === 'inProgress' ? '进行中' : '完成'}</span>
+        {children && (open ? <ChevronDown size={13} className="cx-tool__caret is-open" /> : <ChevronRight size={13} className="cx-tool__caret" />)}
+      </button>
+      {children && open && <div className="cx-tool__body">{children}</div>}
+    </div>
+  );
+}
+
+/** 上下文压缩、审阅模式切换这类“不是消息也不是工具”的节点。 */
+function DividerBlock({ text, tone }) {
+  return (
+    <div className={cx('cx-divider', tone && `is-${tone}`)}>
+      <span className="cx-divider__line" />
+      <span className="cx-divider__text">{text}</span>
+      <span className="cx-divider__line" />
+    </div>
+  );
+}
+
+function ImageBlock({ src, caption, pending }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <figure className="cx-image">
+      {src && !broken ? (
+        <img src={src} alt={caption || ''} onError={() => setBroken(true)} />
+      ) : (
+        <div className="cx-image__missing">{pending ? '图片生成中…' : caption || '图片不可用'}</div>
+      )}
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+  );
+}
+
+/** 把本地路径变成 renderer 能加载的 URL（走 main 注册的自定义协议）。 */
+const fileUrl = (p) => (p ? `wetoken-file://local/${String(p).replace(/\\/g, '/').replace(/^\/+/, '')}` : '');
+
 function Item({ item, live }) {
   switch (item.type) {
     case 'userMessage': {
@@ -226,26 +273,138 @@ function Item({ item, live }) {
       return <CommandBlock item={item} />;
     case 'fileChange':
       return <ChangeBlock item={item} />;
-    case 'mcpToolCall':
-      return (
-        <div className="cx-tool is-mcp">
-          <div className="cx-tool__head cx-tool__head--static">
-            <Terminal size={14} />
-            <span className="cx-tool__files">
-              {item.server ? `${item.server} · ` : ''}
-              {item.tool}
-            </span>
-            <span className="cx-chip">{item.status === 'failed' ? '失败' : '完成'}</span>
-          </div>
-        </div>
-      );
-    case 'webSearch':
-      return <SearchBlock item={item} />;
     case 'plan':
       return <PlanBlock item={item} />;
+    case 'webSearch':
+      return <SearchBlock item={item} />;
+    case 'mcpToolCall':
+      return (
+        <ToolLine
+          item={item}
+          label={`${item.server ? `${item.server} · ` : ''}${item.tool || 'MCP'}`}
+          detail={item.durationMs ? `${(item.durationMs / 1000).toFixed(1)}s` : ''}
+          status={item.status}
+        >
+          {item.arguments && <pre className="cx-pre">{JSON.stringify(item.arguments, null, 2)}</pre>}
+          {item.error && <pre className="cx-pre is-error">{String(item.error)}</pre>}
+          {item.result !== undefined && <pre className="cx-pre">{JSON.stringify(item.result, null, 2)}</pre>}
+        </ToolLine>
+      );
+    case 'dynamicToolCall':
+      return (
+        <ToolLine
+          item={item}
+          label={`${item.namespace ? `${item.namespace}.` : ''}${item.tool || 'tool'}`}
+          detail={item.durationMs ? `${(item.durationMs / 1000).toFixed(1)}s` : ''}
+          status={item.success === false ? 'failed' : item.status}
+        >
+          {item.arguments && <pre className="cx-pre">{JSON.stringify(item.arguments, null, 2)}</pre>}
+        </ToolLine>
+      );
+    case 'collabAgentToolCall':
+      return (
+        <ToolLine
+          item={item}
+          label={`协作 · ${item.tool || 'agent'}`}
+          detail={item.model || ''}
+          status={item.status}
+        >
+          {item.prompt && <pre className="cx-pre">{item.prompt}</pre>}
+        </ToolLine>
+      );
+    case 'subAgentActivity':
+      return (
+        <ToolLine item={item} label={`子任务 · ${item.agentPath || item.kind || 'agent'}`} detail={item.model || ''} status="completed" />
+      );
+    case 'functionCallOutput':
+      return (
+        <ToolLine item={item} label={`${item.namespace ? `${item.namespace}.` : ''}${item.name || '输出'}`} status="completed">
+          <pre className="cx-pre">{typeof item.output === 'string' ? item.output : JSON.stringify(item.output, null, 2)}</pre>
+        </ToolLine>
+      );
+    case 'hookPrompt':
+      return (
+        <ToolLine item={item} label="钩子" status="completed">
+          {(item.fragments || []).map((fragment, index) => (
+            <pre className="cx-pre" key={index}>{typeof fragment === 'string' ? fragment : JSON.stringify(fragment, null, 2)}</pre>
+          ))}
+        </ToolLine>
+      );
+    case 'imageView':
+      return <ImageBlock src={fileUrl(item.path)} caption={item.path} />;
+    case 'imageGeneration':
+      return (
+        <ImageBlock
+          src={fileUrl(item.savedPath)}
+          caption={item.revisedPrompt || item.failure || ''}
+          pending={!item.savedPath && !item.failure}
+        />
+      );
+    case 'contextCompaction':
+      return <DividerBlock text="上下文已压缩" />;
+    case 'enteredReviewMode':
+      return <DividerBlock text={`进入审阅${item.review ? `：${item.review}` : ''}`} tone="review" />;
+    case 'exitedReviewMode':
+      return <DividerBlock text={`结束审阅${item.review ? `：${item.review}` : ''}`} tone="review" />;
+    case 'sleep':
+      return (
+        <ToolLine
+          item={item}
+          icon={<Clock size={14} />}
+          label="等待"
+          detail={item.durationMs ? `${Math.round(item.durationMs / 1000)}s` : ''}
+          status="completed"
+        />
+      );
     default:
       return <UnknownBlock item={item} />;
   }
+}
+
+/** 回合级的聚合 diff（`turn/diff/updated`），Codex 在改完一堆文件后给的总账。 */
+function TurnDiffPanel({ diff }) {
+  const [open, setOpen] = useState(false);
+  if (!diff) return null;
+  const lines = diff.split('\n');
+  let add = 0;
+  let del = 0;
+  for (const line of lines) {
+    if (line.startsWith('+') && !line.startsWith('+++')) add += 1;
+    else if (line.startsWith('-') && !line.startsWith('---')) del += 1;
+  }
+  return (
+    <div className="cx-diffbar">
+      <button type="button" className="cx-diffbar__head" onClick={() => setOpen((v) => !v)}>
+        <FilePenLine size={14} />
+        <span>本轮改动</span>
+        <b className="cx-plus">+{add}</b>
+        <b className="cx-minus">−{del}</b>
+        {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+      </button>
+      {open && (
+        <pre className="cx-diff__body cx-diffbar__body">
+          {lines.map((line, index) => (
+            <div
+              key={index}
+              className={
+                line.startsWith('+++') || line.startsWith('---')
+                  ? 'cx-diff__line is-file'
+                  : line.startsWith('+')
+                    ? 'cx-diff__line is-add'
+                    : line.startsWith('-')
+                      ? 'cx-diff__line is-del'
+                      : line.startsWith('@@')
+                        ? 'cx-diff__line is-hunk'
+                        : 'cx-diff__line'
+              }
+            >
+              {line || ' '}
+            </div>
+          ))}
+        </pre>
+      )}
+    </div>
+  );
 }
 
 /* ── 审批条 ─────────────────────────────────────────────────────────────── */
@@ -369,6 +528,7 @@ export default function CodexApp() {
   const [items, setItems] = useState([]);
   const [running, setRunning] = useState(false);
   const [turnId, setTurnId] = useState('');
+  const [turnDiff, setTurnDiff] = useState('');
   const [approvals, setApprovals] = useState([]);
   const [usage, setUsage] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -429,6 +589,11 @@ export default function CodexApp() {
     if (method === 'turn/started') {
       setRunning(true);
       setTurnId(params.turn?.id || '');
+      setTurnDiff('');
+      return;
+    }
+    if (method === 'turn/diff/updated') {
+      setTurnDiff(params.diff || '');
       return;
     }
     if (method === 'turn/completed') {
@@ -550,9 +715,20 @@ export default function CodexApp() {
   );
 
   const send = useCallback(
-    async (text) => {
-      if (!text.trim() || running) return;
+    async (text, steer = false) => {
+      if (!text.trim()) return;
       setNotice(null);
+      // 运行中再按回车 = 插话：不打断当前回合，只是把新要求塞进它正在做的事里。
+      if (steer && running) {
+        if (!threadId || !turnId) return;
+        try {
+          await bridge().steer({ threadId, expectedTurnId: turnId, text });
+        } catch (error) {
+          setNotice({ kind: 'error', text: error.message || String(error) });
+        }
+        return;
+      }
+      if (running) return;
       try {
         let id = threadId;
         if (!id) {
@@ -575,7 +751,7 @@ export default function CodexApp() {
         setNotice({ kind: 'error', text: error.message || String(error) });
       }
     },
-    [threadId, running, settings, refreshThreads],
+    [threadId, turnId, running, settings, refreshThreads],
   );
 
   const stop = useCallback(async () => {
@@ -722,6 +898,7 @@ export default function CodexApp() {
                   <Loader2 size={13} className="cx-spin" /> Codex 正在处理
                 </div>
               )}
+              {!running && <TurnDiffPanel diff={turnDiff} />}
             </div>
           )}
         </div>

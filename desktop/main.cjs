@@ -1,7 +1,8 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, session, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, dialog, protocol, session, shell, ipcMain } = require('electron');
 const path = require('node:path');
+const os = require('node:os');
 const fs = require('node:fs');
 const { startServer, UPSTREAM } = require('./server.cjs');
 const { createProxyAgent } = require('./proxy-agent.cjs');
@@ -16,6 +17,12 @@ let localOrigin = '';
 let codex = null;
 
 app.setAppUserModelId('lol.wetoken.agent');
+
+// Codex 的 `imageView` / `imageGeneration` 只给本地路径。要真把图显示出来，
+// 就得有个能给 renderer 用的 URL scheme；这里只放行工作区与临时目录。
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'wetoken-file', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+]);
 
 // Only used while verifying the shell; harmless in normal runs.
 if (process.env.WA_REMOTE_DEBUG) {
@@ -203,6 +210,7 @@ function wireCodex(origin) {
     'thread:resume': (threadId) => codex.resumeThread(threadId),
     'turn:start': (params) => codex.startTurn(params || {}),
     'turn:interrupt': (params) => codex.call('turn/interrupt', params || {}),
+    'turn:steer': (params) => codex.steer(params || {}),
     'approval:respond': ({ id, decision }) => ({ ok: codex.respond(id, decision || 'decline') }),
   };
 
@@ -402,6 +410,47 @@ function createWindow() {
   return win;
 }
 
+const MIME = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.svg': 'image/svg+xml',
+};
+
+/**
+ * `wetoken-file://local/<absolute path>` → 本地文件。
+ * Codex 的时间线里，`imageView` / `imageGeneration` 只有路径，没有 URL；
+ * 但只放行工作区、Codex 数据目录与临时目录，别的地方一律拒绝。
+ */
+function registerFileProtocol() {
+  protocol.handle('wetoken-file', async (request) => {
+    let target = '';
+    try {
+      const parsed = new URL(request.url);
+      target = decodeURIComponent(parsed.pathname || '').replace(/^\/+/, '');
+      if (!/^[a-zA-Z]:/.test(target)) return new Response('bad path', { status: 400 });
+      target = path.resolve(target);
+      const settings = codex ? codex.readSettings() : {};
+      const roots = [settings.cwd, codex?.home, os.tmpdir(), app.getPath('temp'), app.getPath('userData')].filter(Boolean);
+      const lower = target.toLowerCase();
+      const allowed = roots.some((root) => {
+        const base = path.resolve(root).toLowerCase();
+        return lower === base || lower.startsWith(base + path.sep);
+      });
+      if (!allowed) return new Response('forbidden', { status: 403 });
+      const data = await fs.promises.readFile(target);
+      return new Response(data, {
+        headers: { 'content-type': MIME[path.extname(target).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store' },
+      });
+    } catch {
+      return new Response('not found', { status: 404 });
+    }
+  });
+}
+
 /**
  * The SPA sits next to the shell's code once packaged, and one level up when
  * running straight from the repo (`npx electron desktop`).
@@ -416,6 +465,8 @@ function resolveSiteRoot() {
 
 async function bootstrap() {
   await app.whenReady();
+
+  registerFileProtocol();
 
   const root = resolveSiteRoot();
   const verbose = Boolean(process.env.WA_VERBOSE);

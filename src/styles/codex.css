@@ -1222,3 +1222,149 @@
     max-width: 94%;
   }
 }
+
+/* ── 补齐 Codex 时间线的其余节点 ───────────────────────────────────────── */
+
+.cx-tool__meta {
+  font-family: var(--cx-mono);
+  font-size: 11px;
+  color: var(--cx-text-3);
+  margin-left: 2px;
+  white-space: nowrap;
+}
+
+.cx-tool__caret {
+  margin-left: auto;
+  color: var(--cx-text-3);
+  flex: none;
+}
+
+.cx-pre {
+  margin: 0;
+  font-family: var(--cx-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--cx-text-2);
+  max-height: 260px;
+  overflow: auto;
+}
+
+.cx-pre + .cx-pre {
+  margin-top: 8px;
+}
+
+.cx-pre.is-error {
+  color: var(--cx-del);
+}
+
+.cx-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  color: var(--cx-text-3);
+  font-size: 11.5px;
+}
+
+.cx-divider__line {
+  height: 1px;
+  flex: 1;
+  background: var(--cx-border-soft);
+}
+
+.cx-divider__text {
+  white-space: nowrap;
+}
+
+.cx-divider.is-review .cx-divider__text {
+  color: var(--cx-accent);
+}
+
+.cx-image {
+  margin: 0;
+  border: 1px solid var(--cx-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--cx-canvas);
+  max-width: 460px;
+}
+
+.cx-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cx-image__missing {
+  padding: 22px 14px;
+  font-size: 12px;
+  color: var(--cx-text-3);
+  text-align: center;
+}
+
+.cx-image figcaption {
+  padding: 7px 10px;
+  font-family: var(--cx-mono);
+  font-size: 11px;
+  color: var(--cx-text-3);
+  border-top: 1px solid var(--cx-border-soft);
+  word-break: break-all;
+}
+
+/* 回合级 diff 总账 */
+.cx-diffbar {
+  border: 1px solid var(--cx-border);
+  border-radius: 10px;
+  background: var(--cx-canvas);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.cx-diffbar__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  color: var(--cx-text-2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cx-diffbar__head:hover {
+  background: var(--cx-hover);
+}
+
+.cx-diffbar__body {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--cx-border-soft);
+  max-height: 380px;
+}
+
+.cx-plus {
+  color: var(--cx-add);
+  font-weight: 600;
+  font-family: var(--cx-mono);
+}
+
+.cx-minus {
+  color: var(--cx-del);
+  font-weight: 600;
+  font-family: var(--cx-mono);
+}
+
+/* 运行中“插话”按钮与停止并列时稍微收一点 */
+.cx-send.is-steer {
+  background: var(--cx-accent);
+  color: #fff;
+}
+
+.cx-send.is-steer:hover {
+  filter: brightness(1.08);
+}

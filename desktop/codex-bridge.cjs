@@ -553,6 +553,16 @@ class CodexBridge extends EventEmitter {
     const result = await this.call('turn/start', params);
     return result?.turn || null;
   }
+
+  /**
+   * 运行中插话：把新指令塞进正在跑的回合，不打断它。
+   * `expectedTurnId` 是服务端的乐观并发检查——回合已经换了就必须失败，
+   * 免得把话插到上一轮里。
+   */
+  async steer({ threadId, expectedTurnId, text }) {
+    const input = [{ type: 'text', text, text_elements: [] }];
+    return this.call('turn/steer', { threadId, expectedTurnId, input });
+  }
 }
 
 module.exports = { CodexBridge, resolveBinary };

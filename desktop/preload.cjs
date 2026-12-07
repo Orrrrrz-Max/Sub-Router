@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld('wetokenCodex', {
   resumeThread: (threadId) => call('thread:resume', threadId),
   startTurn: (params) => call('turn:start', params),
   interrupt: (params) => call('turn:interrupt', params),
+  steer: (params) => call('turn:steer', params),
   respond: (id, decision) => call('approval:respond', { id, decision }),
   onEvent: (handler) => {
     const listener = (_event, payload) => handler(payload);
