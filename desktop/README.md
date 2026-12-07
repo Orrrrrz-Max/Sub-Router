@@ -1,12 +1,26 @@
 # wetoken agent（桌面版）
 
-这是同一套 React 前端的外壳：Electron 主进程在本地起一个 HTTP 服务托管 `dist/`，把 `/api` 与 `/v1` 反向代理到线上站点，窗口直接打开 `/agent`。
+这是同一套 React 前端的外壳：Electron 主进程在本地起一个 HTTP 服务托管 `dist/`，把 `/api` 与 `/v1` 反向代理到线上站点，窗口打开 `/codex`。
 
 之所以不直接 `loadURL('https://wetoken.lol/agent')`：
 
 - 前端的 axios `baseURL` 是空字符串，请求都走相对路径，需要一个能应答的同源服务；
-- 站点用 SPA 路由，`/agent`、`/dashboard`、`/pricing` 都要能直接打开；
+- 站点用 SPA 路由，`/agent`、`/codex`、`/dashboard`、`/pricing` 都要能直接打开；
 - 登录态是 cookie，放在自己的 origin 上才能跨重启保存。
+
+## Codex 引擎
+
+`/codex` 不是聊天框，是把**原版 Codex CLI** 内置进应用后驱动出来的界面：
+
+- 打包时把 `node_modules/@openai/codex-win32-x64/vendor/.../{bin/codex.exe,codex-path/rg.exe,codex-resources/*}` 复制到 `resources/codex/`；
+- 主进程用 `codex app-server` 起进程，走它自己的 JSON-RPC（`thread/start`、`turn/start`、`item/*`、审批请求），渲染层只做时间线渲染；
+- `CODEX_HOME` 固定在 `%APPDATA%\wetoken agent\codex`，与用户自己的 `~\.codex` 完全隔离；
+- 每次保存设置都会重写那份 `config.toml`：`wire_api` 只能是 `"responses"`（0.17x 起不再支持 `"chat"`），并且必须带 `requires_openai_auth = false`，否则 Codex 会要求 ChatGPT 登录；
+- 模型接口默认指向本地转发 `${origin}/v1`，因此密钥、站点域名头、系统代理都由已有的 `server.cjs` 统一处理。
+
+**Windows 沙箱**：`workspace-write` 由 Codex 自己的 Windows 沙箱执行，需要先初始化一次（低权限令牌 + ACL）。没初始化时 Codex 会把工作区当成只读，`apply_patch` 一律被拒，模型还会回一句「当前工作区是只读的」——看着像我们的 bug。应用启动后会 `windowsSandbox/readiness` 探一次、再试一次非提权初始化；仍不可用就把 `workspace-write` 降级成 `danger-full-access` 并发一条提示（命令不再逐条确认，想更保守就在设置里把审批策略改成「每一处都询问」）。
+
+引擎路径的兜底顺序：`WA_CODEX_EXE` → 包内 `resources/codex` → 仓库 `node_modules`（开发）→ 用户自己装的 Codex（`%LOCALAPPDATA%\OpenAI\Codex\bin\*`）。
 
 ## 跑起来
 
@@ -16,8 +30,21 @@ npm run desktop:build        # 打包成可双击的目录版
 npm run desktop:build -- --shortcut   # 顺便在桌面建快捷方式
 ```
 
-产物：`desktop/release/wetoken-agent/wetoken agent.exe`（约 275 MB，含 Electron 运行时）。
+产物：`desktop/release/wetoken-agent/wetoken agent.exe`（约 650 MB，Electron 运行时 + 内置 Codex）。
 `--skip-site-build` 可跳过 vite build，只重新组装外壳。
+
+## 调试引擎
+
+| 变量 | 作用 |
+| --- | --- |
+| `WA_CODEX_BASE_URL` | 覆盖模型接口（例如指向自建/测试上游） |
+| `WA_CODEX_KEY` | 覆盖 API Key |
+| `WA_CODEX_MODEL` / `WA_CODEX_WORKSPACE` | 覆盖模型与默认工作区 |
+| `WA_CODEX_EXE` | 指定一个 codex.exe（调试别的版本） |
+| `WA_CODEX_LOG=info` | 打开 Codex 自己的 Rust 日志 |
+| `WA_VERBOSE=1` | 主进程打印 spawn 参数与每个非 delta 事件 |
+
+引擎日志：`%APPDATA%\wetoken agent\codex.log`；会话落盘在 `%APPDATA%\wetoken agent\codex\sessions`。
 
 ## 换后端
 

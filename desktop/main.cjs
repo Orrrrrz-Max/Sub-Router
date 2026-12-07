@@ -1,17 +1,19 @@
 'use strict';
 
-const { app, BrowserWindow, dialog, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, session, shell, ipcMain } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { startServer, UPSTREAM } = require('./server.cjs');
 const { createProxyAgent } = require('./proxy-agent.cjs');
+const { CodexBridge } = require('./codex-bridge.cjs');
 
 const APP_NAME = 'wetoken agent';
-const START_ROUTE = '/agent';
+const START_ROUTE = '/codex';
 
 let mainWindow = null;
 let localServer = null;
 let localOrigin = '';
+let codex = null;
 
 app.setAppUserModelId('lol.wetoken.agent');
 
@@ -146,6 +148,74 @@ function wireShortcuts(win) {
     if (mod && input.shift && input.key.toLowerCase() === 'r') {
       win.webContents.reloadIgnoringCache();
       event.preventDefault();
+    }
+  });
+}
+
+/**
+ * Codex engine wiring.
+ *
+ * Every renderer request funnels through one channel so the whitelist stays in
+ * one place; events come back on `codex:event` and are fanned out to the window
+ * that is currently showing the agent.
+ */
+function wireCodex(origin) {
+  const overrides = {};
+  if (process.env.WA_CODEX_BASE_URL) overrides.baseUrl = process.env.WA_CODEX_BASE_URL;
+  if (process.env.WA_CODEX_KEY) overrides.apiKey = process.env.WA_CODEX_KEY;
+  if (process.env.WA_CODEX_MODEL) overrides.model = process.env.WA_CODEX_MODEL;
+  if (process.env.WA_CODEX_WORKSPACE) overrides.cwd = process.env.WA_CODEX_WORKSPACE;
+  if (process.env.WA_CODEX_SANDBOX) overrides.sandbox = process.env.WA_CODEX_SANDBOX;
+  if (process.env.WA_CODEX_APPROVAL) overrides.approvalPolicy = process.env.WA_CODEX_APPROVAL;
+
+  codex = new CodexBridge({
+    userData: app.getPath('userData'),
+    documents: app.getPath('documents'),
+    origin,
+    verbose: Boolean(process.env.WA_VERBOSE),
+    overrides,
+  });
+
+  codex.on('event', (payload) => {
+    const win = mainWindow;
+    if (win && !win.isDestroyed()) win.webContents.send('codex:event', payload);
+  });
+
+  const handlers = {
+    status: () => codex.status(),
+    settings: () => codex.readSettings(),
+    'settings:save': (patch) => codex.saveSettings(patch || {}),
+    pickFolder: async () => {
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: '选择工作区',
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      return result.canceled ? null : result.filePaths[0];
+    },
+    openFolder: async (target) => {
+      if (!target) return { ok: false };
+      const error = await shell.openPath(String(target));
+      return { ok: !error, error };
+    },
+    threads: (params) => codex.listThreads(params || {}),
+    'thread:read': (threadId) => codex.readThread(threadId),
+    'thread:start': (params) => codex.startThread(params || {}),
+    'thread:resume': (threadId) => codex.resumeThread(threadId),
+    'turn:start': (params) => codex.startTurn(params || {}),
+    'turn:interrupt': (params) => codex.call('turn/interrupt', params || {}),
+    'approval:respond': ({ id, decision }) => ({ ok: codex.respond(id, decision || 'decline') }),
+  };
+
+  ipcMain.handle('codex:call', async (_event, message) => {
+    const op = message && message.op;
+    const handler = handlers[op];
+    if (!handler) return { error: `unknown op ${op}` };
+    try {
+      const data = await handler(message.payload);
+      return { data };
+    } catch (error) {
+      if (process.env.WA_VERBOSE) console.error('[codex]', op, error && (error.message || error));
+      return { error: error && error.message ? error.message : String(error) };
     }
   });
 }
@@ -366,6 +436,7 @@ async function bootstrap() {
   }
 
   createWindow();
+  wireCodex(localOrigin);
   if (verbose) process.stdout.write('[agent] step: window created\n');
 
   app.on('activate', () => {
@@ -390,6 +461,15 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', async () => {
+  if (codex) {
+    const engine = codex;
+    codex = null;
+    try {
+      await engine.stop();
+    } catch {
+      /* the process is going away anyway */
+    }
+  }
   if (localServer) {
     const closing = localServer;
     localServer = null;

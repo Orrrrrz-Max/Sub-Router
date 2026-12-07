@@ -511,6 +511,21 @@
 - 验证（全程 `--noproxy`，模拟国内）：`GET /api/dist/site/info` 200（仍 `client_country: CN`，但页面不再拦）；`GET /api/user/self` 401（不再是 403）；`POST /api/user/login` 200「Turnstile token 为空」，带 `?turnstile=fake` → 「Turnstile 校验失败」→ 参数透传正常。应用内自检：无拦截页、site 200、self 401、模型下拉有 `gemini-4-argon-jg`、登录页 Turnstile embed iframe 指向 `subrouter.ai/api/turnstile/embed?origin=http://127.0.0.1:43117`。
 - **未验到的一步**：真实账号登录。Turnstile token 需要 `subrouter.ai` 的 iframe 跑完，沙箱里独立 Electron 出不了外网，只能用 curl 证实两端可达（302 / 200）。用户首次登录时若卡在「正在验证」，先看 `subrouter.ai` 是否被本地网络挡了。
 
+### 3.42 内置原版 Codex 引擎，重做 `/codex`（2026-12-08 02:0x）
+**起因**：用户「还有就是你这个太简陋了，能不能通过内置原版codex的方式来优化体验」。
+
+- **不做 agent 循环，直接装原版**：`npm i -D @openai/codex@0.174.0`，打包时把 `vendor/x86_64-pc-windows-msvc/{bin/codex.exe, codex-path/rg.exe, codex-resources/codex-command-runner.exe, codex-windows-sandbox-setup.exe}` 复制进 `resources/codex/`（**不复制** `codex-code-mode-host.exe` 68MB 与 voice 宿，省 70MB）。
+- **驱动方式是 `codex app-server`**（JSON-RPC over stdio），不是 `exec --json`：只有它给得出 thread/turn/item 事件流、审批回传、中断与历史恢复。`desktop/codex-bridge.cjs` 负责进程生命周期、帧路由、审批应答；`preload.cjs` 暴露 `window.wetokenCodex`；`main.cjs` 用一个 `codex:call` 通道收口全部操作。
+- **协议要点**（`codex app-server generate-json-schema` 可导出全部 schema）：`initialize{clientInfo}` → `thread/start{cwd,model,modelProvider,approvalPolicy,sandbox}` → `turn/start{threadId,input:[{type:'text',text,text_elements:[]}]}`；事件 `item/started`、`item/completed`、`item/agentMessage/delta`、`item/commandExecution/outputDelta`、`item/reasoning/summaryTextDelta`、`turn/completed`、`thread/tokenUsage/updated`；审批是**服务端发起的请求**（`item/commandExecution/requestApproval` / `item/fileChange/requestApproval`），要用同一个 id 回 `{decision:"accept"|"acceptForSession"|"decline"|"cancel"}`（v1 的 `applyPatchApproval`/`execCommandApproval` 要回 `approved`/`denied`/`abort`）。
+- **用量字段藏在 `params.tokenUsage.total`**（`inputTokens`/`outputTokens` 驼峰），取错就是界面一直显示 0。
+- **0.174 起 `wire_api` 只接受 `"responses"`**：`"chat"` 会直接 `Error loading config.toml: wire_api = "chat" is no longer supported`。所以中转必须支持 `/v1/responses`（wetoken 的 `/v1/responses` 存在：无 token 返回 401，而不存在的路径是 404）。另外必须写 `requires_openai_auth = false`，否则 Codex 先要 ChatGPT 登录；密钥用 `experimental_bearer_token` 直接写进 provider 块。
+- **默认工作区不能是家目录**：Codex 会把 `<cwd>/.codex` 当项目配置，cwd 一等于 `C:/Users/<name>`，`~/.codex/config.toml` 就被二次解析成项目级配置，provider 键全被拒（日志 `Ignored unsupported project-local config keys`）。默认改成「文档/wetoken agent」。
+- **界面**：`src/pages/CodexApp.jsx` + `src/components/codex/*` + `src/styles/codex.css`（`cx-` 前缀）。左栏线程（按今天的/更早分组）、顶部工作区与模型、时间线渲染命令卡片（实时输出 + exit 码）、文件改动卡片（+/- 与逐行 diff）、思考折叠、审批条、底部 token 用量；设置弹层含工作区、模型、强度、审批策略、沙箱、接口地址、密钥（可「从账号读取」= `/api/dist/token/list` 取首个启用令牌）。
+- **桌面壳默认路由改成 `/codex`**；`/agent`（纯对话版）保留可访问，但不再作为入口。网页版打开 `/codex` 只显示「Codex 引擎只在桌面版里运行」。
+- **验证**（真机、真模型、真中转）：`codex exec` + mock `/v1/responses` 确认 provider 配置与事件格式；应用内跑真回合——审批条出现→允许→shell 建 `hello.txt`→输出 `hi`、exit 0、agent 收尾；用量 19395 in / 135 out 正常；关掉重开点历史会话可恢复命令卡片；经本地反代（`WA_UPSTREAM` 指 mock）走 `/v1/responses` 也能流式回包。
+- **Windows 沙箱这一坑**：`workspace-write` 要靠 Codex 自己的 Windows 沙箱，`windowsSandbox/readiness` 为 `notConfigured` 时它把工作区当只读，`apply_patch` 全被拒、模型回「当前工作区是只读的」。启动后探一次 + 试一次 `windowsSandbox/setupStart{mode:'unelevated'}`（这台机器仍是 `notConfigured`），随后**降级为 `danger-full-access`** 并给橙色提示条。降级后 patch 正常（`notes.txt` 的 beta → BETA，出现 fileChange 卡片 `+1/−1`）。
+- **未验**：wetoken 自己的 `/v1/responses` 带真实密钥的完整回合（手上没有 wetoken 令牌，登录要过 Turnstile）；模型是否具备工具调用能力（chat 类模型可能只会写文字、不调 shell/apply_patch）。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -596,6 +611,15 @@
 78. **登录必须过 Turnstile，且 token 只能在浏览器里拿**：`site/info` 里 `turnstile_check: true` + `turnstile_site_key` + `turnstile_embed_url`（`https://subrouter.ai/api/turnstile/embed`）。自定义域/127.0.0.1 靠这个 corss-origin iframe 出 token（`Login.jsx` 拿不到 token 时只弹 toast，不发明文报错，容易以为按钮死了）。所以桌面壳的登录页必须让 `challenges.cloudflare.com` 与 `subrouter.ai` 可达——两者在国内直连都通（302 / 200）。
 79. **拿真机验证「不挂梯子」要清代理环境变量**：本机 shell 默认带 `HTTPS_PROXY=127.0.0.1:8941`，不清就会把「国内直连」测成「境外出口」。`curl --noproxy '*'`、`unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy` 两件事都要做。另外沙箱里独立起的 Electron 连外网（含 pages.dev）一律 `ERR_FAILED`，只有打包应用内部（Node 侧 https）能出去——所以外部站点只能靠 curl 验，别指望 puppeteer。
 
+80. **「内置原版」= 装真二进制 + 讲它的协议**：Codex 0.174 的 `app-server` 才有 GUI 需要的东西（线程、条目增量、审批、中断、历史），`exec --json` 只能拿到结束事件。先用 `codex app-server generate-json-schema --out <dir>` 导出 200+ 定义再写代码，比猜字段快十倍。
+81. **`wire_api` 在 0.17x 只剩 `responses`**。写 `"chat"` 直接加载失败；`requires_openai_auth = false` 不写就要求 ChatGPT 登录。第三方中转要么支持 `/v1/responses`，要么这条链路根本走不通——`/v1/chat/completions` 能通不代表 `/v1/responses` 能通，但 `404` vs `401` 可以区分「路由不存在」与「只是没令牌」。
+82. **别把 Codex 的 cwd 设成家目录**：`<cwd>/.codex/config.toml` 会被当项目配置再读一遍，项目级规则不认 `model_provider` / `model_providers`，于是 provider 配置被忽略、日志刷 `Ignored unsupported project-local config keys`。默认工作区放「文档」下的子目录。
+83. **审批是服务端请求，必须原 id 应答**：漏答会让回合永久挂起（表现为「一直正在处理」）。客户端要带超时兜底（现在 5 分钟自动 `decline`），并且 v2 的 `accept` 与 v1 的 `approved` 不能混用。
+84. **`tokenUsage` 在 `params.tokenUsage.total`，字段是驼峰**（`inputTokens` / `outputTokens`），照 `turn/completed` 的 snake_case 去取永远是 `undefined`，界面就显示 `0 in · 0 out`。
+85. **侧栏出现一条浅灰圆角横杠，不是装饰**：`overflow-y:auto` 的列表里放了 `white-space:nowrap` 的标题，横向也溢出 → 底部长出横向滚动条 thumb。`overflow-x:hidden` + 子项 `min-width:0` 即可，别去找那个「元素」。
+
+
+
 ## 5. 待办（按优先级）
 
 **P1 — 桌面版分发（2026-12-08 00:4x）**
@@ -636,3 +660,4 @@
 - 不要手删 `dist/`（git 跟踪，且 safe-delete 会拦）。
 - 不要在转场回调里用 rAF 轮询。
 - 不要把用户 API key、上游地址或后台凭据写进代码、日志或本文件。
+86. **`workspace-write` 在 Windows 上不是「默认就能写」**：它依赖 Codex 自建的 Windows 沙箱（`windowsSandbox/readiness`，需一次初始化、要低权限令牌）。`notConfigured` 时 Codex 把工作区当只读，`apply_patch` 全部被拒，模型会回「当前工作区是只读的，无法修改」——这句是模型的结论，不是错误码，极容易被误读成权限配置写错。判据是 readiness 状态，不是 `sandbox_mode`。降级到 `danger-full-access` 才能改文件，但那样命令就不再逐条请示了，必须同时在界面上说清楚。

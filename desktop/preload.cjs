@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * The renderer is the same web app, so the preload stays deliberately small:
- * it only advertises that we're running inside the desktop shell, which lets
- * the UI (if it ever wants to) hide web-only affordances.
+ * The renderer is the same web app, so the preload stays deliberately small.
+ * `wetokenDesktop` just advertises the shell; `wetokenCodex` is the bridge to
+ * the bundled Codex engine and is absent in a normal browser tab.
  */
 
-const { contextBridge } = require('electron');
+const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('wetokenDesktop', {
   isDesktop: true,
@@ -14,5 +14,28 @@ contextBridge.exposeInMainWorld('wetokenDesktop', {
   versions: {
     electron: process.versions.electron,
     chrome: process.versions.chrome,
+  },
+});
+
+const call = (op, payload) => ipcRenderer.invoke('codex:call', { op, payload });
+
+contextBridge.exposeInMainWorld('wetokenCodex', {
+  isCodex: true,
+  status: () => call('status'),
+  settings: () => call('settings'),
+  saveSettings: (patch) => call('settings:save', patch),
+  pickFolder: () => call('pickFolder'),
+  openFolder: (target) => call('openFolder', target),
+  listThreads: (params) => call('threads', params),
+  readThread: (threadId) => call('thread:read', threadId),
+  startThread: (params) => call('thread:start', params),
+  resumeThread: (threadId) => call('thread:resume', threadId),
+  startTurn: (params) => call('turn:start', params),
+  interrupt: (params) => call('turn:interrupt', params),
+  respond: (id, decision) => call('approval:respond', { id, decision }),
+  onEvent: (handler) => {
+    const listener = (_event, payload) => handler(payload);
+    ipcRenderer.on('codex:event', listener);
+    return () => ipcRenderer.removeListener('codex:event', listener);
   },
 });

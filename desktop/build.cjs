@@ -22,6 +22,25 @@ const OUT_DIR = path.join(__dirname, 'release', 'wetoken-agent');
 const APP_DIR = path.join(OUT_DIR, 'resources', 'app');
 const EXE_NAME = 'wetoken agent.exe';
 
+const CODEX_VENDOR = path.join(
+  ROOT,
+  'node_modules',
+  '@openai',
+  'codex-win32-x64',
+  'vendor',
+  'x86_64-pc-windows-msvc'
+);
+const CODEX_OUT = path.join(OUT_DIR, 'resources', 'codex');
+// The agent loop is the real Codex binary, so it ships with the app. Only the
+// pieces a headless app-server run touches are copied — code-mode-host and the
+// voice host together add ~70MB and are never loaded here.
+const CODEX_FILES = [
+  ['bin', 'codex.exe'],
+  ['codex-path', 'rg.exe'],
+  ['codex-resources', 'codex-command-runner.exe'],
+  ['codex-resources', 'codex-windows-sandbox-setup.exe'],
+];
+
 const args = process.argv.slice(2);
 const wantShortcut = args.includes('--shortcut');
 const skipSiteBuild = args.includes('--skip-site-build');
@@ -71,10 +90,27 @@ function assemble() {
 
   step('写入应用代码');
   fs.mkdirSync(APP_DIR, { recursive: true });
-  for (const file of ['main.cjs', 'server.cjs', 'proxy-agent.cjs', 'preload.cjs', 'package.json', 'icon.png']) {
+  for (const file of ['main.cjs', 'server.cjs', 'proxy-agent.cjs', 'codex-bridge.cjs', 'preload.cjs', 'package.json', 'icon.png']) {
     fs.copyFileSync(path.join(__dirname, file), path.join(APP_DIR, file));
   }
   copyTree(SITE_DIST, path.join(APP_DIR, 'dist'));
+
+  step('内置 Codex 引擎');
+  let copied = 0;
+  for (const [dir, file] of CODEX_FILES) {
+    const src = path.join(CODEX_VENDOR, dir, file);
+    if (!fs.existsSync(src)) {
+      process.stdout.write(`  （缺少 ${dir}/${file}，跳过）\n`);
+      continue;
+    }
+    const dstDir = path.join(CODEX_OUT, dir);
+    fs.mkdirSync(dstDir, { recursive: true });
+    fs.copyFileSync(src, path.join(dstDir, file));
+    copied += 1;
+  }
+  if (copied === 0) {
+    process.stdout.write('  （未内置 Codex：装好后运行 npm i -D @openai/codex 再打包）\n');
+  }
 
   step('重命名可执行文件');
   fs.renameSync(path.join(OUT_DIR, 'electron.exe'), path.join(OUT_DIR, EXE_NAME));
