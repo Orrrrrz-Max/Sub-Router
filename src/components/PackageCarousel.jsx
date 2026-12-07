@@ -14,6 +14,11 @@ import {
 } from '../api';
 import { calcOfficialEquivList } from '../utils/officialEquiv';
 import RotatingEquiv from './bits/RotatingEquiv';
+import planBg1 from './package-bg/plan-1.webp';
+import planBg2 from './package-bg/plan-2.webp';
+import planBg3 from './package-bg/plan-3.webp';
+import planBg4 from './package-bg/plan-4.webp';
+import planBg5 from './package-bg/plan-5.webp';
 
 const resetLabelKeys = {
   never: 'packages.resetNever',
@@ -24,14 +29,11 @@ const resetLabelKeys = {
 
 const ACTIVE_SUBS_PAGE_SIZE = 5;
 
-/* Muted tones that sit with the b.ai-style cream cards on the home page. */
-const CARD_TONES = [
-  'from-[#E9D9B4] to-[#D6C296]',
-  'from-[#DEDBD5] to-[#C6C2B9]',
-  'from-[#DFE5D6] to-[#C3CEB4]',
-  'from-[#E5DCE8] to-[#CFC2D6]',
-  'from-[#D9E2EC] to-[#BCCBD9]',
-];
+/* Photographic poster backdrops, 2:3. Ordered soft → warm → dark → cold →
+   aurora so the row alternates light and dark instead of one flat mood; the
+   third (Saturn) is the only dark one and carries the selected-card weight.
+   Cards cycle through them if the site ever has more than five packages. */
+const CARD_BACKDROPS = [planBg1, planBg2, planBg3, planBg4, planBg5];
 
 function formatDate(unix) {
   const timestamp = Number(unix || 0);
@@ -230,34 +232,59 @@ export default function PackageCarousel({
 
       {/* ── Carousel ───────────────────────────────────────────── */}
       <div className="relative mx-auto max-w-5xl">
-        <div className="flex items-stretch justify-center gap-2 sm:gap-3">
+        <div className="flex items-end justify-center gap-2 sm:gap-3">
           {enabled.map((pkg, i) => {
             const isActive = i === activeIndex;
-            const tone = CARD_TONES[i % CARD_TONES.length];
+            const backdrop = CARD_BACKDROPS[i % CARD_BACKDROPS.length];
             return (
               <button
                 key={pkg.id}
                 type="button"
                 onClick={() => setActiveIndex(i)}
                 aria-current={isActive ? 'true' : undefined}
-                className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br ${tone} text-left transition-all duration-300 ${
+                className={`group relative aspect-[2/3] overflow-hidden rounded-2xl bg-[#17161A] text-left ring-1 transition-all duration-300 ${
                   isActive
-                    ? 'z-10 h-40 flex-[1.65] opacity-100 shadow-[0_10px_40px_rgba(17,19,24,0.12)] sm:h-48'
-                    : 'hidden h-32 flex-1 opacity-55 hover:opacity-80 sm:block'
+                    ? 'z-10 w-[58%] max-w-[230px] scale-[1.02] shadow-[0_16px_44px_rgba(17,19,24,0.26)] ring-white/35 sm:w-auto sm:max-w-none sm:flex-1 sm:scale-[1.03]'
+                    : 'hidden ring-white/10 hover:ring-white/30 sm:block sm:flex-1'
                 }`}
               >
-                <span className="absolute left-4 top-4 text-[10px] font-medium uppercase tracking-[0.14em] text-[#111318]/55">
-                  {fmtCNY(pkg.price)}
+                <img
+                  src={backdrop}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  loading="lazy"
+                  decoding="async"
+                  className={`absolute inset-0 h-full w-full object-cover transition-all duration-500 group-hover:scale-[1.04] ${
+                    isActive ? '' : 'brightness-[0.86] saturate-[0.95] sm:group-hover:brightness-100'
+                  }`}
+                />
+                {/* Two scrims instead of one full-height gradient: the sky keeps
+                    its colour (only the top 80px is shaded for the index), and
+                    the bottom half goes properly dark so white text stays
+                    readable on the bright backdrops (sunset, glacier, mist). */}
+                <span className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/45 to-transparent" />
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+                <span className="absolute left-3 top-3 text-[8.5px] font-semibold uppercase tracking-[0.16em] tabular-nums text-white/60">
+                  {String(i + 1).padStart(2, '0')} / {String(enabled.length).padStart(2, '0')}
                 </span>
-                <span className="absolute bottom-4 left-4 right-4">
-                  <span className="block text-[15px] font-semibold leading-tight text-[#111318] sm:text-[17px]">
+                {isActive && (
+                  <span className="absolute right-3 top-3 h-1.5 w-1.5 rounded-full bg-white/90 shadow-[0_0_0_3px_rgba(255,255,255,0.18)]" />
+                )}
+                <span className="absolute inset-x-3 bottom-3">
+                  <span className="line-clamp-2 text-[12.5px] font-semibold leading-[1.25] text-white sm:text-[13px]">
                     {pkg.name}
                   </span>
-                  {pkg.duration > 0 && (
-                    <span className="mt-1 block text-[11.5px] text-[#111318]/60">
-                      {t('packages.daysAccess', { count: pkg.duration })}
+                  <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+                    <span className="text-[15px] font-semibold leading-none tracking-[-0.01em] text-white sm:text-[16px]">
+                      {fmtCNY(pkg.price)}
                     </span>
-                  )}
+                    {pkg.duration > 0 && (
+                      <span className="text-[10px] leading-none text-white/70">
+                        {t('packages.daysAccess', { count: pkg.duration })}
+                      </span>
+                    )}
+                  </span>
                 </span>
               </button>
             );

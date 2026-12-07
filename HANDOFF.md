@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 16:3x
+最后更新：2026-12-07 17:1x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://d804dc33.wetoken-my.pages.dev（2026-12-07 16:3x，套餐入口挪进控制台左栏 `?view=packages`，充值页恢复原样；线上入口 `assets/index-C0jZ-lSU.js`、`Chat-Bl0JfL7i.js`、`PackageCarousel-BPIgmWOy.js`）。线上复验：左栏 6 项、点「套餐」高亮且标题副标题正确、五卡 285/173、`scrollWidth` = `clientWidth` 1172、切卡到 ¥95.00、390 抽屉 6×255×33 + 单卡 358×160、en 下 Packages/Subscribe Now、`/topup` 无套餐、console 0 error。上一版 https://3062e59e.wetoken-my.pages.dev（16:2x，套餐塞在充值页，位置已被纠正）。
+- 最近一次部署：https://e0b59a6a.wetoken-my.pages.dev（2026-12-07 17:1x，套餐卡片换成 5 张照片海报背景 + 2:3 竖卡；线上入口 `assets/index-CBkg8nUk.js`、`PackageCarousel-BSfdo1l4.js` 13,850B，背景图 `plan-1..5-*.webp` 共 97KB）。线上复验：五卡 195×293（ratio 0.667）、图片全部加载、`bodyScrollW` = 1172、390 单卡 208×311、切卡到 ¥48.00 / ¥280.00、280 弹窗余额不足确认禁用、en 有效期英文、console 0 error。上一版 https://d804dc33.wetoken-my.pages.dev（16:3x，套餐入口挪进控制台左栏）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -440,6 +440,20 @@
 - 切换沿用 `?view=` 机制：点菜单写 `?view=packages`、`setSearchParams(replace)`、不换路由，`BrandLayout` 仍按 `/dashboard` 隐藏站点外壳；直接访问 `/dashboard?view=packages` 也能落到同一界面；手机端点菜单会先关抽屉。
 - 验证：本地 + 线上各一轮。1440 左侧 6 项菜单顺序正确、点「套餐」后高亮 + 标题「套餐」+ 副标题、轮播 285/173 五卡、`chat-panel__body` 的 `scrollWidth` 等于 `clientWidth`（1172，无横向滚动）、点第 4 张卡详情切到 ¥95.00；390 抽屉里六项各 255×33、进界面后单张大卡 358×160、`docW` 390；en 下菜单是 Packages、副标题英文、CTA「Subscribe Now」；`/topup` 已无套餐区块；console 0 error、i18n 611/14。
 
+### 3.37 套餐卡片改成照片海报背景（2026-12-07 17:1x）
+**起因**：用户拿两张参考图要求「把套餐界面背景改成这种风格，你甚至可以直接照抄」。先试 `ImageGen` 出了 5 张，用户改口「不用生成图片了，告诉我参数我自己找模型出」→ 出了纯文本 prompt 文档（桌面 `套餐卡片背景图-Prompt纯文本.txt`）→ 用户用自己模型出图 5 张 1024×1536。
+
+- **按内容对应价位，不按文件名顺序**：紫雾=6.8、云海日落=19.9、土星=48、冰川=95、极光=280（文件名 `09-01-36/40/44/46/49` 与价位无关，映射写在 `HANDOFF` 这里）。
+- **不裁 3:4**：这批图没有水印，原先文档里「裁底部 11%」是为了去水印，照做会切掉极光卡的山脊和冰川卡的冰柱根部 → 保留原 2:3，卡片直接 `aspect-[2/3]`，`object-cover` 零裁切。
+- 处理：Pillow 缩到 800×1200、WebP q82（`method=6`），5 张共 97KB（10.5 / 13.8 / 21 / 31.4 / 20.6）；产物带 hash 进 `dist/assets/plan-N-*.webp`。
+- `src/components/package-bg/plan-1..5.webp`；组件顶部 `const CARD_BACKDROPS = [planBg1..5]`，按下标取 `i % 5`（套餐多于 5 个就循环），原 `CARD_TONES` 渐变数组删掉。
+- 卡片形状从「宽扁 + active `flex-[1.65]` + 固定 `h-40/48`」改成 **等宽 `flex-1` + `aspect-[2/3]`**（窄卡 195×293、ratio 0.667 精确）；选中卡 `scale-[1.03]` + `shadow` + 右上白点，非选中卡图片 `brightness-[0.86] saturate-[0.95]`、hover 恢复；手机只留选中卡 `w-[58%] max-w-[230px]`（208×311）。
+- 卡内文字全部改白+阴影：左上 `01 / 05`（纯数字，不进 i18n）、名称 `line-clamp-2` 12.5/13px、价格 15/16px、有效期 10px `white/70`。
+- 遮罩拆成两段：顶部 `h-20 from-black/45`（给编号）、底部 `h-1/2 from-black/90 via-black/45`（给名称价格）。单段整卡 `black/32 → black/85` 会把天空压灰、中段失去通透感。
+- **关键坑**：弱化未选中卡时**不能给整卡加 `opacity`**，白字会一起变虚（实测紫雾卡与冰川卡几乎读不出）→ 只对 `<img>` 降 `brightness`，文字保持全白。
+- 验证：本地 + 线上各一轮。1440 五卡 195×293、图片全部 `naturalWidth>0`、`bodyScrollW = clientW = 1172`、`docW` 1440；390 单卡 208×311、`docW` 390；点第 3 张详情切 ¥48.00、第 5 张切 ¥280.00、280 弹窗「余额 ¥68.00 / 不足」确认禁用；en 下有效期显示 `Valid for 30 days`；console 0 error、i18n 611/14。
+- `/packages` 落地页（`pages/Packages.jsx` 的浅色栅格卡）**没有动**，只在控制台轮播上生效。
+
 
 ## 4. 必须遵守的坑（都踩过）
 
@@ -498,6 +512,7 @@
 51. **复制「成品界面」到窄容器，先算总宽再决定改哪里**。`PackageCarousel` 的卡宽是写死的 `w-60 / w-40`（5 张 940px），搬进 `max-w-4xl`（848px）就横向溢出，而它自己不报错、只是把页面撑出横向滚动条。这种「一排固定宽卡片」改成 `flex-[1.65]` + `flex-1` 让容器分配宽度，比一套套改像素值稳；改完要两件事一起查：`document.documentElement.scrollWidth` 等于视口宽，且 `absolute left-0/right-0` 的浮层箭头没有压到卡片（铺满后必压，改到圆点两侧）。
 52. **控制台新增一个界面 = 三处一起改，少一处就点不动**。`pages/Chat.jsx` 里一个 `?view=` 界面由 `RAIL_VIEWS`（白名单，不在里面 `view` 直接退回 chat）、左栏 `nav` 菜单数组（id/icon/label）、以及 `{view === '<id>' && <ConsolePanel>}` 渲染块三部分组成；漏改 `RAIL_VIEWS` 的表现是「点了菜单没反应、URL 也不带参数」，很容易误判成事件没绑上。整页型组件塞进来时给它 `embedded` 或 `className="mb-0"`，别让页面级 `mb-14` 在面板里留下半屏空白。
 53. **`npx wrangler pages deploy` 偶发 `auth token has expired … server could not be reached`**，是网络/代理问题而非登录失效（凭据没被改），原样重跑一次即可成功；不要急着重登把 token 弄丢。
+54. **照片当卡片背景的三件事**：① 弱化未选中卡只能降 `<img>` 的 `brightness`，**给整卡加 `opacity` 会连白色文字一起变虚**（浅色背景上基本读不出来）；② 竖版图塞进宽扁卡，`object-cover` 会裁掉约 40% 的构图，所以先定卡片的 `aspect-ratio` 再出图，本案反过来——图是 2:3，就把卡改成 `aspect-[2/3]` 零裁切；③ 单段 `from-black/45 via-transparent to-black/85` 会把画面中段压平发灰，改用两段独立遮罩（顶部 80px 管标签、底部 50% 管标题价格），天空能保住原色。
 
 ## 5. 待办（按优先级）
 
