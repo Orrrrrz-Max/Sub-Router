@@ -1157,6 +1157,11 @@
     "logs.walletRefundRecovery": "Difference refund",
     "logs.walletRefundQueued": "Queued for automatic recovery",
     "logs.platformAdvance": "Platform advance",
-    "logs.platformAdvanceOutstanding": "Outstanding"
+    "logs.platformAdvanceOutstanding": "Outstanding",
+    "tokens.tabGroups": "그룹",
+    "tokens.tabKeys": "키",
+    "tokens.tabsLabel": "API 페이지 섹션",
+    "tokens.tabConfig": "설정 내보내기",
+    "tokens.tabCatalog": "모델 카탈로그"
   }
 }

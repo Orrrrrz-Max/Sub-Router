@@ -1157,6 +1157,11 @@
     "输入价格": "Giriş Fiyat Giriş",
     "输出价格": "Çıktı Fiyat",
     "钱包": "Cüzdan",
-    "首字时间": "İlk Hediye Zamanı"
+    "首字时间": "İlk Hediye Zamanı",
+    "tokens.tabGroups": "Gruplar",
+    "tokens.tabKeys": "Anahtarlar",
+    "tokens.tabsLabel": "API sayfası bölümleri",
+    "tokens.tabConfig": "Yapılandırmayı aktar",
+    "tokens.tabCatalog": "Model kataloğu"
   }
 }

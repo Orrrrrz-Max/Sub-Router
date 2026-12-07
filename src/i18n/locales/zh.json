@@ -1220,6 +1220,11 @@
     "logs.platformAdvance": "平台垫付",
     "logs.platformAdvanceOutstanding": "待偿还",
     "turnstile.checking": "请稍候，正在进行人机验证",
-    "turnstile.failed": "人机验证加载失败，请刷新重试"
+    "turnstile.failed": "人机验证加载失败，请刷新重试",
+    "tokens.tabGroups": "分组",
+    "tokens.tabKeys": "密钥",
+    "tokens.tabsLabel": "API 页面分区",
+    "tokens.tabConfig": "配置导出",
+    "tokens.tabCatalog": "模型目录"
   }
 }

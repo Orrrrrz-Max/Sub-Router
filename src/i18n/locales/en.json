@@ -1220,6 +1220,11 @@
     "logs.platformAdvance": "Platform advance",
     "logs.platformAdvanceOutstanding": "Outstanding",
     "turnstile.checking": "Please wait while we verify you are human",
-    "turnstile.failed": "Human verification failed to load. Please refresh and try again."
+    "turnstile.failed": "Human verification failed to load. Please refresh and try again.",
+    "tokens.tabGroups": "Groups",
+    "tokens.tabKeys": "Keys",
+    "tokens.tabsLabel": "API page sections",
+    "tokens.tabConfig": "Config export",
+    "tokens.tabCatalog": "Model catalog"
   }
 }

@@ -1157,6 +1157,11 @@
     "logs.walletRefundRecovery": "Difference refund",
     "logs.walletRefundQueued": "Queued for automatic recovery",
     "logs.platformAdvance": "Platform advance",
-    "logs.platformAdvanceOutstanding": "Outstanding"
+    "logs.platformAdvanceOutstanding": "Outstanding",
+    "tokens.tabGroups": "Gruppen",
+    "tokens.tabKeys": "Schlüssel",
+    "tokens.tabsLabel": "API-Seitenbereiche",
+    "tokens.tabConfig": "Konfig-Export",
+    "tokens.tabCatalog": "Modellkatalog"
   }
 }

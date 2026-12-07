@@ -1069,6 +1069,11 @@
     "preview.proDesc": "Gói chính cho tần suất gọi cao, định tuyến tự động và thử lại khi lỗi.",
     "preview.teamDesc": "Phù hợp cho nhóm chia sẻ khóa, phân nhóm mô hình và vận hành ổn định trong môi trường production.",
     "common.mobileEffectWarning": "Hiệu ứng này chưa được tối ưu cho thiết bị di động. Hãy xem trên máy tính.",
-    "legal.allRightsReserved": "Bảo lưu mọi quyền."
+    "legal.allRightsReserved": "Bảo lưu mọi quyền.",
+    "tokens.tabGroups": "Nhóm",
+    "tokens.tabKeys": "Khóa",
+    "tokens.tabsLabel": "Các phần của trang API",
+    "tokens.tabConfig": "Xuất cấu hình",
+    "tokens.tabCatalog": "Danh mục mô hình"
   }
 }

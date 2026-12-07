@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 13:3x
+最后更新：2026-12-07 14:0x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://7948acce.wetoken-my.pages.dev（2026-12-07 13:3x，撤掉定价页/模型广场的套餐区块，`/packages` 接回独立套餐页；线上入口 `assets/index-Br-4uWOD.js` 与 `dist/index.html` 一致，`Pricing-QyUf3VaC.js` / `Packages-KHV03Llk.js`）。线上复验：`/pricing` 无套餐残留、首表 1230px，`/packages` 正常出 5 张套餐卡，`dashboard?view=models` 同步生效。上一版 https://ae42544e.wetoken-my.pages.dev（13:0x，分组磁贴加厂商角色）。
+- 最近一次部署：https://24ae9ee6.wetoken-my.pages.dev（2026-12-07 14:0x，API 页面拆四页签；线上入口 `assets/index-D5fmZe0x.js` 与 `dist/index.html` 一致，`Tokens-B-4sqs-l.js` 93,446 字节含 `tokens.tabGroups/tabConfig/tabCatalog`）。线上复验：四页签切换正常、最长块 2222px、390 一行四个页签无溢出、创建后自动跳密钥页、console 0 error。上一版 https://7948acce.wetoken-my.pages.dev（13:3x，撤套餐区块）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -363,6 +363,24 @@
 - `/packages` 原先 `Navigate → /pricing`（套餐卡片曾是这条路由的唯一落点）。撤掉卡片后这么重定向会变成「点套餐进来只有价格表」，所以把路由接回本体：`App.jsx` 加 `const Packages = lazy(...)`，路由改 `<Packages />`（该页 408 行一直在库里、从 b.ai 主题那次合并起就没被引用过）。线上实测 `/packages` 正常渲染 5 张套餐卡（6.8 元体验包 … 280 元畅享包），头部导航的「套餐」因此仍然可用。
 - 定价页与聊天「模型广场」共用 `PricingView`，改一处两边同时生效；实测 `dashboard?view=models` 无 `套餐方案 / 立即订阅` 残留。
 - 线上复验：`/pricing` 顶部顺序变成 标题 → 厂商 → 模型类型 → 搜索 → 首个厂商表，首表 `top=610`、宽 1230px 未变；console 0 error；i18n 611 键 / 14 语言通过（未增删文案键，`packages.*` 仍被独立套餐页使用）。
+
+### 3.30 API 页面拆成四个页签（2026-12-07 14:0x）
+**起因**：用户「api 界面有点太多了，得下拉好多才能拉到最下面，能不能拆分开，或者做一个导航跳转」。
+
+- 改造前整页 **4811px（1440）/ 7897px（390）**：英雄区 → 3 张快速创建卡 → 17 个分组磁贴 → 3 张密钥表 → 配置文件导出（1158px）→ 快捷安装与下载（1386px）全堆在一页。
+- 现在 `Tokens.jsx` 顶部一条分段控件（`role="tablist"`）切四块，只渲染当前块：
+  | 页签 | 内容 | 整页高度(1440) |
+  |---|---|---|
+  | 分组（默认） | 快速创建 3 卡 + 17 磁贴 | 1640px |
+  | 密钥 | 普通 / 官方 / 共享三张密钥表 | 1465px |
+  | 配置导出 | `ConfigExporter` | 1994px |
+  | 模型目录 | `DownloadCatalog` | 2222px |
+  最长的一块从 4811 降到 2222，看密钥从「滚到底」变成一次点击。
+- 计数做成页签徽标（分组 17 / 密钥 3），手机端隐藏图标保留文字与计数，`grid-cols-4` 一行放得下（390 实测无溢出/无换行）。
+- 页签切换后 `window.scrollTo(0)` + 逐个可滚动祖先 `scrollTop=0`：早期版本用 `scrollIntoView` 会在切到更短的密钥页时被夹到页脚（空隙不足），改成显式归零。
+- 创建成功自动切到「密钥」页签再弹新钥结果（用户建完就该看到它）。`ConfigExporter` 的选中 Key 随挂载重置，属预期。
+- 试过做 `sticky` 吸顶，实测站点头部本身就是 `sticky top-0 z-50`（还叠一条 PromoBar），页签吸在 `top-0` 直接藏到头部后面；跨主题算不出准确偏移，**撤回**，只保留页签在页面顶部 + 切换归零。
+- i18n 新增 `tokens.tabGroups/tabKeys/tabConfig/tabCatalog/tabsLabel` 5 键 ×14 语言（`tokens.tabTools` 中途拆成 config+catalog 后已删）。
 
 ## 4. 必须遵守的坑（都踩过）
 

@@ -1069,6 +1069,11 @@
     "preview.proDesc": "Conçu pour les appels fréquents, le routage automatique et la reprise après échec.",
     "preview.teamDesc": "Idéal pour les équipes qui partagent des clés, des groupes de modèles et des charges de production stables.",
     "common.mobileEffectWarning": "Cet effet n’est pas optimisé pour mobile. Consultez-le sur ordinateur.",
-    "legal.allRightsReserved": "Tous droits réservés."
+    "legal.allRightsReserved": "Tous droits réservés.",
+    "tokens.tabGroups": "Groupes",
+    "tokens.tabKeys": "Clés",
+    "tokens.tabsLabel": "Sections de la page API",
+    "tokens.tabConfig": "Exporter la config",
+    "tokens.tabCatalog": "Catalogue de modèles"
   }
 }

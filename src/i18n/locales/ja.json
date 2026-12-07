@@ -1069,6 +1069,11 @@
     "preview.proDesc": "高頻度の呼び出し、自動ルーティング、失敗時の再試行に対応した主力プランです。",
     "preview.teamDesc": "チームでのキー共有、モデルグループ、安定した本番利用に最適です。",
     "common.mobileEffectWarning": "このエフェクトはモバイル向けに最適化されていません。デスクトップでご覧ください。",
-    "legal.allRightsReserved": "すべての権利を保有します。"
+    "legal.allRightsReserved": "すべての権利を保有します。",
+    "tokens.tabGroups": "グループ",
+    "tokens.tabKeys": "キー",
+    "tokens.tabsLabel": "API ページのセクション",
+    "tokens.tabConfig": "設定エクスポート",
+    "tokens.tabCatalog": "モデルカタログ"
   }
 }

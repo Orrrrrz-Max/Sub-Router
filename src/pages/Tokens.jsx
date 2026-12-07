@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
   ArrowRight,
   CheckCircle2,
   Copy,
+  Download,
   KeyRound,
   Layers3,
   Plus,
@@ -12,6 +13,7 @@ import {
   Sparkles,
   Table2,
   WalletCards,
+  Wrench,
 } from 'lucide-react';
 import {
   getTokens,
@@ -255,6 +257,26 @@ export default function Tokens({ embedded = false }) {
   const { t } = useTranslation();
   const { site } = useSite();
   const { symbol, rate, code, usdRate } = useCurrency();
+  /* One page used to stack groups (17 tiles) on top of three key tables plus
+     the exporter and the catalog, which made "scroll to the bottom" a chore.
+     Three tabs keep every surface but only one of them on screen at a time. */
+  const [tab, setTab] = useState('groups');
+  const tabBarRef = useRef(null);
+  const switchTab = (next) => {
+    setTab(next);
+    /* Tabs differ a lot in height (the key list is ~1.4k px, the exporter and
+       the catalog are each over 1k), so switching from the bottom of one tab
+       used to leave the viewport parked near the footer of the next. Reset the
+       window and any scroll container the console puts around this page. */
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0 });
+      let node = tabBarRef.current?.parentElement;
+      while (node && node !== document.body) {
+        if (/(auto|scroll)/.test(window.getComputedStyle(node).overflowY)) node.scrollTop = 0;
+        node = node.parentElement;
+      }
+    });
+  };
   const [tokens, setTokens] = useState([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
@@ -551,6 +573,8 @@ export default function Tokens({ embedded = false }) {
         closeCreateModal();
         const createdKey = res.data.data?.key;
         if (createdKey) setNewKey(createdKey);
+        /* The new key lands in the list, which now lives under its own tab. */
+        switchTab('keys');
         await load();
       }
     } catch (e) { /* interceptor */ }
@@ -793,7 +817,54 @@ export default function Tokens({ embedded = false }) {
         </div>
       </section>
 
+      {/* Tab bar: four surfaces of the same page, one on screen at a time. */}
+      <div
+        ref={tabBarRef}
+        role="tablist"
+        aria-label={t('tokens.tabsLabel')}
+        className="mb-6 grid w-full grid-cols-4 gap-1 rounded-2xl border border-page-divider bg-[var(--page-surface)] p-1.5 sm:inline-flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-1.5"
+      >
+        {[
+          { id: 'groups', icon: Layers3, label: t('tokens.tabGroups'), count: keyGroups.length },
+          { id: 'keys', icon: KeyRound, label: t('tokens.tabKeys'), count: tokens.length },
+          { id: 'config', icon: Wrench, label: t('tokens.tabConfig'), count: 0 },
+          { id: 'catalog', icon: Download, label: t('tokens.tabCatalog'), count: 0 },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => switchTab(item.id)}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition-colors sm:px-3 sm:text-xs ${
+                active
+                  ? 'bg-brand-500 text-white shadow-sm shadow-brand-500/20'
+                  : 'text-page-secondary hover:bg-page-surface hover:text-page'
+              }`}
+            >
+              {/* Narrow screens keep the labels and the counts, drop the icons:
+                  four tabs at 390px only fit when each is ~85px wide. */}
+              <Icon className="hidden h-3.5 w-3.5 sm:block" />
+              {item.label}
+              {item.count > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                    active ? 'bg-white/20 text-white' : 'bg-page-surface text-page-muted'
+                  }`}
+                >
+                  {item.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
       {/* ========== Section 1: Create Key with Groups ========== */}
+      {tab === 'groups' && (
       <div className="mb-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -896,6 +967,7 @@ export default function Tokens({ embedded = false }) {
           </div>
         )}
       </div>
+      )}
 
       {/* ========== Create Modal ========== */}
       {showCreate && (
@@ -1125,6 +1197,7 @@ export default function Tokens({ embedded = false }) {
         </div>
       )}
 
+      {tab === 'keys' && (
       <div className="space-y-8">
         <TokenListSection
           title={t('tokens.myKeys')}
@@ -1181,14 +1254,11 @@ export default function Tokens({ embedded = false }) {
           />
         )}
       </div>
+      )}
 
-      <div className="mt-8">
-        <ConfigExporter tokens={tokens} />
-      </div>
+      {tab === 'config' && <ConfigExporter tokens={tokens} />}
 
-      <div className="mt-10">
-        <DownloadCatalog />
-      </div>
+      {tab === 'catalog' && <DownloadCatalog />}
     </div>
   );
 }

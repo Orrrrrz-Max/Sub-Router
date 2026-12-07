@@ -1081,6 +1081,11 @@
     "preview.proDesc": "適合高頻呼叫、自動路由和失敗重試的主力方案。",
     "preview.teamDesc": "適合團隊共享金鑰、模型群組和穩定的正式環境呼叫。",
     "common.mobileEffectWarning": "此效果未針對行動裝置最佳化，請在桌面裝置上檢視。",
-    "legal.allRightsReserved": "保留所有權利。"
+    "legal.allRightsReserved": "保留所有權利。",
+    "tokens.tabGroups": "分組",
+    "tokens.tabKeys": "密鑰",
+    "tokens.tabsLabel": "API 頁面分區",
+    "tokens.tabConfig": "設定檔匯出",
+    "tokens.tabCatalog": "模型目錄"
   }
 }
