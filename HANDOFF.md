@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 23:0x
+最后更新：2026-12-08 00:4x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -486,6 +486,19 @@
 - 部署：https://9057f2f0.wetoken-my.pages.dev（入口 `assets/index-B7UVaoct.js`、`AgentApp-7d-u1Dfp.js`），wetoken.lol 已同步；`wetoken.lol/agent` 200。
 - 没做（下一会话可接）：`项目`（会话分组/文件夹）、定时任务、生图/视频/短剧入口、工具调用与思考过程的折叠展示、把 `wetoken.lol/agent` 挂到营销站导航。
 
+### 3.40 打包成 Windows 桌面应用（2026-12-08 00:3x）
+**起因**：上一轮交付了网页版 `/agent`，用户回「不是，我希望是个电脑应用」。所以做 Electron 壳：同一份前端，双击即开。
+
+- 目录 `desktop/`：`main.cjs`（窗口、单实例锁、窗口尺寸记忆、外链外抛、快捷键、F12、自检钩子）、`server.cjs`（静态托管 + 反向代理）、`proxy-agent.cjs`（自写 CONNECT 隧道）、`build.cjs`（组装 + rcedit + 快捷方式）、`README.md`。
+- **不 `loadURL('https://wetoken.lol/agent')`**，而是本地 `http://127.0.0.1:43117/agent`。三个理由：axios `baseURL` 是空字符串必须同源、SPA 深链要能直接开、cookie 只有落在自己 origin 上才能跨重启。副作用是桌面版顺带把整个站点（登录/充值/模型广场）也装进来了。
+- 反代只过 `/api/` 与 `/v1/`，其余走静态 + SPA 回退（有扩展名的才 404）。转发时去掉 hop-by-hop 与 `accept-encoding`（要 `identity`，SSE 不能被 gzip 卡住），`res.flushHeaders()` 后 `pipe`。
+- 必须重写的响应头：`Set-Cookie` 剥掉 `Domain` / `Secure` / `SameSite`（否则 127.0.0.1 收不到登录态）；`Location` 里 `wetoken.lol` 换成本地 origin（否则登录跳转会跑出窗口）。
+- 代理：Node socket 不吃系统代理，所以 `session.defaultSession.resolveProxy()` 问一次，把 `PROXY host:port` 交给内置隧道；`DIRECT` 但进程带 `http(s)_proxy` 时用环境变量；上游是 `127.0.0.1/localhost` 时永远直连。`WA_UPSTREAM` 可整体换后端（http/https 都支持）。
+- 打包：`npm run desktop:build`（`--shortcut` 建桌面快捷方式，`--skip-site-build` 跳过 vite）。流程 = robocopy 复制 `node_modules/electron/dist` → `resources/app/` 只放 4 个 cjs + package.json + icon + dist（**没有 node_modules**）→ exe 改名 `wetoken agent.exe` → rcedit 写图标与版本 → 调用系统脚本宿主以 `-EncodedCommand` 建 `.lnk`（UTF-16 base64，中文/空格路径不炸）。
+- 产物：`desktop/release/wetoken-agent/wetoken agent.exe`，275MB（Electron 269MB + 站点 7.6MB），`desktop/release/` 已进 `.gitignore`。
+- 验证（打包后的 exe 实测，不是 dev server）：mock 上游 4400 → `/api/dist/site/models` 12 个模型进下拉；附件 `验收.md` 进 chip 与 `<file>` 块；SSE 58 帧（首帧 34ms、末帧 1.8s，确认不是整段糊上来）；Markdown 表格 + 代码块正常；发两轮后重开仍在（`%APPDATA%\wetoken agent` 持久化）；1306×843 下 `docW == vw`。
+- 桌面版与网页版共用 `src/`，网页部署不受影响；`npm run build` 后重新执行 `desktop:build` 即可把新前端打进 exe。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -556,7 +569,20 @@
 64. **`vite build` 会清空 `dist/functions`**，部署前必须走 `npm run build`（= build + `sync-functions.mjs`），否则 `/api`、`/v1` 全 404；或者手动 `node scripts/sync-functions.mjs`。
 65. **本目录的 python heredoc 编辑偶尔会执行两遍**（同一段 replace 落两次），表现为 `The symbol "xxx" has already been declared`。改完 `grep -c` 一遍再 build。
 
+66. **本机 Electron 的 GPU 进程必崩**（`exit_code=5` → `GPU process isn't usable. Goodbye.`，进程直接退 3）。`--disable-gpu` 单独不够，必须 `--disable-gpu --in-process-gpu`；否则窗口刚建好就没了。用户真机不需要这个参数。
+67. **`webPreferences.sandbox: true` 在这个环境里会让 Network service（Utility）连环崩溃**，页面白屏。用 `sandbox: false` + `contextIsolation: true` + `nodeIntegration: false`。
+68. **`ELECTRON_RUN_AS_NODE=1` 是 WorkBuddy 自带的环境变量**，`npx electron desktop` 会以 Node 模式跑，`require('electron')` 返回字符串路径，`app.setAppUserModelId` 直接 undefined。启动必须 `env -u ELECTRON_RUN_AS_NODE`（打包后的 exe 不受影响）。
+69. **Windows GUI 子系统的 exe 没有 stdout**：重定向也拿不到 `console.log`。桌面版验证只能靠 `WA_SELFTEST=<png>` 落图 + `executeJavaScript` 的返回值，别指望命令行看日志。
+70. **`fs.cpSync` 复制 269MB Electron 运行时极慢**（Windows 小文件，7 分钟都没完，超时后 `release/` 还是空的）。换 `robocopy SRC DST /E`，退出码 1–7 都算成功，`execFileSync` 要吞掉。
+71. **`https-proxy-agent@9` 是 ESM-only**，CJS `require` 抛 `ERR_REQUIRE_ESM`（会连带 `showErrorBox` + 退出）。要么动态 `import()`，要么自己写 CONNECT 隧道——选了后者，连带发布包不需要任何 node_modules。
+72. **`serveStatic` 的目录穿越检查不能用裸 `startsWith(root)`**：`path.join` 产出反斜杠、传入的 root 可能是正斜杠，`E:/x/dist` vs `E:\x\dist` 必失败 → 所有页面 403。先 `path.resolve(root)`，再比 `target === root || startsWith(root + path.sep)`。
+73. **`Set-Cookie: session=...; Domain=.wetoken.lol; Secure; SameSite=None` 在 127.0.0.1 会被浏览器直接丢弃**，表现是「登录成功但一刷新又未登录」。反代必须剥 `Domain`/`Secure`/`SameSite` 三段。
+74. **调试端口会被上一轮残留进程占着**：`npx electron` 的父进程被 timeout 杀掉后，Electron 子进程会继续占 43117 与 9222，下一次启动因单实例锁静默退出（日志为空）。验证前先结束残留的 electron 进程再启动。
+
 ## 5. 待办（按优先级）
+
+**P1 — 桌面版分发（2026-12-08 00:4x）**
+现在交付的是免安装目录（`desktop/release/wetoken-agent/`，275MB）+ 桌面快捷方式，够用但不便于传给别人。要补：① NSIS 安装包（electron-builder 或 portable 自解压，需下载 winCodeSign/NSIS，注意国内镜像）；② 版本更新（`app.getVersion()` 与线上某处的 `version.json` 比对，或 `electron-updater`）；③ 托盘常驻 + 开机自启（可选）；④ 关掉窗口即退出还是留托盘，要产品决策。另：`desktop:build` 每次都会重跑 `vite build`，只想换外壳代码时加 `--skip-site-build`。
 
 
 **P1.5 — 用后端 `vendor_name` 取代正则分组（2026-12-06 11:xx 发现，未做）**
