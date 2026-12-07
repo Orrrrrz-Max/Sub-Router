@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 13:0x
+最后更新：2026-12-07 13:3x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://ae42544e.wetoken-my.pages.dev（2026-12-07 13:0x，分组磁贴加厂商角色底图；线上入口 `assets/index-KPqCZqlc.js` 与 `dist/index.html` 一致，`Tokens-C16NgHSF.js` 91,732 字节，16 张 WebP 角色图线上 200）；上一版 https://52156671.wetoken-my.pages.dev（02:4x，方形磁贴）。线上复验：17 个分组 17 张带图、三档宽度无横向溢出、console 0 error
+- 最近一次部署：https://7948acce.wetoken-my.pages.dev（2026-12-07 13:3x，撤掉定价页/模型广场的套餐区块，`/packages` 接回独立套餐页；线上入口 `assets/index-Br-4uWOD.js` 与 `dist/index.html` 一致，`Pricing-QyUf3VaC.js` / `Packages-KHV03Llk.js`）。线上复验：`/pricing` 无套餐残留、首表 1230px，`/packages` 正常出 5 张套餐卡，`dashboard?view=models` 同步生效。上一版 https://ae42544e.wetoken-my.pages.dev（13:0x，分组磁贴加厂商角色）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -355,6 +355,14 @@
 - 卡片改成「左列文字 + 右下角色」：`overflow-hidden`，角色 `absolute -bottom-2 -right-2 w-[68%]`（`pointer-events-none` + `aria-hidden`），图标缩到 20px、名称 11px `line-clamp-2` 且 `pr-3` 让开右上角参考价按钮，模型数改左下白底胶囊；顶部加 `h-12` 白色渐变遮罩（`from-page-surface via-page-surface/70`）保证橙发/银发压过来时名字仍可读。
 - 实测（真实 17 条分组 mock）：1440 全部 17 张带图、153px、整块 478px；1160 → 133px/419px；390 → 113px/726px；三档 `scrollWidth == innerWidth`，无 broken image，console 0 error。线上用真实资源 + 拦截接口复验，17/17 有图。
 - 部署：https://ae42544e.wetoken-my.pages.dev（入口 `assets/index-KPqCZqlc.js`，`Tokens-C16NgHSF.js` 91,732 字节；`assets/workbuddy-CKmGKdUi.webp` 线上 200 / 18,876 字节）。wetoken.lol 已同步。
+
+### 3.29 模型广场/定价页撤掉套餐区块（2026-12-07 13:3x）
+**起因**：用户「模型广场上的那个套餐界面，删了吧」。
+
+- `src/pages/Pricing.jsx` 删 `import PackageCarousel` 与 `<PackageCarousel />`，顺带删掉组件文件 `src/components/PackageCarousel.jsx`（410 行，唯一引用点就在定价页）。要回滚：`git show 071305a:src/components/PackageCarousel.jsx > src/components/PackageCarousel.jsx`。
+- `/packages` 原先 `Navigate → /pricing`（套餐卡片曾是这条路由的唯一落点）。撤掉卡片后这么重定向会变成「点套餐进来只有价格表」，所以把路由接回本体：`App.jsx` 加 `const Packages = lazy(...)`，路由改 `<Packages />`（该页 408 行一直在库里、从 b.ai 主题那次合并起就没被引用过）。线上实测 `/packages` 正常渲染 5 张套餐卡（6.8 元体验包 … 280 元畅享包），头部导航的「套餐」因此仍然可用。
+- 定价页与聊天「模型广场」共用 `PricingView`，改一处两边同时生效；实测 `dashboard?view=models` 无 `套餐方案 / 立即订阅` 残留。
+- 线上复验：`/pricing` 顶部顺序变成 标题 → 厂商 → 模型类型 → 搜索 → 首个厂商表，首表 `top=610`、宽 1230px 未变；console 0 error；i18n 611 键 / 14 语言通过（未增删文案键，`packages.*` 仍被独立套餐页使用）。
 
 ## 4. 必须遵守的坑（都踩过）
 

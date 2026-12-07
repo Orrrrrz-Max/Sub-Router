@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ExternalLink, LayoutGrid } from "lucide-react";
 import { getSiteModels } from "../api";
 import VendorIcon from "../components/VendorIcon";
-import PackageCarousel from "../components/PackageCarousel";
 import { sortModelsByBrand, vendorNameRank } from "../lib/modelVendors";
 import { useCurrency, useSite } from "../context/SiteContext";
 import { getOfficialPrice } from "../utils/officialEquiv";
@@ -1382,12 +1381,6 @@ export default function Pricing({ embedded = false }) {
           </p>
         </div>
       )}
-
-      {/* Packages stay: "model market" is meant to carry the whole pricing
-          page, plans included — which is also the only console entry left for
-          /packages now that the rail reads usage / API / top-up / invites /
-          models. */}
-      <PackageCarousel />
 
       {/* Vendor Filter */}
       {availableVendors.length > 0 && (

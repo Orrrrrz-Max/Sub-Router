@@ -16,6 +16,7 @@ const Chat = lazy(() => import("./pages/Chat"));
 const AffiliateCenter = lazy(() => import("./pages/AffiliateCenter"));
 const Tokens = lazy(() => import("./pages/Tokens"));
 const Pricing = lazy(() => import("./pages/Pricing"));
+const Packages = lazy(() => import("./pages/Packages"));
 const Docs = lazy(() => import("./pages/Docs"));
 const OfficialChannels = lazy(() => import("./pages/OfficialChannels"));
 const AppMarket = lazy(() => import("./pages/AppMarket"));
@@ -171,7 +172,7 @@ function ThemedRoutes() {
             path="/official-channels/:channelId"
             element={<OfficialChannelsRoute />}
           />
-          <Route path="/packages" element={<Navigate to="/pricing" replace />} />
+          <Route path="/packages" element={<Packages />} />
           <Route path="/apps" element={<AppMarketRoute />} />
           <Route path="/sub-site" element={<SubDistributor />} />
           <Route path="/login" element={<Login />} />
