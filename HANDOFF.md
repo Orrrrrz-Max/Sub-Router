@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 02:4x
+最后更新：2026-12-07 13:0x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://52156671.wetoken-my.pages.dev（2026-12-07 02:4x，API 分组改方形卡片；线上入口 `assets/index-Cn7ibALF.js`，`Tokens-okk5C0cE.js` 89,634 字节含 `aspect-square` / `grid-cols-7`）；上一版 https://dbd9914b.wetoken-my.pages.dev（02:2x，定价页价格列按后端口径）。定价页已线上复验：真实 197 模型 7 列 1230px 不横滚、主表无缓存价格文本、console 0 error
+- 最近一次部署：https://ae42544e.wetoken-my.pages.dev（2026-12-07 13:0x，分组磁贴加厂商角色底图；线上入口 `assets/index-KPqCZqlc.js` 与 `dist/index.html` 一致，`Tokens-C16NgHSF.js` 91,732 字节，16 张 WebP 角色图线上 200）；上一版 https://52156671.wetoken-my.pages.dev（02:4x，方形磁贴）。线上复验：17 个分组 17 张带图、三档宽度无横向溢出、console 0 error
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -347,6 +347,15 @@
 - 验证：本地 mock（真实 key-groups 17 条）1440/1160/390 尺寸一致、无横向溢出、点角标弹窗标题「workbuddy专用分组 · 分组参考价」、console 0 error；线上产物 `Tokens-okk5C0cE.js` 含 `aspect-square` / `grid-cols-7`。线上 `/dashboard?view=keys` 需真实登录态，静态核对产物 + 本地 mock 双重验证。
 - 部署：https://52156671.wetoken-my.pages.dev。
 
+### 3.28 分组磁贴加厂商角色（AI 娘）底图（2026-12-07 13:0x）
+**起因**：用户「卡片内留白太多；各家不是都有广为流传的动漫形象吗，能不能找了套上去，先出一批确认」。
+
+- **不套用社区画作**：萌娘百科上 DeepSeek 鲸鱼娘、Claude 娘、千问娘、GLM 娘、Seed 娘这些形象都是同人二创（千问娘虽被官方收编），画作版权归画手，直接抠图商用有风险。做法是**读设定、重画原创**：抄「辨识特征」而不是抄图 —— 鲸鱼娘＝蓝渐变长发＋头顶背鳍呆毛＋耳鳍＋鲸尾＋蓝白女仆装；Claude 娘＝橙长直发＋放射状花朵头饰＋橙黑白礼服＋抱书；千问娘＝蓝紫长发侧编＋小帽＋汉洋折衷长裙＋折扇；GLM 娘＝黑发狐耳＋白尖狐尾＋黑白长裙＋黑书；豆包/Seed＝紫蓝渐变单马尾＋工牌＋抱棕色圆脸玩偶；ChatGPT 娘＝银白发＋小龙角＋白青科技外套。
+- 16 张 1024 定稿→抠底→裁方→ **256px WebP（q84）**，合计 **305KB**（原 PNG 5.4MB），落在 `src/components/vendor-mascots/*.webp`，由 `src/lib/vendorMascots.js` 按 `vendor_category` 归一化匹配（正则表顺序同 `vendorMarks.js`），无厂商分类的组按组名兜底（`图像生成` → 画师）。
+- 卡片改成「左列文字 + 右下角色」：`overflow-hidden`，角色 `absolute -bottom-2 -right-2 w-[68%]`（`pointer-events-none` + `aria-hidden`），图标缩到 20px、名称 11px `line-clamp-2` 且 `pr-3` 让开右上角参考价按钮，模型数改左下白底胶囊；顶部加 `h-12` 白色渐变遮罩（`from-page-surface via-page-surface/70`）保证橙发/银发压过来时名字仍可读。
+- 实测（真实 17 条分组 mock）：1440 全部 17 张带图、153px、整块 478px；1160 → 133px/419px；390 → 113px/726px；三档 `scrollWidth == innerWidth`，无 broken image，console 0 error。线上用真实资源 + 拦截接口复验，17/17 有图。
+- 部署：https://ae42544e.wetoken-my.pages.dev（入口 `assets/index-KPqCZqlc.js`，`Tokens-C16NgHSF.js` 91,732 字节；`assets/workbuddy-CKmGKdUi.webp` 线上 200 / 18,876 字节）。wetoken.lol 已同步。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -396,6 +405,7 @@
 44. **「小巧」是把每一行都减掉，不是把字号调小**。分组卡片原来 5 段式（图标行 / 胶囊行 / 两行说明 / 三列统计 / 页脚）——真正的省空间手段是删段：三列统计并成页脚一行、说明两行压成一行、去掉两条分隔线、padding 16→12，卡片高度直接砍掉近一半（现在 124px，此前是三列统计 + 两行说明），信息只少了两项用户明说不要的。图标要放在「名字左边本来留着的槽」里，别新开一个位置：槽里换成 logo 后，原来的厂商胶囊就必须去掉图标，否则同一个标志在一张卡上出现两次。
 45. **接口的「隐藏字段」通常藏在一个查询参数里**。`/api/dist/site/models` 不加参数只给价格与总量，加 `include_metrics=1` 才有可用度 / 缓存命中率 / 首字延时 / tok/s。看到别处页面有某组指标而自己没有，先翻该接口的参数（对照官方前端源码 `getSiteModels(params)` 的调用点），比从零造统计靠谱。另外这类指标大量为 null（近一半模型没有可用度样本），必须 null → `-`，不要显示 0，否则「无数据」会被读成「全挂了」。
 46. **「过滤没生效」先看构造函数有没有把字段丢掉**。`parseTokenPricingRows` 明明给每行打了 `key`，但 `formatPricingDetailRows` 在 `.map()` 里重新 `return {...}` 时没带 `key`，于是调用方的 `new Set(['cr','cc','cc1h']).has(row.key)` 永远 false，一条缓存行都没被过滤掉；更误导的是压缩产物里过滤逻辑和 Set 都在，光看代码会以为「已经生效」。凡「中间层重建对象」的地方，字段要逐层显式传递。同类的算术坑：官方价倍数必须同口径相除（两边都是 USD/Mtok），别先乘 `rate` 再比。
+48. **生图要「透明底」往往拿到的是画上去的棋盘格**。模型把透明度画成了灰白格，PNG 色彩类型仍是 RGB（`od -j24 -N2` 看 `8 2`），所以「透明底」不能用。正解是改用 `solid pure white background` 重新出图，再按「亮且中性」做边界洪水填充抠底：棋盘格两种灰（≈217–225 / 235–245）都要在阈值内，`mn>=212 && max-min<=20` 才连通；阈值只取 225 会让深色格成为墙，只抠掉一半格子，看起来像「抠了但没抠干净」。同批图统一 `crop→补方→256px WebP`，5.4MB PNG 能压到 305KB。
 47. **方形卡的高度由列宽决定，所以「再小一点」要加列不要改 padding**。`aspect-square` 卡片的高度 = 网格列宽，列数少一张卡就变成巨块（17 个分组：7 列 → 153px、3 列 → 390px）。这次先定 `grid-cols-3/4/5/6/7` 再谈卡片内部留白，整块高度就从 ~790px 降到 478px；反过来只缩 `p-3→p-2` 对总高度几乎没影响。方形卡还要接受「装不下」：描述、标签、页脚这些横向才有意义的元素必须整块删掉，靠 `line-clamp-2` 保住名称，剩余信息（推荐 / 不可用 / 参考价）改成角标与 `title`。
 ## 5. 待办（按优先级）
 

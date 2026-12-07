@@ -31,6 +31,7 @@ import CreatedKeyResultModal from '../components/CreatedKeyResultModal';
 import DownloadCatalog from '../components/DownloadCatalog';
 import VendorIcon from '../components/VendorIcon';
 import { vendorMarkFor } from '../lib/vendorMarks';
+import { vendorMascotFor } from '../lib/vendorMascots';
 import { useCurrency, useSite } from '../context/SiteContext';
 import { formatPricingDetailRows } from '../utils/pricingDetails';
 import toast from 'react-hot-toast';
@@ -1861,6 +1862,7 @@ function TokenControlFields({
 function KeyGroupCard({ group, onSelect, onViewPricing, t }) {
   const isUnavailable = group.is_unavailable;
   const vendorMark = vendorMarkFor(group.vendor_category);
+  const mascot = vendorMascotFor(group.vendor_category, group.name);
   /* Limits are comma-joined lists; an empty one means the group is not
      narrowed down, which is worth printing as "unlimited" rather than blank. */
   const modelCount = String(group.model_limits || '')
@@ -1880,33 +1882,53 @@ function KeyGroupCard({ group, onSelect, onViewPricing, t }) {
           onSelect(group);
         }
       }}
-      className={`group glass-sm relative flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl p-2 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
+      className={`group glass-sm relative aspect-square overflow-hidden rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 ${
         isUnavailable
           ? 'opacity-65'
           : 'cursor-pointer hover:-translate-y-0.5 hover:border-brand-500/40 hover:shadow-lg hover:shadow-brand-500/5'
       }`}
     >
-      {/* The icon slot carries the vendor mark; the generic layer glyph stays
-          only for groups without a vendor category. */}
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-page-divider bg-page-surface text-page">
-        {vendorMark ? (
-          <VendorIcon
-            icon={vendorMark}
-            name={group.vendor_category || group.name}
-            size={18}
-          />
-        ) : (
-          <Layers3 className="h-4 w-4 text-page-secondary" />
-        )}
-      </span>
-      <p className="line-clamp-2 w-full break-words text-[11px] font-bold leading-4 text-page">
-        {group.name}
-      </p>
-      <span className="w-full truncate text-[10px] leading-3 text-page-muted">
-        {modelCount
-          ? `${modelCount} ${t('tokens.groupMetaModels')}`
-          : t('tokens.groupMetaUnlimited')}
-      </span>
+      {/* The mascot occupies the corner the text never reaches: the name and the
+          count sit in a left column, the art bleeds off the bottom-right edge.
+          That is what removes the dead centre the plain tile used to have. */}
+      {mascot && (
+        <img
+          src={mascot}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          draggable={false}
+          className="pointer-events-none absolute -bottom-2 -right-2 w-[68%] select-none object-contain"
+        />
+      )}
+      {/* Scrim behind the name: several mascots have hair that reaches the top
+          edge, and 11px text over an orange fringe is unreadable without it. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-[5] h-12 bg-gradient-to-b from-page-surface via-page-surface/70 to-transparent" />
+      <div className="relative z-10 flex h-full flex-col justify-between p-2.5">
+        <div className="flex items-start gap-1.5">
+          {/* The icon slot carries the vendor mark; the generic layer glyph stays
+              only for groups without a vendor category. */}
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-page-divider bg-page-surface/90 text-page">
+            {vendorMark ? (
+              <VendorIcon
+                icon={vendorMark}
+                name={group.vendor_category || group.name}
+                size={12}
+              />
+            ) : (
+              <Layers3 className="h-3 w-3 text-page-secondary" />
+            )}
+          </span>
+          <p className="line-clamp-2 min-w-0 pr-3 text-[11px] font-bold leading-4 text-page">
+            {group.name}
+          </p>
+        </div>
+        <span className="inline-flex max-w-full self-start truncate rounded-full border border-page-divider bg-page-surface/85 px-1.5 py-0.5 text-[10px] font-medium leading-3 text-page-muted">
+          {modelCount
+            ? `${modelCount} ${t('tokens.groupMetaModels')}`
+            : t('tokens.groupMetaUnlimited')}
+        </span>
+      </div>
       {group.is_recommended && (
         <span
           className="absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500"
