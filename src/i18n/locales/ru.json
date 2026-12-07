@@ -1073,7 +1073,7 @@
     "tokens.tabGroups": "Группы",
     "tokens.tabKeys": "Ключи",
     "tokens.tabsLabel": "Разделы страницы API",
-    "tokens.tabConfig": "Экспорт конфига",
-    "tokens.tabCatalog": "Каталог моделей"
+    "tokens.tabConfig": "Быстрый экспорт",
+    "tokens.tabCatalog": "Быстрая загрузка"
   }
 }

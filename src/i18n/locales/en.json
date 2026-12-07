@@ -1224,7 +1224,7 @@
     "tokens.tabGroups": "Groups",
     "tokens.tabKeys": "Keys",
     "tokens.tabsLabel": "API page sections",
-    "tokens.tabConfig": "Config export",
-    "tokens.tabCatalog": "Model catalog"
+    "tokens.tabConfig": "Quick export",
+    "tokens.tabCatalog": "Quick download"
   }
 }

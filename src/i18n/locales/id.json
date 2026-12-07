@@ -1161,7 +1161,7 @@
     "tokens.tabGroups": "Grup",
     "tokens.tabKeys": "Kunci",
     "tokens.tabsLabel": "Bagian halaman API",
-    "tokens.tabConfig": "Ekspor konfigurasi",
-    "tokens.tabCatalog": "Katalog model"
+    "tokens.tabConfig": "Ekspor cepat",
+    "tokens.tabCatalog": "Unduhan cepat"
   }
 }

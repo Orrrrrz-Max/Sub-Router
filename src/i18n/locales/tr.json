@@ -1161,7 +1161,7 @@
     "tokens.tabGroups": "Gruplar",
     "tokens.tabKeys": "Anahtarlar",
     "tokens.tabsLabel": "API sayfası bölümleri",
-    "tokens.tabConfig": "Yapılandırmayı aktar",
-    "tokens.tabCatalog": "Model kataloğu"
+    "tokens.tabConfig": "Hızlı dışa aktarma",
+    "tokens.tabCatalog": "Hızlı indirme"
   }
 }

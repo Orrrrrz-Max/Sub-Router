@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-07 14:0x
+最后更新：2026-12-07 15:3x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -46,7 +46,7 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://24ae9ee6.wetoken-my.pages.dev（2026-12-07 14:0x，API 页面拆四页签；线上入口 `assets/index-D5fmZe0x.js` 与 `dist/index.html` 一致，`Tokens-B-4sqs-l.js` 93,446 字节含 `tokens.tabGroups/tabConfig/tabCatalog`）。线上复验：四页签切换正常、最长块 2222px、390 一行四个页签无溢出、创建后自动跳密钥页、console 0 error。上一版 https://7948acce.wetoken-my.pages.dev（13:3x，撤套餐区块）。
+- 最近一次部署：https://d6c82bd5.wetoken-my.pages.dev（2026-12-07 15:3x，页签改名「快速导出 / 快速下载」+ 手机端 2×2；线上入口 `assets/index-DJiETHNj.js` 与 `dist/index.html` 一致，`Tokens-Bwu5O2_Y.js` 93,463 字节）。线上复验：四页签文案正确、两页内容照常渲染、390 下页签栏 90px 无横向滚动、console 0 error。上一版 https://24ae9ee6.wetoken-my.pages.dev（14:0x，API 页面拆四页签）。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -382,6 +382,15 @@
 - 试过做 `sticky` 吸顶，实测站点头部本身就是 `sticky top-0 z-50`（还叠一条 PromoBar），页签吸在 `top-0` 直接藏到头部后面；跨主题算不出准确偏移，**撤回**，只保留页签在页面顶部 + 切换归零。
 - i18n 新增 `tokens.tabGroups/tabKeys/tabConfig/tabCatalog/tabsLabel` 5 键 ×14 语言（`tokens.tabTools` 中途拆成 config+catalog 后已删）。
 
+### 3.31 页签改名「快速导出 / 快速下载」+ 手机端 2×2（2026-12-07 15:3x）
+**起因**：用户「把配置导出改成快速导出，模型目录改成快速下载」。潜台词是这两个页签不是「管理配置」和「看目录」，而是两步到位的一次性动作，名字要像按钮。
+
+- 只改值不改键：`tokens.tabConfig` / `tokens.tabCatalog` 的 14 语言文案换成「快速导出 / 快速下载」口径（zh 快速导出/快速下载，zh-TW 快速匯出/快速下載，en Quick export/Quick download，de Schnell-Export/Schnell-Download，ru Быстрый экспорт/Быстрая загрузка，ja クイックエクスポート/クイックダウンロード …）。键名沿用 `tabConfig/tabCatalog`，页面结构与 `ConfigExporter` / `DownloadCatalog` 的组件名不动，只是入口名字变了。
+- 德语刻意用**连字符**复合词（Schnell-Export 而非 Schnellexport）：390px 下每个页签只有 ~71px 文字位，无空格的长单词会被全局 `overflow-wrap` 从中间劈开（实测 `Gruppe n 1 7`、`Schnellexpor t`），连字符给了合法断点。
+- 手机端页签从 `grid-cols-4` 改 `grid-cols-2`（`sm` 起仍是单行 `inline-flex`）：四列时 fr 的 `Téléchargement rapide` 会被劈成 `Téléchargem / ent rapide`，de/ru/ja/es/tr 同样中招——不是字号问题，是列宽 83px 装不下任何 >10 字符的单词，2×2 让每个页签有 175px。代价：页签栏 52px → 90px（+38px），整页仍比拆分前短得多。
+- 顺带把按钮内 `gap-1.5 → gap-1`（`sm:gap-1.5`）、徽标 `px-1.5 → px-1`（`sm:px-1.5`），让「名称 + 计数」在窄屏不互相挤破。
+- 验证：14 语言 × 1440/390 全量测 `scrollWidth/scrollHeight` 无一处溢出（`docW` 恒等于视口宽），两页签点击后内容照常（快速下载首屏 h2 =「快捷安装与下载」），本地与线上各一轮、console 0 error，i18n 审计仍 611/14。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。
@@ -433,7 +442,10 @@
 46. **「过滤没生效」先看构造函数有没有把字段丢掉**。`parseTokenPricingRows` 明明给每行打了 `key`，但 `formatPricingDetailRows` 在 `.map()` 里重新 `return {...}` 时没带 `key`，于是调用方的 `new Set(['cr','cc','cc1h']).has(row.key)` 永远 false，一条缓存行都没被过滤掉；更误导的是压缩产物里过滤逻辑和 Set 都在，光看代码会以为「已经生效」。凡「中间层重建对象」的地方，字段要逐层显式传递。同类的算术坑：官方价倍数必须同口径相除（两边都是 USD/Mtok），别先乘 `rate` 再比。
 48. **生图要「透明底」往往拿到的是画上去的棋盘格**。模型把透明度画成了灰白格，PNG 色彩类型仍是 RGB（`od -j24 -N2` 看 `8 2`），所以「透明底」不能用。正解是改用 `solid pure white background` 重新出图，再按「亮且中性」做边界洪水填充抠底：棋盘格两种灰（≈217–225 / 235–245）都要在阈值内，`mn>=212 && max-min<=20` 才连通；阈值只取 225 会让深色格成为墙，只抠掉一半格子，看起来像「抠了但没抠干净」。同批图统一 `crop→补方→256px WebP`，5.4MB PNG 能压到 305KB。
 47. **方形卡的高度由列宽决定，所以「再小一点」要加列不要改 padding**。`aspect-square` 卡片的高度 = 网格列宽，列数少一张卡就变成巨块（17 个分组：7 列 → 153px、3 列 → 390px）。这次先定 `grid-cols-3/4/5/6/7` 再谈卡片内部留白，整块高度就从 ~790px 降到 478px；反过来只缩 `p-3→p-2` 对总高度几乎没影响。方形卡还要接受「装不下」：描述、标签、页脚这些横向才有意义的元素必须整块删掉，靠 `line-clamp-2` 保住名称，剩余信息（推荐 / 不可用 / 参考价）改成角标与 `title`。
+49. **分段控件按「等分四格」排版，长语言的单词会被劈开**。390px 四列时每个页签只有 ~83px（文字位 ~71px），德语 `Schnellexport`、法语 `Téléchargement`、俄语复合词都超过这个宽度，而站点全局开了 `overflow-wrap:break-word`，于是浏览器选择从词中间断行——截图里就是 `Gruppe n 1 7`、`Téléchargem / ent rapide`，看着像排版坏了而不是换行。两个解法：给语言留合法断点（德语 `Schnell-Export`），以及窄屏改 `grid-cols-2`（每格 175px，一行放下）。判断依据不要靠肉眼：量 `button.scrollWidth/clientWidth` + 截图逐语言看，`scrollWidth` 不超也可能已经劈词。
+
 ## 5. 待办（按优先级）
+
 
 **P1.5 — 用后端 `vendor_name` 取代正则分组（2026-12-06 11:xx 发现，未做）**
 `/api/dist/site/models` 每条已带 `vendor_name`（OpenAI 35 / Google 27 / Anthropic 20 / DeepSeek 13 / 智谱 13 / 阿里巴巴 11 / xAI 8 / Moonshot 7 / MiniMax 7 / 快手 4 / 讯飞 3 / 字节 1，另有 33 条为空）与 `vendor_icon` 名。换成它可以拆掉现在混在「其他模型」里的 MiniMax / 讯飞 / 快手 / 百度 / 腾讯。前置条件：`components/chat/modelIcons.jsx` 得补这些品牌的图标与配色，否则落回「其」字兜底图标；空 `vendor_name` 的 33 条仍要回落正则。

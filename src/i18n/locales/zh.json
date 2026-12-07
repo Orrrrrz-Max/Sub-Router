@@ -1224,7 +1224,7 @@
     "tokens.tabGroups": "分组",
     "tokens.tabKeys": "密钥",
     "tokens.tabsLabel": "API 页面分区",
-    "tokens.tabConfig": "配置导出",
-    "tokens.tabCatalog": "模型目录"
+    "tokens.tabConfig": "快速导出",
+    "tokens.tabCatalog": "快速下载"
   }
 }

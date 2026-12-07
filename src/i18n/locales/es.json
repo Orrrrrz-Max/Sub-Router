@@ -1161,7 +1161,7 @@
     "tokens.tabGroups": "Grupos",
     "tokens.tabKeys": "Claves",
     "tokens.tabsLabel": "Secciones de la página de API",
-    "tokens.tabConfig": "Exportar config",
-    "tokens.tabCatalog": "Catálogo de modelos"
+    "tokens.tabConfig": "Exportación rápida",
+    "tokens.tabCatalog": "Descarga rápida"
   }
 }

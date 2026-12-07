@@ -1073,7 +1073,7 @@
     "tokens.tabGroups": "Groupes",
     "tokens.tabKeys": "Clés",
     "tokens.tabsLabel": "Sections de la page API",
-    "tokens.tabConfig": "Exporter la config",
-    "tokens.tabCatalog": "Catalogue de modèles"
+    "tokens.tabConfig": "Export rapide",
+    "tokens.tabCatalog": "Téléchargement rapide"
   }
 }

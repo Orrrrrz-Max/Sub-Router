@@ -1161,7 +1161,7 @@
     "tokens.tabGroups": "Gruppen",
     "tokens.tabKeys": "Schlüssel",
     "tokens.tabsLabel": "API-Seitenbereiche",
-    "tokens.tabConfig": "Konfig-Export",
-    "tokens.tabCatalog": "Modellkatalog"
+    "tokens.tabConfig": "Schnell-Export",
+    "tokens.tabCatalog": "Schnell-Download"
   }
 }

@@ -822,7 +822,7 @@ export default function Tokens({ embedded = false }) {
         ref={tabBarRef}
         role="tablist"
         aria-label={t('tokens.tabsLabel')}
-        className="mb-6 grid w-full grid-cols-4 gap-1 rounded-2xl border border-page-divider bg-[var(--page-surface)] p-1.5 sm:inline-flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-1.5"
+        className="mb-6 grid w-full grid-cols-2 gap-1 rounded-2xl border border-page-divider bg-[var(--page-surface)] p-1.5 sm:inline-flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-1.5"
       >
         {[
           { id: 'groups', icon: Layers3, label: t('tokens.tabGroups'), count: keyGroups.length },
@@ -839,19 +839,21 @@ export default function Tokens({ embedded = false }) {
               role="tab"
               aria-selected={active}
               onClick={() => switchTab(item.id)}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[11px] font-bold transition-colors sm:px-3 sm:text-xs ${
+              className={`inline-flex h-9 items-center justify-center gap-1 rounded-xl px-1.5 text-[11px] font-bold transition-colors sm:gap-1.5 sm:px-3 sm:text-xs ${
                 active
                   ? 'bg-brand-500 text-white shadow-sm shadow-brand-500/20'
                   : 'text-page-secondary hover:bg-page-surface hover:text-page'
               }`}
             >
-              {/* Narrow screens keep the labels and the counts, drop the icons:
-                  four tabs at 390px only fit when each is ~85px wide. */}
+              {/* Narrow screens: two columns instead of four. Four tabs at 390px
+                  leave ~71px of text room, and long single words in de/fr/es
+                  ("Téléchargement") get chopped mid-word by the global
+                  overflow-wrap, so the bar wraps into 2×2 instead. */}
               <Icon className="hidden h-3.5 w-3.5 sm:block" />
               {item.label}
               {item.count > 0 && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                  className={`rounded-full px-1 py-0.5 text-[10px] font-bold tabular-nums sm:px-1.5 ${
                     active ? 'bg-white/20 text-white' : 'bg-page-surface text-page-muted'
                   }`}
                 >

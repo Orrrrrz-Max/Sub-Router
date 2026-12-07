@@ -1085,7 +1085,7 @@
     "tokens.tabGroups": "分組",
     "tokens.tabKeys": "密鑰",
     "tokens.tabsLabel": "API 頁面分區",
-    "tokens.tabConfig": "設定檔匯出",
-    "tokens.tabCatalog": "模型目錄"
+    "tokens.tabConfig": "快速匯出",
+    "tokens.tabCatalog": "快速下載"
   }
 }

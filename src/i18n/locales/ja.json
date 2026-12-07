@@ -1073,7 +1073,7 @@
     "tokens.tabGroups": "グループ",
     "tokens.tabKeys": "キー",
     "tokens.tabsLabel": "API ページのセクション",
-    "tokens.tabConfig": "設定エクスポート",
-    "tokens.tabCatalog": "モデルカタログ"
+    "tokens.tabConfig": "クイックエクスポート",
+    "tokens.tabCatalog": "クイックダウンロード"
   }
 }
