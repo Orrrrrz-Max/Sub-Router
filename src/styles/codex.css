@@ -32,7 +32,7 @@
   --cx-font-size: 14px;
   --cx-line: 21px;
   --cx-code-size: 12.5px;
-  --cx-thread-max: 48rem;
+  --cx-thread-max: 750px;
   --cx-panel: 20px;
   --cx-radius: 1rem; /* radius-2xl */
   --cx-composer-radius: 26px; /* calc(spacing * 7) 略收 */
@@ -117,11 +117,12 @@
 /* ── 侧栏 ─────────────────────────────────────────────────────────────── */
 
 .cx-rail {
-  width: 260px;
-  flex: 0 0 260px;
+  width: 288px;
+  flex: 0 0 288px;
   display: flex;
   flex-direction: column;
   background: var(--cx-side);
+  border-right: 1px solid var(--cx-border-soft);
   padding: 10px 8px 8px;
   gap: 6px;
 }
@@ -367,9 +368,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 46px;
-  padding: 0 var(--cx-panel);
-  flex: 0 0 46px;
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--cx-border);
+  flex: 0 0 36px;
 }
 
 .cx-top__where {
@@ -447,7 +449,7 @@
 .cx-timeline {
   max-width: var(--cx-thread-max);
   margin: 0 auto;
-  padding: 24px var(--cx-panel) 12px;
+  padding: 20px 0 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -855,7 +857,7 @@
 
 .cx-bottom {
   flex: 0 0 auto;
-  padding: 12px var(--cx-panel) 8px;
+  padding: 10px 0 8px;
   background: var(--cx-main);
 }
 
