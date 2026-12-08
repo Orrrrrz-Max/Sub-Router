@@ -437,10 +437,15 @@ function ApprovalBar({ approval, onAnswer }) {
 /* ── 侧栏线程 ────────────────────────────────────────────────────────────── */
 
 function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hidden, onHide }) {
+  const [query, setQuery] = useState('');
   const groups = useMemo(() => {
     const today = [];
     const earlier = [];
-    for (const thread of threads) {
+    const needle = query.trim().toLowerCase();
+    const list0 = needle
+      ? threads.filter((t) => `${t.name || ''} ${t.preview || ''}`.toLowerCase().includes(needle))
+      : threads;
+    for (const thread of list0) {
       const ts = thread.updatedAt || thread.createdAt || 0;
       const ms = ts > 1e12 ? ts : ts * 1000;
       (Date.now() - ms < 86_400_000 ? today : earlier).push(thread);
@@ -449,7 +454,7 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
       ['今天', today],
       ['更早', earlier],
     ].filter(([, list]) => list.length);
-  }, [threads]);
+  }, [threads, query]);
 
   const { name, dir } = basenameParts(settings?.cwd);
 
@@ -466,13 +471,25 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
         </button>
       </div>
 
+      <div className="cx-search">
+        <Search size={14} />
+        <input
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="搜索对话"
+          spellCheck={false}
+        />
+      </div>
+
       <button type="button" className="cx-new" onClick={onNew}>
         <MessageSquarePlus size={15} />
         新对话
       </button>
 
       <div className="cx-rail__list">
-        {groups.length === 0 && <div className="cx-rail__empty">还没有对话</div>}
+        {groups.length === 0 && (
+          <div className="cx-rail__empty">{query.trim() ? '没有匹配的对话' : '还没有对话'}</div>
+        )}
         {groups.map(([label, list]) => (
           <div key={label} className="cx-group">
             <div className="cx-group__label">{label}</div>

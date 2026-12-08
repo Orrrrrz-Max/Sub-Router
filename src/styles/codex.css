@@ -4,23 +4,41 @@
    前缀，与 .wa- 的对话页互不影响。
    ───────────────────────────────────────────────────────────────────────── */
 
+/* 色值与尺寸不是配色，是从 Codex 桌面端（MSIX 包 webview/assets 里的 CSS）
+   逐条抄出来的设计变量：
+   --app-color-background-surface / -elevated-secondary / --app-color-text-foreground
+   / --color-codex-syntax-* / --color-background-user-message-compact / --thread-content-max-width
+   / --padding-panel / --composer-radius / --codex-chat-font-size。 */
 .cx-root {
-  --cx-main: #ffffff;
-  --cx-canvas: #f7f7f8;
-  --cx-canvas-2: #f2f2f4;
-  --cx-text: #101012;
-  --cx-text-2: #55555c;
-  --cx-text-3: #8c8c93;
-  --cx-border: rgba(0, 0, 0, 0.09);
-  --cx-border-soft: rgba(0, 0, 0, 0.055);
-  --cx-hover: rgba(24, 24, 27, 0.045);
-  --cx-active: rgba(24, 24, 27, 0.075);
-  --cx-accent: #4f46e5;
-  --cx-accent-soft: rgba(79, 70, 229, 0.1);
-  --cx-add: #15803d;
-  --cx-del: #b91c1c;
-  --cx-font: 'DM Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --cx-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --cx-main: #ffffff; /* surface */
+  --cx-side: #f9f9f9; /* gray-50，侧栏 */
+  --cx-canvas: #f3f3f3; /* gray-75，卡片与用户气泡 */
+  --cx-canvas-2: #ededed; /* gray-100，卡片里的次级块 */
+  --cx-text: #1a1c1f; /* text-foreground */
+  --cx-text-2: color-mix(in srgb, var(--cx-text) 65%, transparent);
+  --cx-text-3: color-mix(in srgb, var(--cx-text) 50%, transparent);
+  --cx-border: color-mix(in srgb, var(--cx-text) 8%, transparent);
+  --cx-border-soft: color-mix(in srgb, var(--cx-text) 5%, transparent);
+  --cx-hover: color-mix(in srgb, var(--cx-text) 5%, transparent);
+  --cx-active: color-mix(in srgb, var(--cx-text) 8%, transparent);
+  --cx-accent: #0285ff; /* blue-400 */
+  --cx-accent-soft: color-mix(in srgb, #0285ff 14%, transparent);
+  --cx-add: #00a240; /* green-500 */
+  --cx-del: #ba2623; /* red-600 */
+  --cx-send-bg: var(--cx-text);
+  --cx-send-fg: #ffffff;
+
+  /* 版式：codex 窗口 14px 正文、12px 代码、48rem 内容列、20px 面板留白 */
+  --cx-font-size: 14px;
+  --cx-line: 21px;
+  --cx-code-size: 12.5px;
+  --cx-thread-max: 48rem;
+  --cx-panel: 20px;
+  --cx-radius: 1rem; /* radius-2xl */
+  --cx-composer-radius: 26px; /* calc(spacing * 7) 略收 */
+
+  --cx-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --cx-mono: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
   /* MarkdownLite renders .wa-md markup; point its tokens at this palette so the
      renderer can be reused without dragging the whole agent stylesheet in. */
@@ -47,53 +65,65 @@
   overflow: hidden;
 }
 
+.cx-root,
+.cx-root *,
+.cx-root *::before,
+.cx-root *::after {
+  box-sizing: border-box;
+}
+
 .cx-root[data-theme='dark'] {
-  --cx-main: #101012;
-  --cx-canvas: #17171a;
-  --cx-canvas-2: #1d1d21;
-  --cx-text: #f4f4f5;
-  --cx-text-2: #a6a6ad;
-  --cx-text-3: #74747b;
-  --cx-border: rgba(255, 255, 255, 0.1);
-  --cx-border-soft: rgba(255, 255, 255, 0.07);
-  --cx-hover: rgba(255, 255, 255, 0.055);
-  --cx-active: rgba(255, 255, 255, 0.09);
-  --cx-accent: #8b8bf5;
-  --cx-accent-soft: rgba(139, 139, 245, 0.16);
-  --cx-add: #4ade80;
-  --cx-del: #f87171;
+  --cx-main: #212121;
+  --cx-side: #181818;
+  --cx-canvas: #2a2a2a;
+  --cx-canvas-2: #3a3a3a;
+  --cx-text: #dfdfdf;
+  --cx-text-2: color-mix(in srgb, var(--cx-text) 65%, transparent);
+  --cx-text-3: color-mix(in srgb, var(--cx-text) 50%, transparent);
+  --cx-border: color-mix(in srgb, var(--cx-text) 8%, transparent);
+  --cx-border-soft: color-mix(in srgb, var(--cx-text) 5%, transparent);
+  --cx-hover: color-mix(in srgb, var(--cx-text) 5%, transparent);
+  --cx-active: color-mix(in srgb, var(--cx-text) 8%, transparent);
+  --cx-accent: #339cff;
+  --cx-accent-soft: color-mix(in srgb, #339cff 16%, transparent);
+  --cx-add: #40c977;
+  --cx-del: #fa423e;
+  --cx-send-bg: #ffffff;
+  --cx-send-fg: #0d0d0d;
 }
 
 @media (prefers-color-scheme: dark) {
   .cx-root:not([data-theme='light']) {
-    --cx-main: #101012;
-    --cx-canvas: #17171a;
-    --cx-canvas-2: #1d1d21;
-    --cx-text: #f4f4f5;
-    --cx-text-2: #a6a6ad;
-    --cx-text-3: #74747b;
-    --cx-border: rgba(255, 255, 255, 0.1);
-    --cx-border-soft: rgba(255, 255, 255, 0.07);
-    --cx-hover: rgba(255, 255, 255, 0.055);
-    --cx-active: rgba(255, 255, 255, 0.09);
-    --cx-accent: #8b8bf5;
-    --cx-accent-soft: rgba(139, 139, 245, 0.16);
-    --cx-add: #4ade80;
-    --cx-del: #f87171;
+    --cx-main: #212121;
+    --cx-side: #181818;
+    --cx-canvas: #2a2a2a;
+    --cx-canvas-2: #3a3a3a;
+    --cx-text: #dfdfdf;
+    --cx-text-2: color-mix(in srgb, var(--cx-text) 65%, transparent);
+    --cx-text-3: color-mix(in srgb, var(--cx-text) 50%, transparent);
+    --cx-border: color-mix(in srgb, var(--cx-text) 8%, transparent);
+    --cx-border-soft: color-mix(in srgb, var(--cx-text) 5%, transparent);
+    --cx-hover: color-mix(in srgb, var(--cx-text) 5%, transparent);
+    --cx-active: color-mix(in srgb, var(--cx-text) 8%, transparent);
+    --cx-accent: #339cff;
+    --cx-accent-soft: color-mix(in srgb, #339cff 16%, transparent);
+    --cx-add: #40c977;
+    --cx-del: #fa423e;
+    --cx-send-bg: #ffffff;
+    --cx-send-fg: #0d0d0d;
   }
 }
 
 /* ── 侧栏 ─────────────────────────────────────────────────────────────── */
 
 .cx-rail {
-  width: 262px;
-  flex: 0 0 262px;
+  width: 260px;
+  flex: 0 0 260px;
   display: flex;
   flex-direction: column;
-  background: var(--cx-canvas);
-  border-right: 1px solid var(--cx-border-soft);
-  padding: 12px 10px 10px;
-  gap: 8px;
+  background: var(--cx-side);
+  padding: 10px 8px 8px;
+  gap: 6px;
 }
 
 .cx-rail.is-hidden {
@@ -139,6 +169,41 @@
   border: 1px solid var(--cx-border);
   border-radius: 4px;
   padding: 1px 4px;
+}
+
+.cx-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--cx-text-3);
+  flex: none;
+}
+
+.cx-search:hover {
+  background: var(--cx-hover);
+}
+
+.cx-search:focus-within {
+  background: var(--cx-hover);
+  color: var(--cx-text-2);
+}
+
+.cx-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--cx-text);
+}
+
+.cx-search input::placeholder {
+  color: var(--cx-text-3);
 }
 
 .cx-new {
@@ -214,6 +279,8 @@
 
 .cx-thread__title {
   min-width: 0;
+  width: 100%;
+  display: block;
   font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
@@ -290,6 +357,7 @@
 .cx-main {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--cx-main);
@@ -299,10 +367,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 48px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--cx-border-soft);
-  flex: 0 0 48px;
+  height: 46px;
+  padding: 0 var(--cx-panel);
+  flex: 0 0 46px;
 }
 
 .cx-top__where {
@@ -378,9 +445,9 @@
 }
 
 .cx-timeline {
-  max-width: 780px;
+  max-width: var(--cx-thread-max);
   margin: 0 auto;
-  padding: 26px 22px 12px;
+  padding: 24px var(--cx-panel) 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -454,18 +521,20 @@
 /* ── 消息 ─────────────────────────────────────────────────────────────── */
 
 .cx-msg {
-  font-size: 14px;
-  line-height: 1.72;
+  font-size: var(--cx-font-size);
+  line-height: var(--cx-line);
   word-break: break-word;
 }
 
+/* 官方用户消息：左对齐、宽度随内容、gray-75 底、16px 圆角、8×12 内距 */
 .cx-msg.is-user {
-  align-self: flex-end;
-  max-width: 86%;
-  background: var(--cx-canvas-2);
-  border: 1px solid var(--cx-border-soft);
-  border-radius: 12px;
-  padding: 9px 13px;
+  align-self: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--cx-canvas);
+  border-radius: var(--cx-radius);
+  padding: 8px 12px;
+  letter-spacing: -0.01em;
   white-space: pre-wrap;
 }
 
@@ -496,26 +565,27 @@
 
 /* 复用 dialog 页的 markdown 样式 */
 .cx-msg .wa-md {
-  font-size: 14px;
-  line-height: 1.72;
+  font-size: var(--cx-font-size);
+  line-height: var(--cx-line);
 }
 
 .cx-msg .wa-md__code {
   font-family: var(--cx-mono);
-  font-size: 12.5px;
-  background: var(--cx-canvas-2);
-  border: 1px solid var(--cx-border-soft);
-  border-radius: 5px;
-  padding: 1px 5px;
+  font-size: var(--cx-code-size);
+  background: var(--cx-canvas);
+  border: 0;
+  border-radius: 4px;
+  padding: 1px 4px;
 }
 
 .cx-msg .wa-md__pre {
   font-family: var(--cx-mono);
-  font-size: 12.5px;
+  font-size: var(--cx-code-size);
+  line-height: 1.65;
   background: var(--cx-canvas);
-  border: 1px solid var(--cx-border-soft);
-  border-radius: 10px;
-  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  padding: 14px 16px;
   overflow-x: auto;
 }
 
@@ -785,8 +855,7 @@
 
 .cx-bottom {
   flex: 0 0 auto;
-  border-top: 1px solid var(--cx-border-soft);
-  padding: 10px 22px 8px;
+  padding: 12px var(--cx-panel) 8px;
   background: var(--cx-main);
 }
 
@@ -794,21 +863,21 @@
 .cx-notice,
 .cx-approval,
 .cx-usage {
-  max-width: 780px;
+  max-width: var(--cx-thread-max);
   margin: 0 auto;
 }
 
 .cx-composer {
   border: 1px solid var(--cx-border);
-  border-radius: 14px;
+  border-radius: var(--cx-composer-radius);
   background: var(--cx-main);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.02), 0 6px 18px -12px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.06);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .cx-composer:focus-within {
-  border-color: var(--cx-accent);
-  box-shadow: 0 0 0 3px var(--cx-accent-soft), 0 6px 18px -12px rgba(0, 0, 0, 0.25);
+  border-color: color-mix(in srgb, var(--cx-text) 24%, transparent);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.1);
 }
 
 .cx-input {
@@ -863,25 +932,27 @@
   flex: 1;
 }
 
+/* 官方主按钮：实心黑（暗色为白）+ 全圆角，无描边 */
 .cx-send {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  border: 1px solid var(--cx-border);
-  background: var(--cx-text);
-  color: var(--cx-main);
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--cx-send-bg);
+  color: var(--cx-send-fg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: opacity 0.12s ease;
 }
 
 .cx-send:hover {
-  opacity: 0.9;
+  opacity: 0.86;
 }
 
 .cx-send.is-stop {
-  background: var(--cx-main);
+  background: var(--cx-canvas);
   color: var(--cx-text);
 }
 
