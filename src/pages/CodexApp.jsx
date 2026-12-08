@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUp,
+  Bell,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -19,9 +20,14 @@ import {
   Search,
   Sparkles,
   Clock,
+  Ellipsis,
+  SlidersHorizontal,
+  PanelRight,
 } from 'lucide-react';
 import MarkdownLite from '../components/agentapp/MarkdownLite';
 import CodexComposer from '../components/codex/CodexComposer';
+import CodexRail from '../components/codex/CodexRail';
+import CodexTitlebar from '../components/codex/CodexTitlebar';
 import CodexSettings from '../components/codex/CodexSettings';
 import { getSiteModels } from '../api';
 import '../styles/agentapp.css';
@@ -51,6 +57,10 @@ const PREFS_DEFAULT = {
   notifyDone: true,
   notifyApproval: true,
   sound: false,
+  openWith: 'default',
+  shell: 'powershell',
+  memoryEnabled: false,
+  toolsMemory: true,
 };
 
 function readPrefs() {
@@ -471,6 +481,7 @@ function ApprovalBar({ approval, onAnswer }) {
 
 function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hidden, onHide }) {
   const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
   const groups = useMemo(() => {
     const today = [];
     const earlier = [];
@@ -494,32 +505,54 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
   return (
     <aside className={cx('cx-rail', hidden && 'is-hidden')}>
       <div className="cx-rail__top">
-        <div className="cx-brand">
-          <span className="cx-brand__mark">W</span>
-          <span className="cx-brand__name">wetoken</span>
-          <span className="cx-brand__tag">CODEX</span>
-        </div>
-        <button type="button" className="cx-icon" title="收起侧栏" onClick={onHide}>
-          <PanelLeft size={16} />
+        <button type="button" className="cx-brand" onClick={onSettings}>
+          <span className="cx-brand__name">Codex</span>
+          <ChevronDown size={14} />
         </button>
+        <div className="cx-rail__acts">
+          <button type="button" className="cx-icon" title="通知" onClick={onSettings}>
+            <Bell size={15} />
+          </button>
+          <button
+            type="button"
+            className="cx-icon"
+            title="搜索对话"
+            onClick={() => setSearching((value) => !value)}
+          >
+            <Search size={15} />
+          </button>
+        </div>
       </div>
 
-      <div className="cx-search">
-        <Search size={14} />
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="搜索对话"
-          spellCheck={false}
-        />
-      </div>
+      {searching ? (
+        <div className="cx-search">
+          <Search size={14} />
+          <input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onBlur={() => {
+              if (!query.trim()) setSearching(false);
+            }}
+            placeholder="搜索对话"
+            spellCheck={false}
+          />
+        </div>
+      ) : null}
 
       <button type="button" className="cx-new" onClick={onNew}>
         <MessageSquarePlus size={15} />
-        新对话
+        新聊天
       </button>
 
       <div className="cx-rail__list">
+        <div className="cx-group">
+          <div className="cx-group__label">项目</div>
+          <div className="cx-rail__empty">没有项目</div>
+        </div>
+        <div className="cx-group">
+          <div className="cx-group__label">最近</div>
+        </div>
         {groups.length === 0 && (
           <div className="cx-rail__empty">{query.trim() ? '没有匹配的对话' : '还没有对话'}</div>
         )}
@@ -541,19 +574,6 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
           </div>
         ))}
       </div>
-
-      <div className="cx-rail__foot">
-        <button type="button" className="cx-workspace" onClick={onSettings}>
-          <FolderOpen size={14} />
-          <span className="cx-workspace__name">{name}</span>
-        </button>
-        <div className="cx-workspace__path" title={dir}>
-          {dir}
-        </div>
-        <button type="button" className="cx-rail__settings" onClick={onSettings}>
-          <Settings2 size={14} /> 设置
-        </button>
-      </div>
     </aside>
   );
 }
@@ -565,6 +585,12 @@ export default function CodexApp() {
   const [prefs, setPrefs] = useState(readPrefs);
   const theme = prefs.theme;
   const themeAttr = theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : undefined;
+  /* 设置页要显示真实的背景/前景色值，跟随系统时得先解析成具体明暗 */
+  const resolvedTheme =
+    themeAttr ||
+    (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light');
 
   const savePrefs = useCallback((patch) => {
     setPrefs((prev) => {
@@ -591,6 +617,7 @@ export default function CodexApp() {
   const [usage, setUsage] = useState(null);
   const [notice, setNotice] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState('general');
   const [railHidden, setRailHidden] = useState(false);
   const [models, setModels] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
@@ -956,6 +983,24 @@ export default function CodexApp() {
   const modelLabel = models.find((m) => m.id === settings?.model)?.label || settings?.model || '';
 
   /* 字号走变量，行高按 1.5 跟；官方正文就是 14/21 */
+  /* 窗口标题栏（原生三键区）跟着主题走 */
+  useEffect(() => {
+    window.wetokenTitlebar?.theme?.(
+      resolvedTheme === 'dark' ? '#181818' : '#fafafa',
+      resolvedTheme === 'dark' ? '#d6d6d6' : '#5d5e60',
+    );
+  }, [resolvedTheme]);
+
+  /* 窗口标题栏（原生三键区）跟着主题走 */
+  useEffect(() => {
+    window.wetokenTitlebar?.theme?.(
+      resolvedTheme === 'dark' ? '#181818' : '#fafafa',
+      resolvedTheme === 'dark' ? '#d6d6d6' : '#5d5e60',
+    );
+  }, [resolvedTheme]);
+
+  const threadTitle = threads.find((item) => item.id === threadId)?.name || '';
+
   const rootStyle = {
     '--cx-font-size': prefs.fontSize,
     '--cx-line': `${Math.round(parseFloat(prefs.fontSize) * 1.5)}px`,
@@ -970,6 +1015,24 @@ export default function CodexApp() {
       data-translucent={prefs.translucent ? 'on' : undefined}
       style={rootStyle}
     >
+      <CodexTitlebar
+        view={settingsOpen ? 'settings' : 'chat'}
+        onNew={newThread}
+        onSettings={(tab) => {
+          setSettingsTab(typeof tab === 'string' ? tab : 'general');
+          setSettingsOpen(true);
+        }}
+        onHistory={() => setRailHidden((value) => !value)}
+      />
+
+      <div className="cx-body">
+        <CodexRail
+          active="chat"
+          onNew={newThread}
+          onHistory={() => setRailHidden(false)}
+          onSettings={() => setSettingsOpen(true)}
+        />
+
       <ThreadRail
         threads={threads}
         activeId={threadId}
@@ -988,20 +1051,17 @@ export default function CodexApp() {
               <PanelLeft size={16} />
             </button>
           )}
-          <div className="cx-top__where" title={dir}>
-            <span className="cx-top__dot" />
-            {basenameParts(settings?.cwd).name}
-          </div>
+          <div className="cx-top__title">{threadTitle}</div>
           <div className="cx-top__right">
-            <button type="button" className="cx-pill" onClick={() => setSettingsOpen(true)}>
-              {modelLabel || '模型'}
-              <ChevronDown size={13} />
+            <button type="button" className="cx-icon" title="更多">
+              <Ellipsis size={16} />
             </button>
-            {running && (
-              <button type="button" className="cx-btn is-stop" onClick={stop}>
-                <Square size={12} /> 停止
-              </button>
-            )}
+            <button type="button" className="cx-icon" title="调整" onClick={() => setSettingsOpen(true)}>
+              <SlidersHorizontal size={16} />
+            </button>
+            <button type="button" className="cx-icon" title="面板" onClick={() => setRailHidden(true)}>
+              <PanelRight size={16} />
+            </button>
           </div>
         </header>
 
@@ -1044,17 +1104,6 @@ export default function CodexApp() {
             onStop={stop}
             onSettings={() => setSettingsOpen(true)}
           />
-          <div className="cx-usage">
-            {usage ? (
-              <span>
-                {usage.input_tokens ?? usage.inputTokens ?? 0} in · {usage.output_tokens ?? usage.outputTokens ?? 0} out
-              </span>
-            ) : (
-              <span>{status?.version ? `codex ${status.version.split('/')[1] || ''}` : '本地引擎'}</span>
-            )}
-            <span className="cx-usage__sep">·</span>
-            <span>Enter 发送，Shift + Enter 换行</span>
-          </div>
         </div>
       </main>
 
@@ -1063,12 +1112,17 @@ export default function CodexApp() {
           settings={settings}
           models={models}
           status={status}
+          section={settingsTab}
           ui={prefs}
+          theme={resolvedTheme}
           onSaveUi={savePrefs}
           onClose={() => setSettingsOpen(false)}
           onSave={saveSettings}
+          onNewThread={newThread}
+          onHistory={() => setSettingsOpen(false)}
         />
-      )}
+        )}
+      </div>
     </div>
   );
 }

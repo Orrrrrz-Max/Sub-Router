@@ -18,7 +18,10 @@ const { execFileSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..');
 const ELECTRON_DIR = path.join(ROOT, 'node_modules', 'electron', 'dist');
 const SITE_DIST = path.join(ROOT, 'dist');
-const OUT_DIR = path.join(__dirname, 'release', 'wetoken-agent');
+/* 发布目录可用 WA_OUT_DIR 覆盖：上一版还在被系统索引占用时，直接换个目录出新包 */
+const OUT_DIR = process.env.WA_OUT_DIR
+  ? path.resolve(process.env.WA_OUT_DIR)
+  : path.join(__dirname, 'release', 'wetoken-agent');
 const APP_DIR = path.join(OUT_DIR, 'resources', 'app');
 const EXE_NAME = 'wetoken agent.exe';
 

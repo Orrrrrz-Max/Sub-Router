@@ -214,6 +214,92 @@ function wireCodex(origin) {
     'approval:respond': ({ id, decision }) => ({ ok: codex.respond(id, decision || 'decline') }),
   };
 
+  // 顶部菜单由页面绘制，点开后的系统弹出菜单仍走主进程，快捷键与原生一致。
+  ipcMain.handle('titlebar:invoke', (event, action) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const contents = event.sender;
+    if (!win) return { ok: false };
+    switch (action) {
+      case 'close':
+        win.close();
+        break;
+      case 'undo':
+      case 'redo':
+      case 'cut':
+      case 'copy':
+      case 'paste':
+      case 'selectAll':
+        contents[action]();
+        break;
+      case 'reload':
+        contents.reload();
+        break;
+      case 'forceReload':
+        contents.reloadIgnoringCache();
+        break;
+      case 'devtools':
+        contents.toggleDevTools();
+        break;
+      case 'zoomReset':
+        contents.setZoomLevel(0);
+        break;
+      case 'zoomIn':
+        contents.setZoomLevel(contents.getZoomLevel() + 0.5);
+        break;
+      case 'zoomOut':
+        contents.setZoomLevel(contents.getZoomLevel() - 0.5);
+        break;
+      case 'fullscreen':
+        win.setFullScreen(!win.isFullScreen());
+        break;
+      case 'about':
+        dialog.showMessageBox(win, {
+          type: 'info',
+          title: APP_NAME,
+          message: APP_NAME,
+          detail: `版本 ${app.getVersion()}\nElectron ${process.versions.electron}`,
+          buttons: ['好'],
+          noLink: true,
+        });
+        break;
+      default:
+        return { ok: false };
+    }
+    return { ok: true };
+  });
+
+  /* 主题切换时同步 Windows 标题栏按钮区域的颜色 */
+  ipcMain.handle('titlebar:theme', (event, payload) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || !payload) return { ok: false };
+    try {
+      win.setTitleBarOverlay({
+        color: payload.color || '#fafafa',
+        symbolColor: payload.symbolColor || '#5d5e60',
+        height: 36,
+      });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error?.message };
+    }
+  });
+
+  /* 主题切换时同步 Windows 标题栏按钮区域的颜色 */
+  ipcMain.handle('titlebar:theme', (event, payload) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || !payload) return { ok: false };
+    try {
+      win.setTitleBarOverlay({
+        color: payload.color || '#fafafa',
+        symbolColor: payload.symbolColor || '#5d5e60',
+        height: 36,
+      });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error?.message };
+    }
+  });
+
   ipcMain.handle('codex:call', async (_event, message) => {
     const op = message && message.op;
     const handler = handlers[op];
@@ -241,7 +327,14 @@ function createWindow() {
     show: false,
     title: APP_NAME,
     backgroundColor: '#fbfaf7',
-    autoHideMenuBar: true,
+    // 官方窗口是 titleBarStyle: 'hidden' + titleBarOverlay：标题栏由界面自己画，
+    // 右侧只留 Windows 原生三键。这里照抄同一套参数，顶部 36px 交给页面。
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#fafafa',
+      symbolColor: '#5d5e60',
+      height: 36,
+    },
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

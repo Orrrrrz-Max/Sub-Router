@@ -290,7 +290,9 @@ api.interceptors.response.use(
       localStorage.removeItem("dist_user_id");
       // Emit event so AuthContext can clear React state
       window.dispatchEvent(new Event("auth:logout"));
-      if (!shouldSkipErrorHandler(err.config)) {
+      /* 桌面版自带 API key，网页会话过期不该弹到聊天界面上 */
+      const desktopShell = Boolean(window.wetokenCodex?.isCodex);
+      if (!desktopShell && !shouldSkipErrorHandler(err.config)) {
         toast.error(i18n.t("common.sessionExpired"));
       }
     } else if (!shouldSkipErrorHandler(err.config)) {

@@ -19,6 +19,12 @@ contextBridge.exposeInMainWorld('wetokenDesktop', {
 
 const call = (op, payload) => ipcRenderer.invoke('codex:call', { op, payload });
 
+/** 顶部菜单里那些属于窗口本身的操作 */
+contextBridge.exposeInMainWorld('wetokenTitlebar', {
+  invoke: (action) => ipcRenderer.invoke('titlebar:invoke', action),
+  theme: (color, symbolColor) => ipcRenderer.invoke('titlebar:theme', { color, symbolColor }),
+});
+
 contextBridge.exposeInMainWorld('wetokenCodex', {
   isCodex: true,
   status: () => call('status'),

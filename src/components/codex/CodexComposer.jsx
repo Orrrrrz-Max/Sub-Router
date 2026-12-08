@@ -1,12 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, ChevronDown, Square } from 'lucide-react';
+import { ArrowUp, Plus, Square } from 'lucide-react';
 
 const EFFORTS = [
+  ['minimal', '极低'],
   ['low', '低'],
   ['medium', '中'],
   ['high', '高'],
   ['xhigh', '极高'],
 ];
+
+const SANDBOX = {
+  'read-only': '只读',
+  'workspace-write': '可写',
+  'danger-full-access': '完全访问',
+};
 
 /**
  * 底部输入。Enter 发送、Shift+Enter 换行；运行中右侧变成停止按钮，
@@ -25,6 +32,12 @@ export default function CodexComposer({ models, settings, running, waiting, onSe
   }, []);
 
   const canSend = Boolean(draft.trim()) && !waiting;
+  const modelShort = (() => {
+    const raw = String(settings?.model || '模型');
+    /* 官方这里显示成「6.2 Sol」这种短名，把厂商前缀砍掉 */
+    const tail = raw.split('/').pop().split(':').pop();
+    return tail.length > 18 ? `${tail.slice(0, 17)}…` : tail;
+  })();
 
   const submit = () => {
     const value = ref.current?.value || '';
@@ -42,7 +55,7 @@ export default function CodexComposer({ models, settings, running, waiting, onSe
         className="cx-input"
         rows={1}
         placeholder={
-          waiting ? '等待你的确认…' : running ? '运行中：回车插话，让它改方向' : '描述要改的东西，Enter 发送'
+          waiting ? '等待你的确认…' : running ? '运行中：回车插话，让它改方向' : '和 Codex 一起工作'
         }
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -58,14 +71,16 @@ export default function CodexComposer({ models, settings, running, waiting, onSe
         }}
       />
       <div className="cx-composer__bar">
-        <button type="button" className="cx-mini" onClick={onSettings}>
-          {settings?.model || '模型'}
-          <ChevronDown size={12} />
-        </button>
-        <button type="button" className="cx-mini" onClick={onSettings}>
-          {EFFORTS.find(([id]) => id === settings?.effort)?.[1] || '中'}强度
+        {/* 官方底栏：左边「+ 权限」，右边「模型 强度」，最右发送 */}
+        <button type="button" className="cx-mini" onClick={onSettings} title="权限与模型">
+          <Plus size={13} />
+          {SANDBOX[settings?.sandbox] || '完全访问'}
         </button>
         <div className="cx-composer__spacer" />
+        <button type="button" className="cx-composer__model" onClick={onSettings}>
+          {modelShort}
+          <b>{EFFORTS.find(([id]) => id === settings?.effort)?.[1] || '中'}</b>
+        </button>
         {running && (
           <button type="button" className="cx-send is-stop" onClick={onStop} title="停止">
             <Square size={13} />
@@ -75,6 +90,7 @@ export default function CodexComposer({ models, settings, running, waiting, onSe
           <button
             type="button"
             className={running ? 'cx-send is-steer' : 'cx-send'}
+            disabled={!running && !canSend}
             onClick={submit}
             title={running ? '插话（不中断当前回合）' : '发送'}
           >
