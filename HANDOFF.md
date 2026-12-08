@@ -528,6 +528,21 @@
 - **未验**：wetoken 自己的 `/v1/responses` 带真实密钥的完整回合（手上没有 wetoken 令牌，登录要过 Turnstile）。中转侧另有一个纯模型行为问题：`gpt-6.2-sol`（`asiasouth.up.railway.app`）在这套工具声明下只回文字、不调 shell/`apply_patch`（同 prompt 在 mock 上游能出工具调用），说明链路没问题、是模型愿不愿意动手——真机上用带工具的模型（`gpt-5-codex` 一类）才有 Codex 的手感。
 - **另一条实测结论**：把 `WA_CODEX_BASE_URL` 直接指到境外中转时，Electron 里跑出来的回合会长时间没有任何 `item/*` 事件（同步 `fetch` 走系统代理 2 秒就回包，codex 直连不走代理由此挂住）。所以**别用 `WA_CODEX_BASE_URL` 直连境外地址做验收**，要么用 `WA_UPSTREAM` 让本地反代带着代理去连，要么用 mock。
 
+### 3.44 从本机安装的官方 App 里抄真实设计变量（2026-12-08 14:4x）
+**起因**：用户「我的电脑应用中有 chatgpt 啊，你直接打开全抄了吧」。
+
+- **本机装的是 `OpenAI.Codex` MSIX**（`C:\Program Files\WindowsApps\OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0`），`app/` 下是 Chromium 外壳（`ChatGPT.exe`），界面全在 `app/resources/app.asar` 里：`/webview/index.html` + `/webview/assets/`（14745 个资源、599 个 CSS chunk、Tailwind v4 + CSS Modules 哈希类名）。也就是说**官方 Codex 桌面端就是 chatgpt.com 前端的本地副本**。
+- **打不开界面**：没有 `~/.codex/auth.json`，MSIX 包数据 0MB，启动只会到登录页；asar 内也没有 sourcemap、没有 UI 截图（`assets/*.png` 全是营销图与像素宠物 sprite）。所以像素级对照拿不到，能拿的是**设计变量本身**。
+- **解 asar**：没装 `@electron/asar`，自己写了个读取器（`Temp/wa/asar.js`）。头部格式是 `[4][headerPickleSize][strPickleSize][jsonLen][json]`，数据区基址 `8 + headerPickleSize`，JSON 从 offset 16 开始——网上常见的 `offset 12` 写法对这份包是错的。
+- **抄到的真值**（写进 `src/styles/codex.css` 顶部）：
+  - 语义色：surface `#fff`/`#181818`、text-foreground `#1a1c1f`/`#dfdfdf`、sidebar gray-50 `#f9f9f9`、气泡 gray-75 `#f3f3f3`/gray-fixed-600；边框和 hover 都是 text-foreground 的 8% / 5% 透明叠加（`color-mix`）。
+  - 强调 `#0285ff`（blue-400）/ 暗色 `#339cff`（blue-300）；**主按钮是实心黑（暗色纯白）全圆角**，不是品牌色。
+  - diff 增删 `--app-color-editor-added/deleted`：绿 15%/23%、红 15%/23% 透明底。
+  - 语法高亮 `--color-codex-syntax-*`（keyword `#ab4f7a`/`#f8a6c8`、string `#3a843f`/`#83d197`、name `#1f4e94`/`#63a8f8`…）。
+  - 版式 `--thread-content-max-width:48rem`、`--padding-panel:20px`、`--composer-radius:calc(spacing*7)`、正文 `--codex-chat-font-size:14px`、行高 `font+6px`、代码 `12px`、气泡 `radius-2xl(16px)` + `padding 8px 12px` + `width:fit-content` + `letter-spacing:-.01em`。
+- **改掉的自家设计**：用户消息从「右对齐圆角气泡」改成官方的左对齐 fit-content 灰块；侧栏去掉描边改 `#f9f9f9`，补官方那颗搜索框（本地过滤）；顶栏去掉分隔线、降成 46px；发送键从靛蓝圆角方块改成黑色圆钮。
+- **顺手修的真 bug**：`.cx-thread__title` 没有定宽，`text-overflow: ellipsis` 根本没机会生效——实测宽 522px 撑在 244px 的条目里，标题被硬切。加 `width:100%` 才出省略号。同类问题：`.cx-bottom` 里子元素 `max-width:780px` 与父级 padding 打架，输入框比窗口还宽（x+w=1181 > 1080）。
+- **仍未抄到**：真正跑起来之后的像素（间距微调、hover 态、空态、设置页信息层级）。这些必须看着真界面调，凭变量只能保证"色和字对"。
 ### 3.43 按 Codex 协议“抄全”界面（2026-12-08 03:0x）
 **起因**：用户「就是全部沿用 codex 的设计，比如 ui 和设置之类的全部，不需要你加自己的创意，但是一定要抄全」。
 
