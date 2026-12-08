@@ -38,6 +38,39 @@ const bridge = () => window.wetokenCodex;
 
 const cx = (...parts) => parts.filter(Boolean).join(' ');
 
+/* ── 界面偏好 ─────────────────────────────────────────────────────────────
+   只影响观感，不进引擎配置；引擎那边认的是 baseUrl / model / approval /
+   sandbox / effort，存在主进程里。 */
+const PREFS_KEY = 'wa_codex_ui_v1';
+const PREFS_DEFAULT = {
+  theme: 'system',
+  fontSize: '14px',
+  codeSize: '12.5px',
+  reduceMotion: false,
+  translucent: false,
+  notifyDone: true,
+  notifyApproval: true,
+  sound: false,
+};
+
+function readPrefs() {
+  let stored = {};
+  try {
+    stored = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
+  } catch {
+    stored = {};
+  }
+  if (!stored.theme) {
+    try {
+      const legacy = localStorage.getItem('wa_theme_v1');
+      if (legacy) stored.theme = legacy;
+    } catch {
+      /* 忽略 */
+    }
+  }
+  return { ...PREFS_DEFAULT, ...stored };
+}
+
 const EFFORT_LABEL = { low: '低', medium: '中', high: '高', xhigh: '极高' };
 const SANDBOX_LABEL = {
   'read-only': '只读',
@@ -529,14 +562,22 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
 
 export default function CodexApp() {
   const desktop = Boolean(bridge());
-  const [theme] = useState(() => {
-    try {
-      return localStorage.getItem('wa_theme_v1') || 'system';
-    } catch {
-      return 'system';
-    }
-  });
+  const [prefs, setPrefs] = useState(readPrefs);
+  const theme = prefs.theme;
   const themeAttr = theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : undefined;
+
+  const savePrefs = useCallback((patch) => {
+    setPrefs((prev) => {
+      const merged = { ...prev, ...patch };
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify(merged));
+        localStorage.setItem('wa_theme_v1', merged.theme);
+      } catch {
+        /* 隐私模式下写不进去也不影响本次会话 */
+      }
+      return merged;
+    });
+  }, []);
 
   const [status, setStatus] = useState(null);
   const [settings, setSettings] = useState(null);
@@ -553,6 +594,25 @@ export default function CodexApp() {
   const [railHidden, setRailHidden] = useState(false);
   const [models, setModels] = useState([]);
   const [reloadKey, setReloadKey] = useState(0);
+
+  /* Ctrl+, 打开设置；Ctrl+N 新对话。输入框里不抢键。 */
+  useEffect(() => {
+    const onKey = (event) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (!mod) return;
+      if (event.key === ',') {
+        event.preventDefault();
+        setSettingsOpen(true);
+      } else if (event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        newThread();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // newThread 是稳定引用，但它在下方声明，交给运行时闭包即可
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const threadRef = useRef(null);
   const stickRef = useRef(true);
@@ -629,6 +689,49 @@ export default function CodexApp() {
       setThreads((prev) => prev.map((t) => (t.id === params.threadId ? { ...t, name: params.name } : t)));
     }
   }, []);
+
+  /* 回合结束的桌面通知：只在窗口不在前台时发，和设置里的开关一致 */
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    const finished = wasRunning.current && !running;
+    wasRunning.current = running;
+    if (!finished || !prefs.notifyDone) return;
+    if (typeof Notification === 'undefined') return;
+    if (!document.hidden && document.hasFocus()) return;
+    const fire = () => {
+      try {
+        const note = new Notification('wetoken agent', {
+          body: '这一回合跑完了',
+          silent: !prefs.sound,
+        });
+        note.onclick = () => window.focus();
+      } catch {
+        /* 系统关掉了通知权限就算了 */
+      }
+    };
+    if (Notification.permission === 'granted') fire();
+    else if (Notification.permission !== 'denied') Notification.requestPermission().then((p) => p === 'granted' && fire());
+  }, [running, prefs.notifyDone, prefs.sound]);
+
+  /* 需要确认时也要提醒：审批条一出现就发一次 */
+  const hadApproval = useRef(false);
+  useEffect(() => {
+    const now = approvals.length > 0;
+    const fresh = now && !hadApproval.current;
+    hadApproval.current = now;
+    if (!fresh || !prefs.notifyApproval) return;
+    if (typeof Notification === 'undefined') return;
+    if (!document.hidden && document.hasFocus()) return;
+    const fire = () => {
+      try {
+        new Notification('wetoken agent', { body: '有一步在等你确认', silent: !prefs.sound });
+      } catch {
+        /* 同上 */
+      }
+    };
+    if (Notification.permission === 'granted') fire();
+    else if (Notification.permission !== 'denied') Notification.requestPermission().then((p) => p === 'granted' && fire());
+  }, [approvals.length, prefs.notifyApproval, prefs.sound]);
 
   useEffect(() => {
     if (!desktop) return undefined;
@@ -852,8 +955,21 @@ export default function CodexApp() {
   const { dir } = basenameParts(settings?.cwd);
   const modelLabel = models.find((m) => m.id === settings?.model)?.label || settings?.model || '';
 
+  /* 字号走变量，行高按 1.5 跟；官方正文就是 14/21 */
+  const rootStyle = {
+    '--cx-font-size': prefs.fontSize,
+    '--cx-line': `${Math.round(parseFloat(prefs.fontSize) * 1.5)}px`,
+    '--cx-code-size': prefs.codeSize,
+  };
+
   return (
-    <div className="cx-root" data-theme={themeAttr}>
+    <div
+      className="cx-root"
+      data-theme={themeAttr}
+      data-motion={prefs.reduceMotion ? 'off' : undefined}
+      data-translucent={prefs.translucent ? 'on' : undefined}
+      style={rootStyle}
+    >
       <ThreadRail
         threads={threads}
         activeId={threadId}
@@ -865,7 +981,7 @@ export default function CodexApp() {
         onHide={() => setRailHidden(true)}
       />
 
-      <main className="cx-main">
+      <main className="cx-main" data-empty={items.length === 0 ? 'on' : undefined}>
         <header className="cx-top">
           {railHidden && (
             <button type="button" className="cx-icon" title="展开侧栏" onClick={() => setRailHidden(false)}>
@@ -890,18 +1006,7 @@ export default function CodexApp() {
         </header>
 
         <div className="cx-scroll" ref={threadRef} onScroll={onScroll}>
-          {items.length === 0 ? (
-            <div className="cx-empty">
-              <div className="cx-empty__aurora" />
-              <h1>让 Codex 动手改点什么</h1>
-              <p>它会在你选定的工作区里读文件、跑命令、写补丁，关键一步先问你。</p>
-              <div className="cx-empty__hints">
-                <span>{APPROVAL_LABEL[settings?.approvalPolicy] || '按需询问'}</span>
-                <span>{SANDBOX_LABEL[settings?.sandbox] || '可写工作区'}</span>
-                <span>{EFFORT_LABEL[settings?.effort] || '中'}强度</span>
-              </div>
-            </div>
-          ) : (
+          {items.length === 0 ? null : (
             <div className="cx-timeline">
               {items.map((item, index) => (
                 <Item
@@ -958,6 +1063,8 @@ export default function CodexApp() {
           settings={settings}
           models={models}
           status={status}
+          ui={prefs}
+          onSaveUi={savePrefs}
           onClose={() => setSettingsOpen(false)}
           onSave={saveSettings}
         />

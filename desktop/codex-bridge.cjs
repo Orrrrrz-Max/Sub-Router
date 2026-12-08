@@ -117,6 +117,7 @@ class CodexBridge extends EventEmitter {
       effort: 'medium',
       approvalPolicy: 'on-request',
       sandbox: 'workspace-write',
+      webSearch: 'off',
       cwd: '',
     };
     let stored = {};
@@ -141,7 +142,8 @@ class CodexBridge extends EventEmitter {
     // Provider credentials are read at spawn time, so a changed key or base URL
     // only takes effect after a restart. The rest is handled per request.
     const restart = Boolean(this.pending.size === 0) &&
-      (patch.apiKey !== undefined || patch.baseUrl !== undefined || patch.model !== undefined);
+      (patch.apiKey !== undefined || patch.baseUrl !== undefined || patch.model !== undefined ||
+        patch.webSearch !== undefined);
     if (restart) this.restart();
     return next;
   }
@@ -156,13 +158,20 @@ class CodexBridge extends EventEmitter {
       `model_reasoning_effort = ${quote(settings.effort || 'medium')}`,
       `approval_policy = ${quote(settings.approvalPolicy || 'on-request')}`,
       `sandbox_mode = ${quote(settings.sandbox || 'workspace-write')}`,
+    ];
+    // web_search 是 config.toml 的顶层键：off / cached / live。必须落在
+    // [model_providers.*] 之前，否则会被归到 provider 表里读不到。
+    if (settings.webSearch && settings.webSearch !== 'off') {
+      lines.push(`web_search = ${quote(settings.webSearch)}`);
+    }
+    lines.push(
       '',
       '[model_providers.wetoken]',
       'name = "wetoken"',
       `base_url = ${quote(settings.baseUrl)}`,
       'wire_api = "responses"',
       'requires_openai_auth = false',
-    ];
+    );
     if (settings.apiKey) lines.push(`experimental_bearer_token = ${quote(settings.apiKey)}`);
     if (settings.cwd) {
       lines.push('', `[projects.${lit(settings.cwd)}]`, 'trust_level = "trusted"');

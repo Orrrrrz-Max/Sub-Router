@@ -528,6 +528,30 @@
 - **未验**：wetoken 自己的 `/v1/responses` 带真实密钥的完整回合（手上没有 wetoken 令牌，登录要过 Turnstile）。中转侧另有一个纯模型行为问题：`gpt-6.2-sol`（`asiasouth.up.railway.app`）在这套工具声明下只回文字、不调 shell/`apply_patch`（同 prompt 在 mock 上游能出工具调用），说明链路没问题、是模型愿不愿意动手——真机上用带工具的模型（`gpt-5-codex` 一类）才有 Codex 的手感。
 - **另一条实测结论**：把 `WA_CODEX_BASE_URL` 直接指到境外中转时，Electron 里跑出来的回合会长时间没有任何 `item/*` 事件（同步 `fetch` 走系统代理 2 秒就回包，codex 直连不走代理由此挂住）。所以**别用 `WA_CODEX_BASE_URL` 直连境外地址做验收**，要么用 `WA_UPSTREAM` 让本地反代带着代理去连，要么用 mock。
 
+### 3.46 把设置界面按官方几何重建（2026-12-08 17:0x–18:1x）
+**起因**：用户「我要你完完全全从初始界面到设置界面，全部照抄，不要有一点自己的想法」「甚至可以全部重新做这个软件，功能全部一致，只不过用的是我网站的 apikey」。
+
+- **先说清一个判断**：官方那套前端（356MB、15013 个文件）**绑死 chatgpt.com 后端**——`/backend-api/*` 三十多个私有端点、SSE 会话流、鉴权头、以及由主进程 IPC 供给的 `window` 桥。原样跑它再套反向代理，不是一夜能完成的事，且官方每次更新就会崩。所以走的是「**官方产物驱动**」：尺寸、颜色、文案、控件顺序全部取自官方包，功能接到我们自己的 `/v1`。
+- **把 JS 也拆出来了**：`Temp/wa/unasar.js` 一次遍历抽出 `webview/assets` 下 9609 个 JS（198MB）。设置页的组件在 `async/468418.3491a7e111.js`。
+- **官方设置的真实结构**（`eW` 顺序表 + `eF` 分组表，原文照录）：
+  - `profile` → [profile]；`account` → [security, account, parental-controls, trusted-contact, safety, usage, billing, analytics, consumer-view, usage-code-review]；`app` → [general-settings, **appearance**, notifications, voice, **agent**, personalization, pets, **keyboard-shortcuts**, debug]；`data-privacy` → [import, data-controls, archived-chats, ads-controls, storage, agreements]；`integrations` → [plugins-settings, … , **mcp-settings**, skills-settings, …]；`coding` → [hooks-settings, gateways, **connections**, cloud-settings, code-review, **git-settings**, local-environments, worktrees]。
+  - 控件粒度：外观里有 themePreset / chatGptAccent（10 色）/ contrast / ink / surface / uiFontFamily / **uiFontSize** / contentFontSize / codeFontFamily / **codeFontSize** / diffMarkerStyle / codeTheme / translucentSidebar / smartPunctuation；智能体里有 **approval**（untrusted/on-request/on-failure/never）、**sandbox**（readOnly/workspaceWrite/fullAccess）、modelVerbosity、reasoningSummary、**webSearch**（off/cached/live）、ambientSuggestions。
+- **量出来的几何（全部落进 `src/styles/codex.css`）**：
+  - `.settings-dialog` → `width: min(92vw, 1200px)`、`height: min(85dvh, 784px)`、`border-radius: var(--radius-3xl)` = **1.25rem**、`outline: .5px solid var(--color-border)`、`background: var(--color-surface)`。
+  - 遮罩 `--color-dialog-overlay: #0000002e` + `backdrop-filter: blur(3px)`。
+  - 侧栏 `width: min(33.333%, var(--spacing-token-sidebar))`，而 `--spacing-token-sidebar: clamp(240px, 275px, min(520px, calc(100vw - 320px)))` → 实测 **275px**；`border-inline-end: .5px`；底色 `--color-token-bg-fog` = `color-mix(in oklab, foreground 2.5%, transparent)`。
+  - 内容区 `--padding-panel: calc(spacing * 6)` = **24px**；面板头 `padding-block: 40px 8px`，`h1` 用 `--text-heading-app` = **28px / weight 400 / line-height 1.25**。
+  - 行 `min-height: var(--height-token-settings-row)` = **4rem**、`padding-inline: spacing*4` = 16px，`@lg` 时 `flex-direction: row` + 标签列 `spacing*32` = 128px + `gap: spacing*6` = 24px。分组间距 `--settings-section-gap`。
+- **落地结果**（打包版实测，窗口 1322×851）：面板 `1200×724`、圆角 20px、侧栏 `275`、`h1` 28px/400/35px、行高 `64`、7 个分区 2 个分组。输入框 `x=430 w=750`，与时间线同左沿。
+- **照抄过程中修掉的三处真问题**：
+  1. `.cx-bottom` 在新对话态变成纵向 flex 后，子元素的 `margin: 0 auto` 会盖掉 `align-items: stretch`，输入框塌成 **241px** 宽。补 `width: 100%` 才回到 750。
+  2. `web_search` 一开始被写在 `[model_providers.wetoken]` 之后，等于变成 provider 的子键，引擎读不到。必须落在该表**之前**。
+  3. `baseUrl` / `apiKey` 原来 `onChange` 就提交，逐字符重写 `config.toml` 并重启引擎。改成 `DraftInput`：失焦 / 回车才落盘。
+- **两个原本只是摆设的开关接成真的**：`webSearch` 写进 `config.toml` 顶层；`notifyDone` / `notifyApproval` 在窗口不在前台时用 `Notification` 弹出（`silent` 跟随「提示音」）。
+- **初始界面也按官方改了**：原来那团彩色 aurora + 大标题 + 三个胶囊是**我自己加的**，官方新线程就是「输入框居中、没有别的东西」（占位文案官方叫 `composer.placeholder.newTask.doAnything` = "Ask Codex to do anything"）。现在 `[data-empty]` 时隐藏滚动区、输入框垂直居中。
+- **仍然没做到**：官方 46 个 slug 里大半是 ChatGPT 账号侧（billing、parental-controls、pets、ads-controls…），本地 Codex 没有对应能力，只实现了 7 个真正接得上的分区：通用 / 外观 / 通知 / 键盘快捷键 / 智能体 / MCP 服务器 / 连接。凑满 46 个空壳比少而真更糟。
+- **验收方式**：`WA_SELFTEST` + 注入脚本量 DOM（`Temp/wa/measure-settings.js`、`measure-all.js`、`debug-text.js`），截图落 `Temp/wa/shot-{new,general,dark,agent}.png`。本会话模型没有视觉，所以「像不像」仍需人眼复核。
+
 ### 3.45 对着真窗口逐像素量布局（2026-12-08 15:2x）
 **起因**：用户「我现在打开了 chatgpt，你直接调用着来看吧」。
 
