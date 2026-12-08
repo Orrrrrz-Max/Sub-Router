@@ -528,6 +528,19 @@
 - **未验**：wetoken 自己的 `/v1/responses` 带真实密钥的完整回合（手上没有 wetoken 令牌，登录要过 Turnstile）。中转侧另有一个纯模型行为问题：`gpt-6.2-sol`（`asiasouth.up.railway.app`）在这套工具声明下只回文字、不调 shell/`apply_patch`（同 prompt 在 mock 上游能出工具调用），说明链路没问题、是模型愿不愿意动手——真机上用带工具的模型（`gpt-5-codex` 一类）才有 Codex 的手感。
 - **另一条实测结论**：把 `WA_CODEX_BASE_URL` 直接指到境外中转时，Electron 里跑出来的回合会长时间没有任何 `item/*` 事件（同步 `fetch` 走系统代理 2 秒就回包，codex 直连不走代理由此挂住）。所以**别用 `WA_CODEX_BASE_URL` 直连境外地址做验收**，要么用 `WA_UPSTREAM` 让本地反代带着代理去连，要么用 mock。
 
+### 3.45 对着真窗口逐像素量布局（2026-12-08 15:2x）
+**起因**：用户「我现在打开了 chatgpt，你直接调用着来看吧」。
+
+- **本会话的模型没有视觉**：`ViewImage` 直接回 `the selected model cannot receive images`。所以「看图」这条路彻底不通，改成**把画面转成数字**：`PIL.ImageGrab` 抓窗口 + 逐列/逐行取主色 + 亮度字符图 + 投影分带（`Temp/wa/{win,topgrab,lum,geom,parts}.py`）。
+- **抓窗口的三个坑**：① 目标窗口被最小化时 `GetWindowRect` 返回 `-32000` 或 `-25600`，要先 `ShowWindow(hwnd, 9)`；② 只 `SetForegroundWindow` 不够，截到的还是压在上面的 WorkBuddy，必须 `SetWindowPos(HWND_TOPMOST)` → 抓完再 `HWND_NOTOPMOST`；③ 不调 `SetProcessDpiAwareness(2)` 时，窗口 rect 是逻辑像素、`ImageGrab` 是物理像素，差 1.25 倍会截歪。
+- **实测（物理 px ÷ 1.25 = CSS px，窗口 1290×702）**：
+  - 左侧图标栏 **52px**（图标中心 x≈26）＋ 对话列表 **288px** ＋ 主区 **950px**；列表与主区之间是 `#f4f4f5` 的 1px 线。
+  - 顶栏 **36px**，下沿一条 1px 分隔线横贯主区（不跨越侧栏）。
+  - 内容列 **750px**，**卡片与输入框同宽、同左沿**（实测输入框 x 441..1190 css）。
+  - 底部输入区高约 111 css，其上还有一块 736×56 的卡片。
+- **已按实测改**：`--cx-thread-max: 750px`、`.cx-rail` 288px、`.cx-top` 36px + `border-bottom`、时间线去掉 20px 内距让文字左沿与输入框对齐、侧栏补回 1px 分隔线。改完在自家窗口里量到同样的 288 / 750 / 36，才算对上。
+- **故意没抄的**：左边那 52px 图标栏是 ChatGPT/Codex **模式切换**（Chat/Cowork/Codex），我们只承载 Codex 一个 surface，照搬会变成一排无意义的按钮。
+- **仍然缺的**：像素级观感（图标造型、hover 态、空态构图、设置页层级）。没有视觉就无法判断「像不像」，只能保证量出来的数一致。
 ### 3.44 从本机安装的官方 App 里抄真实设计变量（2026-12-08 14:4x）
 **起因**：用户「我的电脑应用中有 chatgpt 啊，你直接打开全抄了吧」。
 
