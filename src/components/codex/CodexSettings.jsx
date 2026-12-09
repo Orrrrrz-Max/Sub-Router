@@ -110,11 +110,11 @@ const HEAD = {
   personalization: ['个性化', ''],
   mini: ['迷你界面和智能伙伴', '按下 Alt+Win+P，即可显示并聚焦智能伙伴'],
   keyboard: ['键盘快捷键', '查看并更改键盘快捷键'],
-  import: ['导入', '将其他 AI 应用的设置、项目和聊天导入 ChatGPT'],
+  import: ['导入', '将其他 AI 应用的设置、项目和聊天导入 wetoken'],
   archived: ['已归档的聊天', '查找已归档的聊天，并恢复你想继续使用的聊天'],
   storage: ['设备存储', '查看此电脑的存储空间占用情况并管理本地文件'],
   plugins: ['插件', '管理插件、技能和 MCP'],
-  computer: ['电脑操控', '管理 ChatGPT 如何使用你电脑上的其他应用程序'],
+  computer: ['电脑操控', '管理 wetoken 如何使用你电脑上的其他应用程序'],
   snapshots: ['应用快照', ''],
 };
 
@@ -403,7 +403,7 @@ export default function CodexSettings({
           <Section title="权限">
             <Row
               label="默认权限"
-              desc="默认情况下，ChatGPT 可以读取和编辑其工作空间中的文件。需要时，它可以请求额外访问权限"
+              desc="默认情况下，wetoken 可以读取和编辑其工作空间中的文件。需要时，它可以请求额外访问权限"
             >
               <Switch
                 label="默认权限"
@@ -419,7 +419,7 @@ export default function CodexSettings({
             </Row>
             <Row
               label="完整访问权限"
-              desc="当 ChatGPT 以完整访问权限运行时，它无需你的批准即可编辑你电脑上的任何文件，并运行可访问网络的命令。这会显著增加数据丢失、泄露或意外行为的风险。了解更多关于风险升高的信息。"
+              desc="当 wetoken 以完整访问权限运行时，它无需你的批准即可编辑你电脑上的任何文件，并运行可访问网络的命令。这会显著增加数据丢失、泄露或意外行为的风险。了解更多关于风险升高的信息。"
             >
               <Switch
                 label="完整访问权限"
@@ -445,7 +445,7 @@ export default function CodexSettings({
             <Row label="默认文件打开位置" desc="默认打开文件和文件夹的位置">
               <Sel
                 value={ui.openWith || 'default'}
-                options={[['default', 'Default app']]}
+                options={[['default', '默认应用']]}
                 onChange={(value) => patchUi({ openWith: value })}
                 width={148}
                 lead={
@@ -509,7 +509,7 @@ export default function CodexSettings({
               </div>
               <Sel
                 value="chatgpt"
-                options={[['chatgpt', 'ChatGPT']]}
+                options={[['chatgpt', 'wetoken']]}
                 onChange={() => {}}
                 width={158}
                 lead={<span className="cx-set-sel__aa">Aa</span>}
@@ -607,7 +607,7 @@ export default function CodexSettings({
             title="wetoken 记忆"
             desc={
               <>
-                配置 wetoken 在 Local 上管理记忆的方式。 <a href="https://help.openai.com" target="_blank" rel="noreferrer">了解更多</a>
+                配置 wetoken 在本机上管理记忆的方式。 <a href="https://wetoken.lol/docs" target="_blank" rel="noreferrer">了解更多</a>
               </>
             }
             action={
@@ -622,7 +622,7 @@ export default function CodexSettings({
           >
             <Row
               label="启用 wetoken 记忆功能"
-              desc="根据 Local 上的聊天创建记忆，并使用这些记忆为今后在 Local 上的聊天提供个性化体验"
+              desc="根据本机上的聊天创建记忆，并使用这些记忆为今后在本机上的聊天提供个性化体验"
             >
               <Switch
                 label="启用 wetoken 记忆功能"
@@ -640,7 +640,7 @@ export default function CodexSettings({
                 onChange={(value) => patchUi({ toolsMemory: value })}
               />
             </Row>
-            <Row label="删除 wetoken 记忆" desc="删除 Local 上的全部 wetoken 记忆">
+            <Row label="删除 wetoken 记忆" desc="删除本机上的全部 wetoken 记忆">
               <Btn tone="danger" onClick={() => patchUi({ memoryEnabled: false, toolsMemory: false })}>
                 删除
               </Btn>
@@ -653,7 +653,7 @@ export default function CodexSettings({
               desc={
                 <>
                   适用于所选计算机。编辑其 AGENTS.md 文件，为 wetoken 设置说明。代码仓库中的说明也可能适用。{' '}
-                  <a href="https://developers.openai.com/codex/agents-md" target="_blank" rel="noreferrer">了解更多</a>
+                  <a href="https://wetoken.lol/docs" target="_blank" rel="noreferrer">了解更多</a>
                 </>
               }
             >
@@ -998,11 +998,11 @@ export default function CodexSettings({
 
           <Section title="控制">
             {[
-              ['chrome', 'Google Chrome', '使用浏览器扩展程序获得更多控制权', true],
-              ['edge', 'Microsoft Edge', '使用浏览器扩展程序获得更多控制权', true],
-              ['excel', 'Microsoft Excel', '允许 ChatGPT 使用 Microsoft Excel 加载项以获得更多控制权限', true],
-              ['word', 'Microsoft Word', '允许 ChatGPT 使用 Microsoft Word 加载项以获得更多控制权限', true],
-              ['any', '任意应用', '允许 ChatGPT 控制你电脑上的应用', true],
+              ['chrome', 'Chrome', '使用浏览器扩展程序获得更多控制权', true],
+              ['edge', 'Edge', '使用浏览器扩展程序获得更多控制权', true],
+              ['excel', 'Excel', '允许 wetoken 使用 Excel 加载项以获得更多控制权限', true],
+              ['word', 'Word', '允许 wetoken 使用 Word 加载项以获得更多控制权限', true],
+              ['any', '任意应用', '允许 wetoken 控制你电脑上的应用', true],
             ].map(([id, name, desc, on]) => (
               <Row key={id} label={name} desc={desc} icon={<AppIcon id={id} />}>
                 <Switch
