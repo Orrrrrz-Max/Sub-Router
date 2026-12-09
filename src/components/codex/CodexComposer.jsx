@@ -55,7 +55,7 @@ export default function CodexComposer({ models, settings, running, waiting, onSe
         className="cx-input"
         rows={1}
         placeholder={
-          waiting ? '等待你的确认…' : running ? '运行中：回车插话，让它改方向' : '和 Codex 一起工作'
+          waiting ? '等待你的确认…' : running ? '运行中：回车插话，让它改方向' : '和 wetoken 一起工作'
         }
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {

@@ -308,7 +308,7 @@
 .cx-brand {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: 2px 4px;
   border: 0;
   border-radius: 6px;
@@ -338,15 +338,21 @@
 .cx-brand__mark {
   width: 18px;
   height: 18px;
+  flex: 0 0 18px;
   border-radius: 5px;
-  background: var(--cx-text);
-  color: var(--cx-main);
-  font-size: 11px;
-  font-weight: 700;
+  /* 与 desktop/icon.png 同一套彩虹：红→橙→绿→蓝→紫 */
+  background: linear-gradient(140deg, #ef4444 0%, #f97316 26%, #22c55e 52%, #3b82f6 78%, #a855f7 100%);
+  color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   align-self: center;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
+}
+
+.cx-brand__mark svg {
+  display: block;
+  color: #fff;
 }
 
 .cx-brand__name {

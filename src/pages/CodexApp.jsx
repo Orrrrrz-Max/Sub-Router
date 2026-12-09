@@ -495,7 +495,20 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
     <aside className={cx('cx-rail', hidden && 'is-hidden')}>
       <div className="cx-rail__top">
         <button type="button" className="cx-brand" onClick={onSettings}>
-          <span className="cx-brand__name">Codex</span>
+          {/* wetoken 标志：彩虹渐变圆角方块 + 白色 W，与桌面图标同一套图形语言 */}
+          <span className="cx-brand__mark" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="18" height="18">
+              <path
+                d="M5.1 6.2 7.3 13.8 10 8.9 12.7 13.8 14.9 6.2"
+                fill="none"
+                stroke="#fff"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <span className="cx-brand__name">wetoken</span>
           <ChevronDown size={14} />
         </button>
         <div className="cx-rail__acts">
@@ -570,6 +583,32 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
 
 export default function CodexApp() {
   const desktop = Boolean(bridge());
+
+  /* 桌面外壳里窗口标题固定为产品名：站点信息落地时会把 <title> 改成站点名 */
+  useEffect(() => {
+    if (!desktop) return undefined;
+    const apply = () => {
+      if (document.title !== 'wetoken agent') document.title = 'wetoken agent';
+    };
+    apply();
+    const node = document.querySelector('title');
+    const observer = node ? new MutationObserver(apply) : null;
+    observer?.observe(node, { childList: true, characterData: true, subtree: true });
+    return () => observer?.disconnect();
+  }, [desktop]);
+
+  /* 桌面外壳里窗口标题固定为产品名：站点信息落地时会把 <title> 改成站点名 */
+  useEffect(() => {
+    if (!desktop) return undefined;
+    const apply = () => {
+      if (document.title !== 'wetoken agent') document.title = 'wetoken agent';
+    };
+    apply();
+    const node = document.querySelector('title');
+    const observer = node ? new MutationObserver(apply) : null;
+    observer?.observe(node, { childList: true, characterData: true, subtree: true });
+    return () => observer?.disconnect();
+  }, [desktop]);
   const [prefs, setPrefs] = useState(readPrefs);
   const theme = prefs.theme;
   const themeAttr = theme === 'dark' ? 'dark' : theme === 'light' ? 'light' : undefined;
@@ -963,7 +1002,7 @@ export default function CodexApp() {
     return (
       <div className="cx-root cx-root--web" data-theme={themeAttr}>
         <div className="cx-gate">
-          <h1>Codex 引擎只在桌面版里运行</h1>
+          <h1>wetoken 引擎只在桌面版里运行</h1>
           <p>网页版没有本地进程，装好桌面应用后打开就是这套界面。</p>
         </div>
       </div>
@@ -974,14 +1013,6 @@ export default function CodexApp() {
   const modelLabel = models.find((m) => m.id === settings?.model)?.label || settings?.model || '';
 
   /* 字号走变量，行高按 1.5 跟；官方正文就是 14/21 */
-  /* 窗口标题栏（原生三键区）跟着主题走 */
-  useEffect(() => {
-    window.wetokenTitlebar?.theme?.(
-      resolvedTheme === 'dark' ? '#181818' : '#fafafa',
-      resolvedTheme === 'dark' ? '#d6d6d6' : '#5d5e60',
-    );
-  }, [resolvedTheme]);
-
   /* 窗口标题栏（原生三键区）跟着主题走 */
   useEffect(() => {
     window.wetokenTitlebar?.theme?.(
@@ -1068,7 +1099,7 @@ export default function CodexApp() {
               ))}
               {running && !items.some((x) => x.type === 'commandExecution' && x.status === 'inProgress') && (
                 <div className="cx-working">
-                  <Loader2 size={13} className="cx-spin" /> Codex 正在处理
+                  <Loader2 size={13} className="cx-spin" /> wetoken 正在处理
                 </div>
               )}
               {!running && <TurnDiffPanel diff={turnDiff} />}

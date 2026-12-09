@@ -603,10 +603,10 @@ export default function CodexSettings({
       return (
         <>
           <Section
-            title="Codex 记忆"
+            title="wetoken 记忆"
             desc={
               <>
-                配置 Codex 在 Local 上管理记忆的方式。 <a href="https://help.openai.com" target="_blank" rel="noreferrer">了解更多</a>
+                配置 wetoken 在 Local 上管理记忆的方式。 <a href="https://help.openai.com" target="_blank" rel="noreferrer">了解更多</a>
               </>
             }
             action={
@@ -620,11 +620,11 @@ export default function CodexSettings({
             }
           >
             <Row
-              label="启用 Codex 记忆功能"
+              label="启用 wetoken 记忆功能"
               desc="根据 Local 上的聊天创建记忆，并使用这些记忆为今后在 Local 上的聊天提供个性化体验"
             >
               <Switch
-                label="启用 Codex 记忆功能"
+                label="启用 wetoken 记忆功能"
                 checked={ui.memoryEnabled}
                 onChange={(value) => patchUi({ memoryEnabled: value })}
               />
@@ -639,7 +639,7 @@ export default function CodexSettings({
                 onChange={(value) => patchUi({ toolsMemory: value })}
               />
             </Row>
-            <Row label="删除 Codex 记忆" desc="删除 Local 上的全部 Codex 记忆">
+            <Row label="删除 wetoken 记忆" desc="删除 Local 上的全部 wetoken 记忆">
               <Btn tone="danger" onClick={() => patchUi({ memoryEnabled: false, toolsMemory: false })}>
                 删除
               </Btn>
@@ -648,10 +648,10 @@ export default function CodexSettings({
 
           <Section title="自定义指令">
             <Row
-              label="Codex 指令"
+              label="wetoken 指令"
               desc={
                 <>
-                  适用于所选计算机。编辑其 AGENTS.md 文件，为 Codex 设置说明。代码仓库中的说明也可能适用。{' '}
+                  适用于所选计算机。编辑其 AGENTS.md 文件，为 wetoken 设置说明。代码仓库中的说明也可能适用。{' '}
                   <a href="https://developers.openai.com/codex/agents-md" target="_blank" rel="noreferrer">了解更多</a>
                 </>
               }
@@ -895,7 +895,7 @@ export default function CodexSettings({
                 <ChevronDown size={14} />
               </span>
               <div className="cx-mini-card__name">无</div>
-              <div className="cx-mini-card__desc">轻量级 Codex 小伙伴</div>
+              <div className="cx-mini-card__desc">轻量级 wetoken 小伙伴</div>
             </div>
           </section>
         </>
