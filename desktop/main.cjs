@@ -42,7 +42,14 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function statePath() {
-  return path.join(app.getPath('userData'), 'window-state.json');
+  /* WA_STATE_DIR 只给自检用：让截图跑在固定的窗口尺寸上，别读用户真实记忆的窗口 */
+  const dir = process.env.WA_STATE_DIR || app.getPath('userData');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch {
+    /* ignore */
+  }
+  return path.join(dir, 'window-state.json');
 }
 
 function readWindowState() {
@@ -266,22 +273,6 @@ function wireCodex(origin) {
         return { ok: false };
     }
     return { ok: true };
-  });
-
-  /* 主题切换时同步 Windows 标题栏按钮区域的颜色 */
-  ipcMain.handle('titlebar:theme', (event, payload) => {
-    const win = BrowserWindow.fromWebContents(event.sender);
-    if (!win || !payload) return { ok: false };
-    try {
-      win.setTitleBarOverlay({
-        color: payload.color || '#fafafa',
-        symbolColor: payload.symbolColor || '#5d5e60',
-        height: 36,
-      });
-      return { ok: true };
-    } catch (error) {
-      return { ok: false, error: error?.message };
-    }
   });
 
   /* 主题切换时同步 Windows 标题栏按钮区域的颜色 */
@@ -579,8 +570,10 @@ async function bootstrap() {
     return;
   }
 
-  createWindow();
+  /* 先挂桥、再开窗：反过来会让渲染进程的第一次 codex:call 撞上
+     “No handler registered for 'codex:call'”，表现为空状态与设置读不到引擎。 */
   wireCodex(localOrigin);
+  createWindow();
   if (verbose) process.stdout.write('[agent] step: window created\n');
 
   app.on('activate', () => {

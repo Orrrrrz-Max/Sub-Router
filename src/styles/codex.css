@@ -401,15 +401,17 @@
 .cx-new {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  padding: 8px 10px;
-  border-radius: 9px;
-  border: 1px solid var(--cx-border);
-  background: var(--cx-main);
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
   color: var(--cx-text);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
   cursor: pointer;
 }
 
@@ -1460,11 +1462,11 @@
   margin-top: 16px;
   /* 官方把滚动条槽位让出来：条目右沿比容器少 10px */
   padding-right: 10px;
-  /* 官方把滚动条槽位让出来：条目右沿比容器少 10px */
-  padding-right: 10px;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: thin;
+  /* Chromium 130 会忽略 ::-webkit-scrollbar 的透明滑块，直接关掉系统滚动条，
+     滚轮照常；静态观感与官方一致（官方截图里也看不到滑轨） */
+  scrollbar-width: none;
 }
 
 .cx-set-nav::-webkit-scrollbar {
@@ -1544,7 +1546,8 @@
   min-width: 0;
   overflow-y: auto;
   background: var(--cx-main);
-  scrollbar-width: thin;
+  border-top-left-radius: 12px;
+  scrollbar-width: none;
 }
 
 .cx-set-main::-webkit-scrollbar {

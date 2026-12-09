@@ -533,6 +533,9 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
         <SquarePen size={16} />
         新聊天
       </button>
+      {/*
+        官方这颗按钮没有底色边框，就是一行 40px 的图标+文字，hover 才有浅灰。
+      */}
 
       <div className="cx-rail__list">
         <div className="cx-group">
