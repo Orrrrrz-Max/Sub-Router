@@ -117,12 +117,13 @@ const HEAD = {
   snapshots: ['应用快照', ''],
 };
 
+/* 官方列表：第一行给了两个快捷键（数字键与临时聊天），归档那行多一个撤销图标 */
 const SHORTCUT_ROWS = [
-  ['新聊天', 'Ctrl+N', '开始新聊天'],
-  ['新建临时聊天', 'Ctrl+Shift+N', '开始聊天，此聊天不会显示在历史记录中'],
-  ['归档聊天', 'Ctrl+Shift+D', '归档当前聊天'],
-  ['新建独立聊天', 'Ctrl+Alt+O', '在项目外开始新聊天'],
-  ['打开侧边聊天', 'Ctrl+Alt+S', '在侧边聊天中打开当前聊天'],
+  ['新聊天', ['Ctrl+N', 'Ctrl+Shift+O'], '开始新聊天'],
+  ['新建临时聊天', ['Ctrl+Shift+N'], '开始聊天，此聊天不会显示在历史记录中'],
+  ['归档聊天', ['Ctrl+D'], '归档当前聊天', true],
+  ['新建独立聊天', ['Ctrl+Alt+O'], '在项目外开始新聊天'],
+  ['打开侧边聊天', ['Ctrl+Alt+S'], '在侧边聊天中打开当前聊天'],
 ];
 
 /** 路径按官方的样子中段省略：保留盘符开头与最后两段 */
@@ -648,7 +649,12 @@ export default function CodexSettings({
           <Section title="自定义指令">
             <Row
               label="Codex 指令"
-              desc="适用于所选计算机。编辑其 AGENTS.md 文件，为 Codex 设置说明。代码仓库中的说明也可能适用。了解更多"
+              desc={
+                <>
+                  适用于所选计算机。编辑其 AGENTS.md 文件，为 Codex 设置说明。代码仓库中的说明也可能适用。{' '}
+                  <a href="https://developers.openai.com/codex/agents-md" target="_blank" rel="noreferrer">了解更多</a>
+                </>
+              }
             >
               <Btn onClick={() => window.wetokenCodex?.openFolder?.(status?.codexHome)}>编辑</Btn>
             </Row>
@@ -660,7 +666,9 @@ export default function CodexSettings({
     if (section === 'keyboard') {
       const needle = keyQuery.trim().toLowerCase();
       const rows = needle
-        ? SHORTCUT_ROWS.filter(([name, keys, desc]) => `${name}${keys}${desc}`.toLowerCase().includes(needle))
+        ? SHORTCUT_ROWS.filter(([name, keys, desc]) =>
+            `${name}${keys.join(' ')}${desc}`.toLowerCase().includes(needle),
+          )
         : SHORTCUT_ROWS;
       return (
         <>
@@ -689,20 +697,33 @@ export default function CodexSettings({
           />
 
           <div className="cx-set-rows">
-            {rows.map(([name, keys, desc]) => (
+            {rows.map(([name, keys, desc, revert]) => (
               <div className="cx-set-row cx-set-row--key" key={name}>
                 <div className="cx-set-row__text">
                   <div className="cx-set-row__label">{name}</div>
                   <div className="cx-set-row__desc">{desc}</div>
                 </div>
                 <div className="cx-set-row__ctrl">
-                  <kbd className="cx-set-kbd">{keys}</kbd>
-                  <button type="button" className="cx-set-icon" title="修改快捷键">
-                    <Pencil size={13} />
-                  </button>
-                  <button type="button" className="cx-set-icon" title="删除快捷键">
-                    <Trash2 size={13} />
-                  </button>
+                  <div className="cx-set-kbdlist">
+                    {keys.map((key) => (
+                      <span className="cx-set-kbdline" key={key}>
+                        <kbd className="cx-set-kbd">{key}</kbd>
+                        <button type="button" className="cx-set-icon" title="修改快捷键">
+                          <Pencil size={13} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <span className="cx-set-keyend">
+                    {revert ? (
+                      <button type="button" className="cx-set-icon" title="恢复默认值">
+                        <RotateCcw size={13} />
+                      </button>
+                    ) : null}
+                    <button type="button" className="cx-set-icon" title="删除快捷键">
+                      <Trash2 size={13} />
+                    </button>
+                  </span>
                 </div>
               </div>
             ))}
@@ -917,7 +938,7 @@ export default function CodexSettings({
             <Row
               label={
                 <span className="cx-set-loading">
-                  <Loader2 size={14} className="cx-spin" /> 正在加载导入历史记录记录
+                  <Loader2 size={14} className="cx-spin" /> 正在加载导入历史记录
                 </span>
               }
             />

@@ -924,7 +924,10 @@ export default function CodexApp() {
   }, [models, settings, desktop, saveSettings]);
 
   useEffect(() => {
+    /* 自检时（WA_SKIP_AUTOKEY 由主进程传进 localStorage）不碰账号接口，
+       否则每次截图都会尝试登录、并在未登录时弹“会话已过期”。 */
     if (!desktop || !settings || settings.apiKey) return;
+    if (localStorage.getItem('wa_skip_autokey') === '1') return;
     let alive = true;
     import('../api')
       .then(({ getTokens }) => getTokens())

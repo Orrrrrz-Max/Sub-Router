@@ -1656,6 +1656,15 @@
   color: var(--cx-text-2);
 }
 
+.cx-set-row__desc a {
+  color: var(--cx-accent);
+  text-decoration: none;
+}
+
+.cx-set-row__desc a:hover {
+  text-decoration: underline;
+}
+
 .cx-set-row__ctrl {
   display: flex;
   align-items: center;
@@ -2212,19 +2221,34 @@
   background: color-mix(in srgb, var(--cx-text) 9%, transparent);
 }
 
-/* 快捷键行：快捷键与铅笔在中栏，删除靠最右 */
+/* 快捷键行：左列说明，中列是「胶囊 + 铅笔」可以多行，最右是删除 */
 .cx-set-row--key .cx-set-row__text {
   flex: 0 0 41%;
 }
 
 .cx-set-row--key .cx-set-row__ctrl {
   flex: 1;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cx-set-kbdlist {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 
-.cx-set-row--key .cx-set-row__ctrl .cx-set-icon:last-child {
-  margin-left: auto;
+.cx-set-kbdline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cx-set-keyend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 
