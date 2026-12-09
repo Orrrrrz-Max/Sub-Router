@@ -46,7 +46,8 @@
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://86d2ebd6.wetoken-my.pages.dev（2026-12-07 18:0x，对话页支持上传文件分析；线上入口 `assets/index-CbXCnmcp.js`、`Chat-DvGj-emw.js` 80,615B，懒加载 `pdf-*.js` 501KB + `pdf.worker.min-*.mjs` 1.27MB + `xlsx-*.js` 429KB + mammoth 共享块 308KB）。线上复验：md/csv/pdf/docx/xlsx 五个 `<file>` 块齐全、`image_url` 以 `data:image/jpeg;base64` 开头、纯附件发送为 `text,image_url` 数组、PDF/docx/xlsx 抽取内容正确、`dist_sessions` 无 base64、390 `docW` 390 且回形针隐藏、console 0 error。上一版 https://e0b59a6a.wetoken-my.pages.dev（17:1x，套餐卡片照片背景）。
+- 最近一次部署：https://c33f409d.wetoken-my.pages.dev（2026-12-10 02:3x，全站体检轮：应用市场破图 + 14 语言补键 + 用量类型枚举）。线上入口 `assets/index-0UcFS0YU.js`（1,178.68 kB / gzip 428.74 kB）、`Chat-BsCutWGL.js`、`AppMarket-BnBRTcql.js`。已核对线上与本地构建入口 hash 一致、`Chat-*.js` 含 7 条 `logs.type*`、`AppMarket-*.js` 只含新图片路径（旧路径 0 残留）。线上真机复验：`/` `/pricing` `/apps` `/docs` 零报错、`/apps` 16 图 0 破图、390px 四个页面无横向溢出。上一版 https://86d2ebd6.wetoken-my.pages.dev（2026-12-07 18:0x，对话页支持上传文件分析；入口 `index-CbXCnmcp.js`、`Chat-DvGj-emw.js` 80,615B；懒加载 `pdf-*.js` 501KB + `pdf.worker.min-*.mjs` 1.27MB + `xlsx-*.js` 429KB + mammoth 共享块 308KB）。再上一版 https://e0b59a6a.wetoken-my.pages.dev（17:1x，套餐卡片照片背景）。
+- 本次部署走了临时目录（`vite build` 清 `dist/functions` 被 safe-delete 拦截）：`npx vite build --outDir ../.deploy-stage --emptyOutDir` → `cp -rf functions ../.deploy-stage/` → `wrangler pages deploy ../.deploy-stage`。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
 
@@ -696,7 +697,15 @@
 
 **已知残余（不是这轮引入的）**：ar/de/es/id/ko/pt-BR 仍有约 796 条值与英文原文相同（topup 137、tokens 120、appMarket 79、officialChannels 64…），集中在非核心路径。已确认从最早提交 `a130500` 就存在；fr/ja/ru/vi 对其中 792 条有真实译文可直接参照，属可分批偿还的债务，已记入第 5 节。
 
-**另一条方法论**：这轮所有验证脚本都在 `E:/verify/`（`audit.mjs` 全站巡检、`dev-audit.mjs` 抓 React 警告、`verify-all-locales.mjs` 多语言英文残留、`apps-fail.mjs` 图片全挂兜底）。脚本不在仓库里，但结论与判据都写进了本节，重跑不必从零想。
+**另一条方法论**：这轮所有验证脚本都在 `E:/verify/`（`audit.mjs` 全站巡检、`dev-audit.mjs` 抓 React 警告、`verify-all-locales.mjs` 多语言英文残留、`apps-fail.mjs` 图片全挂兜底、`live-check.mjs` 线上真机巡检）。脚本不在仓库里，但结论与判据都写进了本节，重跑不必从零想。
+
+**⚠️ 体积副作用（本轮唯一，知悉即可）**：`chatConsoleTranslations.js` 从 10.8 KB 涨到 86.9 KB，**全部 14 语言都静态 import 进主包**，入口从 1,128.96 → 1,178.68 kB（gzip 407.65 → 428.74 kB）。原因不是这个模块特殊，而是 `src/i18n/index.js` 的架构：19 个 `*Translations.js` 模块被顶层 `import`，`localeBackend.read()` 里按当前语言挑一份合并；但模块本身已经整体在主包里，按语言拆不出来。全量 i18n 源约 1.07 MB，这是既有设计的固有成本，本轮只是把其中一份从 2 语言补到 14 语言。
+
+真要优化（**不要顺手做**，会牵动全部 19 个模块与 20 条路由的验证）：
+1. 把 19 个模块改成 `await import(\`./xx/${language}.js\`)` 的按语言目录，`localeBackend.read()` 里并发加载 —— 主包能掉 400 KB 以上，但要重排 14×19 的文件与所有兜底逻辑；
+2. 或给 `build.rollupOptions.output.manualChunks` 加一条 `i18n` 分包 —— 便宜，但只是把首屏下载改成就绪后再下载，i18next 初始化时序要重新验（`load: "all"` 会等 backend 回调，提前渲染会闪 key 原文）。
+
+当前 gzip 428 KB 在可接受范围，且**首页不触发**（i18n 是入口依赖，所以其实会触发）。真要动，单独立项，别夹在体检轮里。
 
 
 
