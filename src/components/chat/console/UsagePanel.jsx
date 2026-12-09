@@ -444,13 +444,23 @@ export default function UsagePanel({ onTopup }) {
     });
   };
 
-  const typeLabel = (type) => {
-    if (type === 1) return t('chat.usageTypeTopup', { defaultValue: '充值' });
-    if (type === 2) return t('chat.usageTypeRefund', { defaultValue: '退款' });
-    if (type === 3) return t('chat.usageTypeTransfer', { defaultValue: '划转' });
-    if (type === 4) return t('chat.usageTypeInvite', { defaultValue: '邀请奖励' });
-    return t('chat.usageTypeConsume', { defaultValue: '消耗' });
+  /* The relay's log `type` is the same enum the account log page renders:
+     1 top-up, 2 consume, 3 manage, 4 system, 5 error, 6 refund. This panel
+     used to carry its own, wrong numbering — `type === 2` was mapped to
+     "退款" — and since nearly every row is a consumption record, the whole
+     ledger read "退款". Reuse the account log's keys so the two views cannot
+     disagree again, and so a new type shows as "未知" instead of silently
+     falling through to "消耗". */
+  const LOG_TYPE_KEYS = {
+    1: 'logs.typeTopup',
+    2: 'logs.typeConsume',
+    3: 'logs.typeManage',
+    4: 'logs.typeSystem',
+    5: 'logs.typeError',
+    6: 'logs.typeRefund',
   };
+  const typeLabel = (type) =>
+    t(LOG_TYPE_KEYS[Number(type)] || 'logs.typeUnknown');
 
   return (
     <div className="chat-usage">
