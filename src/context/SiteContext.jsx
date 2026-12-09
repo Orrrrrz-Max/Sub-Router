@@ -5,6 +5,11 @@ import { resolveThemeName } from "../config/themeOverride";
 const SiteContext = createContext(null);
 const SITE_CACHE_KEY = "dist-site-info";
 const SITE_CACHE_TTL = 24 * 60 * 60 * 1000;
+/* The full site payload expires, but the theme name must not: resolving it
+   late means the first paint uses the starter layout, its chunk downloads,
+   and then the real theme's chunk downloads and replaces it — two layout
+   loads and a visible flash. One string, kept forever. */
+const THEME_HINT_KEY = "dist-theme-name";
 
 function readCachedSite() {
   if (typeof window === "undefined") return null;
@@ -16,6 +21,20 @@ function readCachedSite() {
     const site = { ...cached.site };
     delete site.client_country;
     return site;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* When the full payload is stale, the theme name alone is still true — themes
+   change maybe once per deployment, while the payload carries flags that go
+   stale with the site settings. Reusing the name keeps the first paint on the
+   right layout without trusting a day-old payload. */
+function readThemeHint() {
+  if (typeof window === "undefined") return null;
+  try {
+    const name = localStorage.getItem(THEME_HINT_KEY);
+    return name ? { theme_template: name } : null;
   } catch (e) {
     return null;
   }
@@ -56,6 +75,7 @@ function applyThemeClass(backendTheme) {
   document.body.className = cls + (cls ? " " : "") + "antialiased";
   try {
     localStorage.setItem("dist-theme-class", cls);
+    if (themeName) localStorage.setItem(THEME_HINT_KEY, themeName);
   } catch (e) {}
 }
 
@@ -113,9 +133,12 @@ function applySiteDocumentMeta(site) {
 }
 
 export function SiteProvider({ children }) {
-  const [initialSite] = useState(readCachedSite);
+  const [initialSite] = useState(() => readCachedSite() || readThemeHint());
   const [site, setSite] = useState(initialSite);
-  const [loading, setLoading] = useState(!initialSite);
+  /* A theme hint is not a payload: settings like top-up flags are still
+     unknown, so `loading` stays true and the gates in App.jsx keep waiting —
+     only the layout choice is resolved early. */
+  const [loading, setLoading] = useState(() => !readCachedSite());
   const [siteResolved, setSiteResolved] = useState(false);
 
   useEffect(() => {

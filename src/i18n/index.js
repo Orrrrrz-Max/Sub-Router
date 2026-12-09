@@ -20,6 +20,7 @@ import apiDocsTranslations from "./apiDocsTranslations";
 import nodeStatusTranslations from "./nodeStatusTranslations";
 import baiThemeTranslations from "./baiThemeTranslations";
 import chatConsoleTranslations from "./chatConsoleTranslations";
+import tokensGuideTranslations from "./tokensGuideTranslations";
 import {
   APP_LANGUAGE_CODES,
   DIST_SITE_LANGUAGE_STORAGE_KEY,
@@ -84,6 +85,9 @@ const localeBackend = {
           ...(chatConsoleTranslations[normalizedLanguage] ||
             chatConsoleTranslations.en ||
             {}),
+          ...(tokensGuideTranslations[normalizedLanguage] ||
+            tokensGuideTranslations.en ||
+            {}),
         }),
       )
       .catch((error) => callback(error, false));
@@ -118,6 +122,7 @@ i18n
           ...(nodeStatusTranslations.zh || {}),
           ...(baiThemeTranslations.zh || baiThemeTranslations.en || {}),
           ...(chatConsoleTranslations.zh || chatConsoleTranslations.en || {}),
+          ...(tokensGuideTranslations.zh || tokensGuideTranslations.en || {}),
         },
       },
       en: {
@@ -140,6 +145,7 @@ i18n
           ...(nodeStatusTranslations.en || {}),
           ...(baiThemeTranslations.en || {}),
           ...(chatConsoleTranslations.en || {}),
+          ...(tokensGuideTranslations.en || {}),
         },
       },
     },

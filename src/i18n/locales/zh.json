@@ -442,6 +442,7 @@
     "tokens.newKeyEndpointHint": "请复制下方 Key，并使用本站官网的调用地址连接 OpenAI 兼容客户端。",
     "tokens.copyKeyAndEndpoint": "复制 Key + 调用地址",
     "tokens.selectGroup": "新建 API Key",
+    "tokens.stepOne": "第一步 · 选分组",
     "tokens.selectGroupSubtitle": "选择模型与费率，点击卡片即可快速创建",
     "tokens.defaultGroup": "全站调用（默认）",
     "tokens.defaultGroupDesc": "不限制供应商，使用所有可用渠道",

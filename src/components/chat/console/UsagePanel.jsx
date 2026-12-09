@@ -1,16 +1,42 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Q, getUserLogs, getUserLogsStat, getUserUsage } from '../../../api';
 import { useAuth } from '../../../context/AuthContext';
 import { useCurrency } from '../../../context/SiteContext';
+import {
+  countLogs,
+  oldestLogTs,
+  putLogs,
+  readLogs,
+  readStatCache,
+  trimLogs,
+  writeStatCache,
+} from '../../../lib/usageStore';
 
 /* Usage console: balance + month spend on top, a twelve-month curve, and the
    billing ledger underneath. The curve is twelve stat calls (one per month)
    rather than a single series endpoint, because the relay only aggregates a
-   range — twelve small parallel reads beat adding a backend route. */
+   range — twelve small parallel reads beat adding a backend route.
+
+   The ledger is the part that used to look like it "forgot yesterday": the
+   relay answers `/user/logs` from a rolling window, so records quietly drop
+   out of the response once the window slides past them. Nothing in the
+   frontend deletes them. So every response is also written to IndexedDB
+   (`lib/usageStore`) and the table reads that store first — history survives
+   the window, and the panel paints from disk instead of waiting on the wire. */
 const PAGE_SIZE = 8;
+/* Twelve monthly numbers never change for a finished month, so the curve can
+   come from cache for a day while a background refresh replaces it. */
+const STAT_CACHE_TTL = 24 * 60 * 60 * 1000;
+/* Upstream keeps a bounded window; reading a page or two ahead of what the
+   user can see is enough to pick up new records without paging forever. */
+const SYNC_PAGES = 2;
+/* Hard cap on rows kept on disk. Both the routine sync and the explicit
+   backfill trim to this same number — mismatched caps meant the next mount
+   silently re-trimmed recovered history back down to the smaller value. */
+const LOG_CEILING = 8000;
 
 const startOfMonth = (year, monthIndex) =>
   Math.floor(new Date(year, monthIndex, 1, 0, 0, 0).getTime() / 1000);
@@ -47,77 +73,250 @@ export default function UsagePanel({ onTopup }) {
   const { symbol, rate } = useCurrency();
 
   const [usage, setUsage] = useState(null);
-  const [months, setMonths] = useState(null);
+  const [months, setMonths] = useState(() => readStatCache(new Date().getFullYear(), STAT_CACHE_TTL));
   const [logs, setLogs] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loadingLogs, setLoadingLogs] = useState(true);
+  /* `total` counts the local store, so history past the relay window stays
+     reachable through the pager. */
+  const aliveRef = useRef(true);
+  /* The sync effect is mount-only, so it cannot read the live page from state
+     without becoming a dependency (and re-running on every page change). This
+     mirror lets the repaint respect the page the user is actually on. */
+  const pageRef = useRef(1);
 
   const now = useMemo(() => new Date(), []);
   const year = now.getFullYear();
 
   useEffect(() => {
-    let alive = true;
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     (async () => {
       try {
         const res = await getUserUsage();
-        if (alive && res.data?.success) setUsage(res.data.data || null);
+        if (aliveRef.current && res.data?.success) setUsage(res.data.data || null);
       } catch (e) {
         /* interceptor */
       }
     })();
-    return () => {
-      alive = false;
-    };
   }, []);
 
-  /* Twelve parallel range aggregations. A failure keeps the month at zero
-     instead of breaking the whole chart. */
+  /* Curve: cached numbers first (instant), then a refresh. A finished month
+     can never change again, so only the current month is re-read — that is
+     one round-trip instead of twelve on every visit, which is most of what
+     made this panel feel slow. A cold visit still reads all twelve. */
   useEffect(() => {
     let alive = true;
+    const cached = readStatCache(year, STAT_CACHE_TTL);
+    if (cached) setMonths(cached);
+
+    const thisMonth = now.getMonth();
+    const monthsToRead = cached ? [thisMonth] : Array.from({ length: 12 }, (_, i) => i);
+
     (async () => {
-      const ranges = Array.from({ length: 12 }, (_, index) => ({
-        start: startOfMonth(year, index),
-        end: startOfNextMonth(year, index),
-      }));
       const results = await Promise.all(
-        ranges.map((range) =>
+        monthsToRead.map((index) =>
           getUserLogsStat({
             type: '0',
-            start_timestamp: range.start,
-            end_timestamp: range.end,
+            start_timestamp: startOfMonth(year, index),
+            end_timestamp: startOfNextMonth(year, index),
           })
             .then((res) => Number(res.data?.data?.quota || 0))
-            .catch(() => 0),
+            .catch(() => null),
         ),
       );
-      if (alive) setMonths(results);
+      if (!alive) return;
+      const next = cached ? [...cached] : Array.from({ length: 12 }, () => 0);
+      let changed = false;
+      monthsToRead.forEach((index, position) => {
+        const value = results[position];
+        if (value === null) return;
+        if (next[index] !== value) changed = true;
+        next[index] = value;
+      });
+      /* A failed refresh must not overwrite good numbers with zeros. */
+      if (!changed && cached) return;
+      setMonths(next);
+      writeStatCache(year, next);
     })();
     return () => {
       alive = false;
     };
-  }, [year]);
+  }, [year, now]);
 
-  const loadLogs = useCallback(async () => {
-    setLoadingLogs(true);
+  /* One visit = one page from disk (instant), plus a short sync of the newest
+     pages from the relay that runs once per mount. Paging afterwards only
+     touches the store, so flipping pages never waits on the wire again. */
+  const readPage = useCallback(async () => {
+    pageRef.current = page;
+    let rows = [];
     try {
-      const res = await getUserLogs({ type: '0', p: page, page_size: PAGE_SIZE });
-      if (res.data?.success) {
-        setLogs(res.data.data?.items || []);
-        setTotal(Number(res.data.data?.total || 0));
-      }
+      rows = await readLogs({ offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE });
     } catch (e) {
-      /* interceptor */
+      rows = [];
     }
-    setLoadingLogs(false);
+    if (!aliveRef.current) return;
+    setLogs(rows);
+    /* Disk answered in a millisecond, so paint it right away. The spinner is
+       only honest when there is genuinely nothing on disk yet — that is the
+       first visit, where the sync below is the only source. Previously this
+       always dropped back to `false`, which meant a returning user stared at
+       an empty table for the whole round-trip. */
+    if (rows.length > 0) setLoadingLogs(false);
   }, [page]);
 
   useEffect(() => {
-    loadLogs();
-  }, [loadLogs]);
+    readPage();
+  }, [readPage]);
+
+  /* Sync once. Pages are keyed by relay `id` and upserted, so a re-served row
+     replaces itself instead of duplicating. */
+  useEffect(() => {
+    (async () => {
+      let synced;
+      try {
+        synced = await Promise.all(
+          Array.from({ length: SYNC_PAGES }, (_, index) =>
+            getUserLogs({ type: '0', p: index + 1, page_size: 20 })
+              .then((res) => (res.data?.success ? res.data.data : null))
+              .catch(() => null),
+          ),
+        );
+      } catch (e) {
+        if (aliveRef.current) setLoadingLogs(false);
+        return;
+      }
+      const items = synced.flatMap((data) => data?.items || []);
+      if (!aliveRef.current) return;
+      if (!items.length) {
+        /* Store empty and the relay has nothing — show today's page and the
+           relay's own total so the empty state is at least accurate. */
+        const diskTotal = await countLogs().catch(() => 0);
+        if (!aliveRef.current) return;
+        setTotal(diskTotal || Number(synced?.[0]?.total || 0));
+        /* Empty is a finished state, not a loading one — otherwise the table
+           spins forever on an account that has never been used. */
+        setLoadingLogs(false);
+        return;
+      }
+      try {
+        await putLogs(items);
+        await trimLogs(LOG_CEILING);
+      } catch (e) {
+        /* Store unavailable (private mode): keep the relay rows on screen. */
+        if (aliveRef.current) {
+          setLogs(items.slice(0, PAGE_SIZE));
+          setTotal(Number(synced?.[0]?.total || items.length));
+          setLoadingLogs(false);
+        }
+        return;
+      }
+      const diskTotal = await countLogs().catch(() => 0);
+      if (!aliveRef.current) return;
+      setTotal(diskTotal);
+      /* Repaint the page the user is on, not page 1: the sync usually lands
+         after a fast reader has already paged, and forcing page 1 under them
+         made the numbers jump. */
+      try {
+        const current = pageRef.current;
+        const rows = await readLogs({
+          offset: (current - 1) * PAGE_SIZE,
+          limit: PAGE_SIZE,
+        });
+        if (aliveRef.current) setLogs(rows);
+      } catch (e) {
+        /* keep what is on screen */
+      }
+      /* First visit: the sync is what filled the table, so it owns the spin. */
+      if (aliveRef.current) setLoadingLogs(false);
+    })();
+    /* Deliberately once per mount: this is the "catch up" pass, not a pager. */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const quota = Number(usage?.quota ?? user?.quota ?? 0);
   const monthSpendQuota = months ? Number(months[now.getMonth()] || 0) : 0;
+
+  /* ── Backfill: walk back past the newest-page window ──────────────────────
+     `/user/logs` answers newest-first with a bounded page count, which is why
+     older rows "disappeared". But the same endpoint accepts a timestamp range
+     (the Logs page drives its date filter this way), so the history is still
+     on the server — the panel just never asked for it. Each click asks for the
+     window immediately before the oldest row we hold, which reaches further
+     back on every press without re-reading anything already on disk. */
+  const [backfilling, setBackfilling] = useState(false);
+  const [backfillDone, setBackfillDone] = useState(false);
+  /* A full window means the range probably holds more, so the button stays
+     available. A short one means we reached the account's first record. */
+  const BACKFILL_SIZE = 100;
+  /* The start bound must be wide enough that an empty answer really means
+     "no older rows" rather than "nothing in the last year". Ten years predates
+     any account here, so the range always covers everything older than the
+     anchor and each press advances by exactly one full page. */
+  const BACKFILL_SPAN_SECONDS = 10 * 366 * 24 * 60 * 60;
+
+  const backfillOlder = useCallback(async () => {
+    if (backfilling) return;
+    setBackfilling(true);
+    try {
+      const anchor = await oldestLogTs().catch(() => 0);
+      /* No anchor (empty store) means there is nothing to walk back from —
+         the initial sync already grabbed the newest window. */
+      if (!anchor) {
+        setBackfillDone(true);
+        return;
+      }
+      /* Half-open range: `end` is exclusive in the relay's filter, so this
+         lands strictly older than the anchor instead of overlapping it. */
+      const res = await getUserLogs({
+        type: '0',
+        p: 1,
+        page_size: BACKFILL_SIZE,
+        start_timestamp: anchor - BACKFILL_SPAN_SECONDS,
+        end_timestamp: anchor,
+      });
+      const items = res.data?.success ? res.data.data?.items || [] : [];
+      if (!items.length) {
+        setBackfillDone(true);
+        return;
+      }
+      const before = await countLogs().catch(() => 0);
+      await putLogs(items);
+      await trimLogs(LOG_CEILING);
+      const diskTotal = await countLogs().catch(() => 0);
+      if (!aliveRef.current) return;
+      setTotal(diskTotal);
+      /* The trim can hold the count steady at the ceiling; treat that as the
+         end so the button does not stay on screen doing nothing. */
+      if (diskTotal <= before) {
+        setBackfillDone(true);
+        return;
+      }
+      /* Landing on a page past the end after the repaint would show an empty
+         table under a valid pager, so clamp it to the last real page. */
+      const lastPage = Math.max(1, Math.ceil(diskTotal / PAGE_SIZE));
+      const current = Math.min(pageRef.current, lastPage);
+      if (current !== pageRef.current) setPage(current);
+      setLogs(
+        await readLogs({
+          offset: (current - 1) * PAGE_SIZE,
+          limit: PAGE_SIZE,
+        }).catch(() => []),
+      );
+      if (items.length < BACKFILL_SIZE) setBackfillDone(true);
+    } catch (e) {
+      /* Rate limit or a relay that rejects the range — leave the button so a
+         retry is possible, and do not claim the history is exhausted. */
+    } finally {
+      if (aliveRef.current) setBackfilling(false);
+    }
+  }, [backfilling]);
 
   /* Credits are integers, money is not: dividing by 500000 and multiplying by
      the rate leaves float dust (0.19000000000000005). Sub-cent amounts keep
@@ -401,6 +600,36 @@ export default function UsagePanel({ onTopup }) {
             </>
           )}
         </div>
+
+        {/* Walking back is an explicit action, not automatic: it costs a
+            request per press, and an account with months of history would
+            otherwise stall the panel's first paint. The relay keeps older rows
+            reachable by date range, so this genuinely recovers history the
+            newest-page sync never saw. */}
+        {!loadingLogs && !backfillDone && (
+          <div className="chat-usage__backfill">
+            <button
+              type="button"
+              onClick={backfillOlder}
+              disabled={backfilling}
+              className="chat-usage__backfill-btn"
+            >
+              {backfilling
+                ? t('chat.usageBackfilling', { defaultValue: '正在读取更早记录…' })
+                : t('chat.usageBackfill', { defaultValue: '加载更早的记录' })}
+            </button>
+            <span className="chat-usage__backfill-hint">
+              {t('chat.usageBackfillHint', {
+                defaultValue: '按时间段向服务端查询，能取回窗口之外的旧账单',
+              })}
+            </span>
+          </div>
+        )}
+        {!loadingLogs && backfillDone && logs.length > 0 && (
+          <p className="chat-usage__backfill-hint chat-usage__backfill-end">
+            {t('chat.usageBackfillDone', { defaultValue: '已读到最早一笔记录' })}
+          </p>
+        )}
       </section>
     </div>
   );

@@ -589,6 +589,24 @@
 - **还没抄的部分**（协议里都有，界面还没做）：`thread/section/*`（左栏项目分组）、`thread/shellCommand`（内置终端）、`fuzzyFileSearch`（文件快速打开/预览）、`thread/revert`（回滚到某回合）、`thread/search`、归档；设置页也还没按 `config/*` 全量展开。
 - **外观细节别猜**：用户要“抄全”，但结构可以照协议，像素级只能照截图。当前这版的用户消息是右对齐气泡（更像 ChatGPT 网页），官方 Codex 是左对齐；时间线也没有内容区最大宽度。**没有官方截图就不该继续凭感觉调**。
 
+### 3.47 用量明细改本地持久化 + 三处提速 + 密钥页快速开始 + 关掉 agent 入口（2026-12-09 20:xx）
+
+**起因**：用户三件事——「用量信息下面没数据了，是不是只能存一天，希望能一直保存」「API 密钥里加个快速开始，把分组到密钥再到导出串起来」「先把 agent 界面关掉，我还没做好」；外加「点网页啥东西都得转一会圈」。
+
+- **明细「只存一天」的真实原因在后端**：`/api/dist/user/logs` 只按滚动窗口返回，窗口滑走以后老记录不再出现在响应里；前端一行都没删。实测把第 1 页 20 条写进本机库后，再模拟后端全部返回空，刷新页面仍能显示 20 条、分页器 `1 / 3`。
+  - 落地：`src/lib/usageStore.js`（IndexedDB，库名 `wetoken_usage`，keyPath = relay `id`，另建 `created_at` 索引）。没有 `id` 的记录用 `created_at-model-type` 拼稳定键，否则每次合并都会插重。
+  - 面板改为「**先读盘、后同步**」：`readLogs` 毫秒级返回，立刻出表；再把 `/user/logs` 前 2 页 upsert 回库（`putLogs` 是 upsert，重复同步不会翻倍），最后按**当前页码**重绘（不要硬编码第 1 页，否则用户翻页后数字会跳回）。
+  - 容量：`trimLogs(4000)` 保留最近 4000 条；IndexedDB 被拒（隐私模式）时整体降级为只读接口，不报错。
+- **12 个月曲线原来每次进面板打 12 个 `logs/stat`**，是「点点就转圈」的主要来源。改成：命中年缓存（`localStorage`，TTL 24h）时**只补当月 1 个请求**，未命中才拉 12 个；某月请求失败保留旧值，不用 0 覆盖。
+- **懒加载分包改了点击手感**：`KeysView / TopupView / PricingView / PackagesView` 是 `React.lazy`，第一次点每个入口都要现场下载。新增 `warmConsoleChunks()`，在 `requestIdleCallback`（无则 1.2s 定时）里预取，点击变成缓存命中。
+- **`Tokens` 页 loading 曾整页返回 spinner**（连骨架和引导都不渲染），改为只在「首次且真没数据」时转圈。
+- **主题只缓存 24h** 导致隔天首屏先按 starter 排一次、再换真主题重排：新增 `dist-theme-name` 单一字符串，payload 过期时仍用它提前定布局（设置类 flag 依旧等真实 payload，`loading` 语义不变）。
+- **快速开始引导**：`components/TokensGuide.jsx` + `i18n/tokensGuideTranslations.js`（14 语种全补齐，避免回退英文）。三步骤状态**从页面真实数据推导**（`keyGroups.length` / `tokens.length`），不用「已引导过」标记——删光密钥后第 2 步应当重新亮起，存标记会撒谎。全部完成后自动收起，`aria-expanded` + 动态 `aria-label` 都有。
+- **重复标题已修**：分组区小标题原为 `tokens.quickStart`（「快速开始」），与引导条标题撞名，改成 `tokens.stepOne`（「第一步 · 选分组」），并补齐各语种。
+- **agent 入口**：只注释掉左栏 `<Link to="/agent">`，路由与 `pages/AgentApp.jsx` 原样保留，取消注释即恢复。
+- **验证**：`npx vite build` 通过（入口 1128 kB / gzip 407 kB，与改动前持平，说明没引入新的同步依赖）；`i18n:audit` 611 keys / 14 locales 通过；真实 Chrome + 拦截接口跑过三组场景（首次有数据、跨天窗口滑空、翻页与 3/3 完成态），控制台无报错。
+- **未做**：`npm run build` 在本沙箱会因 `dist/` 清空 172 个文件触发批量删除防护而中断，验证时改用 `--outDir` 独立目录；部署仍需本机执行 `npm run deploy`（内含 `VITE_FORCE_THEME=bai`）。
+
 ## 4. 必须遵守的坑（都踩过）
 
 1. 转场时长写 `::view-transition-group`，不是 `old/new`。

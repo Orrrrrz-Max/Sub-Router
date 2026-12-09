@@ -78,6 +78,25 @@ const PackagesView = React.lazy(() => import('../components/PackageCarousel'));
 
 const RAIL_VIEWS = ['usage', 'keys', 'topup', 'packages', 'invite', 'models'];
 
+/* Warm the console's lazy chunks while the thread is still idle. Clicking a
+   rail item used to start a network fetch at that moment, so the first click
+   on each surface always landed on a spinner; prefetching turns it into a
+   cache hit. Failures are ignored — the lazy import will retry on demand. */
+const warmConsoleChunks = () => {
+  [
+    () => import('./Tokens'),
+    () => import('./Topup'),
+    () => import('./Pricing'),
+    () => import('../components/PackageCarousel'),
+  ].forEach((load) => {
+    try {
+      load().catch(() => {});
+    } catch (e) {
+      /* nothing to do — the click will reload it */
+    }
+  });
+};
+
 /* ── Image mode ────────────────────────────────────────────────────────────
    The composer can drive either a chat model or an image model. Option
    values are translated into a plain `size` string at submit time, because
@@ -444,6 +463,22 @@ export default function Chat() {
   );
 
   /* ── Boot: models, key probe, viewport fit ─────────────────────────── */
+  /* Console chunks are fetched while the thread is idle, so the first click on
+     a rail item does not begin a download. */
+  useEffect(() => {
+    let idleId;
+    let timerId;
+    if ('requestIdleCallback' in window) {
+      idleId = window.requestIdleCallback(warmConsoleChunks, { timeout: 2500 });
+    } else {
+      timerId = window.setTimeout(warmConsoleChunks, 1200);
+    }
+    return () => {
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+      if (timerId !== undefined) window.clearTimeout(timerId);
+    };
+  }, []);
+
   useEffect(() => {
     let alive = true;
     getSiteModels()
@@ -1793,8 +1828,12 @@ export default function Chat() {
               {label}
             </button>
           ))}
-          {/* The desktop-style agent client lives on its own full-screen route;
-              a plain link keeps the rail's view-swapping logic untouched. */}
+          {/* The desktop-style agent client lives on its own full-screen route
+              (`/agent`), but the owner asked for that entry to stay hidden
+              until the client is finished. The route and `pages/AgentApp.jsx`
+              are untouched: uncomment the link below to bring the entry back
+              (it keeps the rail's view-swapping logic out of the picture). */}
+          {/*
           <Link
             to="/agent"
             className="chat-rail__link chat-rail__menu-item"
@@ -1803,6 +1842,7 @@ export default function Chat() {
             <Sparkles className="h-3.5 w-3.5" />
             {t('nav.agent')}
           </Link>
+          */}
         </nav>
 
         <div className="chat-rail__list">

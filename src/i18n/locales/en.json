@@ -442,6 +442,7 @@
     "tokens.newKeyEndpointHint": "Copy the Key below and use this site's official endpoint with any OpenAI-compatible client.",
     "tokens.copyKeyAndEndpoint": "Copy Key + endpoint",
     "tokens.selectGroup": "Create API Key",
+    "tokens.stepOne": "Step 1 · Pick a group",
     "tokens.selectGroupSubtitle": "Choose a model group and rate, click a card to create",
     "tokens.defaultGroup": "All Providers (Default)",
     "tokens.defaultGroupDesc": "No provider restriction, uses all available channels",

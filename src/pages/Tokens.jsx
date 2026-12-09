@@ -29,6 +29,7 @@ import {
   Q,
 } from '../api';
 import ConfigExporter from '../components/ConfigExporter';
+import TokensGuide from '../components/TokensGuide';
 import CreatedKeyResultModal from '../components/CreatedKeyResultModal';
 import DownloadCatalog from '../components/DownloadCatalog';
 import VendorIcon from '../components/VendorIcon';
@@ -755,7 +756,14 @@ export default function Tokens({ embedded = false }) {
   }, [activeGroupPricing, groupPricingSearch]);
   const activeTokenCount = tokens.filter((token) => token.status === 1).length;
 
-  if (loading) {
+  /* Only the very first paint waits for the relay. A later refresh (creating a
+     key, switching groups) used to blank the whole page back to a spinner —
+     that is what made every click feel like it "turns for a while". Once there
+     is anything on screen, the refresh runs quietly and the counters update in
+     place. */
+  const firstLoad = loading && tokens.length === 0 && keyGroups.length === 0;
+
+  if (firstLoad) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-500 rounded-full animate-spin" />
@@ -865,12 +873,23 @@ export default function Tokens({ embedded = false }) {
         })}
       </div>
 
+      {/* ========== Quick start guide ==========
+          The three tabs below are one sequence; this strip says so and jumps to
+          the tab that finishes the next step. Step state comes from what the
+          page already has, so the guide stays honest after a delete. */}
+      <TokensGuide
+        tab={tab}
+        groupCount={keyGroups.length}
+        keyCount={tokens.length}
+        onStep={switchTab}
+      />
+
       {/* ========== Section 1: Create Key with Groups ========== */}
       {tab === 'groups' && (
       <div className="mb-10">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-brand-500">{t('tokens.quickStart')}</p>
+            <p className="mb-1 text-xs font-bold uppercase tracking-[0.16em] text-brand-500">{t('tokens.stepOne')}</p>
             <h2 className="text-xl font-bold tracking-tight text-page sm:text-2xl">{t('tokens.selectGroup')}</h2>
             <p className="mt-1 text-sm text-page-secondary">{t('tokens.selectGroupSubtitle')}</p>
           </div>
