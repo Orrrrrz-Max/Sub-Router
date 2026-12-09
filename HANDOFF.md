@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-09 23:2x
+最后更新：2026-12-10 00:xx
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -662,6 +662,42 @@
 
 > **通用教训**：同一个后端枚举在前端出现第二份手写映射，就是在等它漂移。要么复用同一张表，要么让它显式报「未知」。
 
+### 3.50 全站体检：20 条路由零报错 + 应用市场 3 张破图 + 12 种语言整块回退英文（2026-12-09 23:xx–2026-12-10 00:xx）
+
+用户去睡觉，授权做全站体检「有没有报错的地方，能优化就优化」。这轮**没有改任何业务逻辑**，全部是资源路径与文案层。
+
+**体检基线（改动前后各跑一次，作为以后回归的参照）**
+- 20 条路由（10 条公开：`/` `/pricing` `/docs` `/apps` `/login` `/register` `/tokens` `/about` `/contact` `/404`；10 条登录后：`/dashboard` `?view=usage` `/logs` `/account` `/topup` `/tokens` `/dashboard/overview` `/invite` `/packages` `/keycard`）→ **console error 0 / pageerror 0**。
+- dev 模式 17 页 → **React 警告 0 条**。
+- 390px 移动端 `scrollWidth == clientWidth == 390`，无横向溢出。
+- 构建通过，入口 `index-*.js` 1128.96 kB / gzip 407.65 kB（与本轮改动前持平，翻译体积可忽略）。
+
+**问题 A：`/apps` 有 3 个 `ERR_BLOCKED_BY_ORB`**
+真因不是跨域：`raw.githubusercontent.com` 对不存在的路径返回 `404` + `text/plain`，而 `<img>` 期望图片 → 浏览器按 ORB 拦截，于是控制台报错 + 破图。三个路径都是仓库改结构后失效的：
+
+| 应用 | 旧路径（404） | 现路径 |
+|---|---|---|
+| Toonflow | `docs/logo.png` | `docs/images/logo.png` |
+| Toonflow | `docs/screenshot/1.png` | `docs/images/screenshots/home.webp` |
+| Infinite Canvas | `web/public/logo.svg` | `packages/workbench/public/logo.svg` |
+
+同时给 `AppMarket.jsx` 补了 `AppLogo` / `AppCover` 两个带 `onError` 的组件：加载失败退化成「首字母色块」与「渐变兜底封面」。第三方图床（`i.ibb.co`）以后挂了也不会再留一个破图框。验证：`imgs=16 bad=0`、`failed requests` 为空；再模拟**全部**第三方图挂掉，`broken <img>` 计数为 0、兜底渲染 16 个。
+
+> **通用教训**：引第三方仓库的 raw 图，等于把别人的目录结构写进自己的常量。要么校验一次真实路径并注释日期，要么必须配 `onError` 兜底——ORB 报错看起来像跨域问题，实际是 404 走了错误的内容类型。
+
+**问题 B：12 种语言在对话面板 / 用量面板整块显示英文**
+真因：`src/i18n/chatConsoleTranslations.js` **只有 zh 和 en 两个 locale**（各 125 键），其余 12 种是 0 键。这个模块排在合并链末端，缺键不会回退到别处，直接落到 i18next 的 en 兜底——所以那 12 种语言下「新建对话 / 余额 / 切换密钥 / 用量明细表头」全是英文，页面其它部分却是正常的当地语言，很容易被误判成「翻译没生效」。
+
+改法：手写补齐 12 语言 × 125 键 = 1500 条，键集合与 zh/en 完全一致（`check-chat-keys.mjs` 校验：14 locale 全部 125 键、集合相同）。顺手删掉 3.49 遗留的 `chat.usageType*` 五个无引用键。
+
+另外补齐了 `locales/*.json` 的多轮缺键（`nav.*`、`tokens.*`、`security.*` 36 键、`topup.*` 对账/加密提现、`logs.billingFailure*`、`turnstile.*`、`packages.*`…），最终 **14 locale 键集合完全对齐（en/zh 1242，其余 1243）**；并修掉 de/ar/es/ko/id/pt-BR 六种语言里 `logs.*`(22) + `account.*`(32) 等共 83 条「值直接存了英文原文」的假翻译。
+
+**验证**：12 语言 × 5 个核心页（`/dashboard?view=usage` `/tokens` `/logs` `/account` `/topup`）扫描 12 条必现英文串（`Load older records`、`Billing detail`、`New chat`、`Current Password`、`Total Cost`…）→ **全部 PASS，命中 0**。德语截图 `Verbrauch / Aufladung / Erstattung / Abrechnungsdetails`、阿语 RTL 截图 `الاستخدام / تعبئة رصيد / استرداد / تفاصيل الفاتورة`，RTL 列序镜像正确、无截断。
+
+**已知残余（不是这轮引入的）**：ar/de/es/id/ko/pt-BR 仍有约 796 条值与英文原文相同（topup 137、tokens 120、appMarket 79、officialChannels 64…），集中在非核心路径。已确认从最早提交 `a130500` 就存在；fr/ja/ru/vi 对其中 792 条有真实译文可直接参照，属可分批偿还的债务，已记入第 5 节。
+
+**另一条方法论**：这轮所有验证脚本都在 `E:/verify/`（`audit.mjs` 全站巡检、`dev-audit.mjs` 抓 React 警告、`verify-all-locales.mjs` 多语言英文残留、`apps-fail.mjs` 图片全挂兜底）。脚本不在仓库里，但结论与判据都写进了本节，重跑不必从零想。
+
 
 
 ## 4. 必须遵守的坑（都踩过）
@@ -766,6 +802,10 @@
 
 **P1.5 — 用后端 `vendor_name` 取代正则分组（2026-12-06 11:xx 发现，未做）**
 `/api/dist/site/models` 每条已带 `vendor_name`（OpenAI 35 / Google 27 / Anthropic 20 / DeepSeek 13 / 智谱 13 / 阿里巴巴 11 / xAI 8 / Moonshot 7 / MiniMax 7 / 快手 4 / 讯飞 3 / 字节 1，另有 33 条为空）与 `vendor_icon` 名。换成它可以拆掉现在混在「其他模型」里的 MiniMax / 讯飞 / 快手 / 百度 / 腾讯。前置条件：`components/chat/modelIcons.jsx` 得补这些品牌的图标与配色，否则落回「其」字兜底图标；空 `vendor_name` 的 33 条仍要回落正则。
+
+**P2 — 六种语言的「假翻译」还剩约 796 条（2026-12-10 00:xx 量化）**
+ar / de / es / id / ko / pt-BR 的 `locales/*.json` 里有约 796 条值等于英文原文，集中在 `topup`(137)、`tokens`(120)、`appMarket`(79)、`officialChannels`(64)。核心用户路径（logs / account / 用量 / 密钥 / 充值校验）已在 3.50 清零，剩下的是次要页与后台类文案。
+好消息：fr / ja / ru / vi 对其中 792 条**已有真实译文**，可以直接搬（同源键、同长度约束），不需要重新翻译。做法同 3.50 的 `fill-missing*.mjs`：按 locale 对读、只填「值 === en 值」的键、写完跑 `all 14 locales share the identical key set` 与多语言页面扫描。
 
 **P0 — 概览页入口（2026-12-06 12:1x 状态变化）**
 概览页本身已压成一屏（3.9，7 卡 → 2 行网格 + 折叠，三档 `pageScroll=0`，代价是隐藏本站页脚并解除 656px 保底）。
