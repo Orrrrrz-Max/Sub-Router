@@ -1,5 +1,5 @@
 {
-  "name": "subrouter-dist-site",
+  "name": "wetoken-site",
   "version": "1.0.0",
   "private": false,
   "description": "SubRouter distributor site template - A beautiful open-source frontend for AI API resellers",
@@ -11,8 +11,8 @@
     "i18n:audit": "node scripts/audit-i18n.mjs",
     "preview": "vite preview",
     "deploy": "node scripts/deploy.mjs",
-    "desktop:dev": "electron desktop",
-    "desktop:build": "node desktop/build.cjs"
+    "desktop:dev": "node -e \"console.log('桌面端请到 Sub-Router-agent'); process.exit(1)\"",
+    "desktop:build": "node -e \"console.log('桌面端请到 Sub-Router-agent'); process.exit(1)\""
   },
   "dependencies": {
     "axios": "^1.7.0",
