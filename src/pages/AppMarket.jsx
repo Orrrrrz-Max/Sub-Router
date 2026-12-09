@@ -18,6 +18,48 @@ import { APP_MARKET_APPS } from '../constants/appMarket';
 import { getAppRatings } from '../api';
 import AppReviewSection from '../components/AppReviewSection';
 
+/* Third-party logos and covers are hot-linked from GitHub / Railway, so any of
+   them can start 404ing or get blocked by the browser (ORB) without us shipping
+   a build. A bare <img> then leaves a broken-image glyph, which looks worse than
+   no image at all. These two wrappers degrade to something deliberate: the
+   monogram below for a logo, the gradient card for a cover. */
+function AppLogo({ app, className }) {
+  const [failed, setFailed] = React.useState(false);
+  if (failed || !app.logo) {
+    return (
+      <div
+        aria-hidden="true"
+        className={`${className} flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-600 font-semibold text-white`}
+      >
+        {app.name.slice(0, 1)}
+      </div>
+    );
+  }
+  return (
+    <img
+      src={app.logo}
+      alt={`${app.name} logo`}
+      className={className}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function AppCover({ app, t }) {
+  const [failed, setFailed] = React.useState(false);
+  if (!app.cover || failed) return <CoverFallback app={app} t={t} />;
+  return (
+    <img
+      src={app.cover}
+      alt={`${app.name} preview`}
+      className="h-full w-full object-cover"
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 function CoverFallback({ app, t }) {
   return (
     <div
@@ -26,11 +68,9 @@ function CoverFallback({ app, t }) {
       }`}
     >
       <div className="flex max-w-xs flex-col items-center gap-4 text-center text-white">
-        <img
-          src={app.logo}
-          alt={`${app.name} logo`}
+        <AppLogo
+          app={app}
           className="h-20 w-20 rounded-xl bg-white/95 object-contain p-3 shadow-lg"
-          loading="lazy"
         />
         <div>
           <div className="text-xl font-semibold">{app.name}</div>
@@ -158,11 +198,9 @@ export default function AppMarket() {
               <div className="flex flex-col justify-between gap-6 p-5 sm:p-7">
                 <div className="space-y-5">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                    <img
-                      src={app.logo}
-                      alt={`${app.name} logo`}
+                    <AppLogo
+                      app={app}
                       className="h-16 w-16 rounded-xl border border-page-divider bg-white object-contain p-2 shadow-sm"
-                      loading="lazy"
                     />
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -276,12 +314,7 @@ export default function AppMarket() {
 
               <div className="relative min-h-[260px] overflow-hidden border-t border-page-divider bg-page-surface lg:border-l lg:border-t-0">
                 {app.cover ? (
-                  <img
-                    src={app.cover}
-                    alt={`${app.name} preview`}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                  />
+                  <AppCover app={app} t={t} />
                 ) : (
                   <CoverFallback app={app} t={t} />
                 )}

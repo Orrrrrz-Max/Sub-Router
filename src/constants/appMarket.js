@@ -27,8 +27,12 @@ export const APP_MARKET_APPS = [
     statusKey: 'appMarket.statusLive',
     taglineKey: 'appMarket.toonflowTagline',
     descriptionKey: 'appMarket.toonflowDescription',
-    logo: `${TOONFLOW_REPO_RAW}/docs/logo.png`,
-    cover: `${TOONFLOW_REPO_RAW}/docs/screenshot/1.png`,
+    /* Paths verified against the repo tree (2026-12-09). The old
+       `docs/logo.png` / `docs/screenshot/1.png` never existed: raw.githubusercontent
+       answered 404 text/plain, which the browser surfaces as ERR_BLOCKED_BY_ORB —
+       so the card rendered with a broken image and a wall of console noise. */
+    logo: `${TOONFLOW_REPO_RAW}/docs/images/logo.png`,
+    cover: `${TOONFLOW_REPO_RAW}/docs/images/screenshots/home.webp`,
     appUrl: 'https://toonflow-app-production-4a00.up.railway.app/',
     sourceUrl: 'https://github.com/abingyyds/Toonflow-app',
     license: 'Apache-2.0',
@@ -47,7 +51,10 @@ export const APP_MARKET_APPS = [
     statusKey: 'appMarket.statusLive',
     taglineKey: 'appMarket.canvasTagline',
     descriptionKey: 'appMarket.canvasDescription',
-    logo: `${INFINITE_CANVAS_REPO_RAW}/web/public/logo.svg`,
+    /* Was `.../web/public/logo.svg` — that path 404s (the app moved to a
+       packages/workbench layout). README still points at the file below, and
+       it resolves as image/svg+xml. */
+    logo: `${INFINITE_CANVAS_REPO_RAW}/packages/workbench/public/logo.svg`,
     cover: 'https://i.ibb.co/TDFvGWDT/image.png',
     appUrl: 'https://infinite-canvas-production-131b.up.railway.app/',
     sourceUrl: 'https://github.com/abingyyds/infinite-canvas',
