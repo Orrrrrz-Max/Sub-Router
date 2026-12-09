@@ -5,13 +5,21 @@
 
 ```
 E:/新建文件夹 (2)/2026-12-02-21-13-56/
-├── Sub-Router/          main   原目录，保留全部历史（可以不动它）
-├── Sub-Router-web/      web    ← 官网：首页/控制台/定价/文档/下载
-└── Sub-Router-agent/    agent  ← 桌面客户端：聊天界面 + Electron 外壳
+├── wetoken/             main   原目录，保留全部历史（可以不动它）
+├── wetoken-site/        web    ← 官网：首页/控制台/定价/文档/下载
+└── wetoken-agent/       agent  ← 桌面客户端：聊天界面 + Electron 外壳
 ```
 
 三者共享同一段 git 历史，所以任何一边的提交都能被另外两边看到（`git log` 通），
 但**工作区文件是物理隔离的**。这就是「不出现改一个崩一片」的保证。
+
+> **改名收尾（2026-12-09）**：三个目录已从 `Sub-Router*` 改名为 `wetoken*`。
+> 但主目录 `Sub-Router → wetoken` 这一步**当时没做成**：执行改名的那个会话
+> 工作目录就在该目录里，进程持有目录句柄，`rename` 一律返回 `EPERM`。
+> 现场留下脚本 `../rename-to-wetoken.bat`，关掉占用会话后双击即可补完
+> （它会改名 + 重写两个 `.git` 指针 + 校验）。
+> 在那之前，两个子目录**照常能用**：git 靠 `.git` 指针找到元数据，
+> 元数据仍在 `Sub-Router/.git` 里，只是父目录名字还没换。
 
 ---
 
@@ -21,8 +29,8 @@ E:/新建文件夹 (2)/2026-12-02-21-13-56/
 
 | 会话 | 打开这个目录 | 让它做什么 |
 |---|---|---|
-| 对话 A（官网） | `Sub-Router-web` | 改首页、控制台、定价、文档、部署上线 |
-| 对话 B（客户端） | `Sub-Router-agent` | 改聊天界面、设置页、Electron 外壳、打桌面包 |
+| 对话 A（官网） | `wetoken-site` | 改首页、控制台、定价、文档、部署上线 |
+| 对话 B（客户端） | `wetoken-agent` | 改聊天界面、设置页、Electron 外壳、打桌面包 |
 
 两个会话可以同时开工，互不干扰。
 
@@ -32,9 +40,9 @@ E:/新建文件夹 (2)/2026-12-02-21-13-56/
 
 | 用途 | 端口 | 命令 |
 |---|---|---|
-| 官网 dev | **3001**（strict） | `cd Sub-Router-web && npm run dev` |
-| 客户端 dev | **3002**（strict） | `cd Sub-Router-agent && npm run dev` |
-| 桌面端开发 | 自动 | `cd Sub-Router-agent && npm run desktop:dev` |
+| 官网 dev | **3001**（strict） | `cd wetoken-site && npm run dev` |
+| 客户端 dev | **3002**（strict） | `cd wetoken-agent && npm run dev` |
+| 桌面端开发 | 自动 | `cd wetoken-agent && npm run desktop:dev` |
 | 后端本地接口 | 3000 | 两边都代理到它 |
 
 `strictPort` 的意义：端口被占就直接报错，而不是偷偷换一个。
@@ -44,7 +52,7 @@ E:/新建文件夹 (2)/2026-12-02-21-13-56/
 
 ## 常用命令
 
-### 官网（Sub-Router-web）
+### 官网（wetoken-site）
 
 ```bash
 npm run dev          # 3001
@@ -53,7 +61,7 @@ npm run deploy       # 构建 + 同步 functions + 推 Cloudflare
 npm run i18n:audit   # 翻译完整性检查
 ```
 
-### 客户端（Sub-Router-agent）
+### 客户端（wetoken-agent）
 
 ```bash
 npm run dev            # 3002，浏览器里调界面
@@ -136,7 +144,7 @@ taskkill //PID <pid> //F
 
 如果以后想把客户端彻底独立（只留 agent 相关文件），可以按这个顺序做：
 
-1. 在 `Sub-Router-agent` 里补上它真正需要的共享文件：
+1. 在 `wetoken-agent` 里补上它真正需要的共享文件：
    `src/api.js`、`src/api/generation.js`、`src/components/agentapp/MarkdownLite.jsx`、
    `src/styles/agentapp.css`、`src/i18n/*`（按需）；
 2. 把 `src/App.jsx` 精简成只保留 `/codex` 一条路由；
@@ -154,7 +162,7 @@ taskkill //PID <pid> //F
 万一某个工作区改坏了：
 
 ```bash
-cd Sub-Router-agent
+cd wetoken-agent
 git status                 # 看改了啥
 git checkout -- <file>     # 还原单个文件
 git log --oneline -10      # 找回之前的提交
