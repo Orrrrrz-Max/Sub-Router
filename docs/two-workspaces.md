@@ -101,6 +101,34 @@ WA_INSTANCE=agent npm run desktop:dev
 
 ---
 
+## 验证两个 dev server 的正确姿势（踩过坑）
+
+**不要**用「curl 通了 200」当唯一证据。**必须**先看日志：
+
+```bash
+# 起服务后先读日志，确认真的 ready
+tail -5 /tmp/web-dev.log      # 期望：VITE v5.x ready / Local: http://localhost:3001/
+tail -5 /tmp/agent-dev.log    # 期望：VITE v5.x ready / Local: http://localhost:3002/
+```
+
+只有日志里出现 `ready`，那个 200 才是本次启动的服务给的。
+
+收尾必须清端口，否则下一次会 `Port already in use`：
+
+```bash
+netstat -ano | grep -E ":3001|:3002" | grep LISTENING
+# 记下 PID，只杀自己起的
+taskkill //PID <pid> //F
+```
+
+> 血的教训：用 `timeout 25 npx vite` 起服务时，超时后进程不一定退出，端口仍被占。
+> 之后再用后台任务启动会失败，但 `curl` 仍返回 200 —— 那是残留进程在应答，
+> 验证结论是假的。第一次验收就踩了这个坑，后来重做才拿到真实结果。
+
+`strictPort` 的作用正是把这个坑暴露出来：端口被占直接报错退出，不会偷偷换端口。
+
+---
+
 ## 还没拆干净的地方（下一步可以做的）
 
 现在 agent 目录里其实**仍然包含整个官网**（326 个文件全都在），只是它不去改。
