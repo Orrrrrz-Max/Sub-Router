@@ -917,7 +917,7 @@ export default function CodexSettings({
             <Row
               label={
                 <span className="cx-set-loading">
-                  <Loader2 size={14} className="cx-spin" /> 正在加载导入历史
+                  <Loader2 size={14} className="cx-spin" /> 正在加载导入历史记录记录
                 </span>
               }
             />

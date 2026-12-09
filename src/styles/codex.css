@@ -11,7 +11,7 @@
    / --padding-panel / --composer-radius / --codex-chat-font-size。 */
 .cx-root, .cx-set {
   --cx-main: #ffffff; /* surface */
-  --cx-side: #f9f9f9; /* gray-50，侧栏 */
+  --cx-side: #fafafa; /* 官方侧栏实测 250,250,250 */
   --cx-canvas: #f3f3f3; /* gray-75，卡片与用户气泡 */
   --cx-canvas-2: #ededed; /* gray-100，卡片里的次级块 */
   --cx-text: #1a1c1f; /* text-foreground */
@@ -199,6 +199,7 @@
   flex: 1;
   min-height: 0;
   display: flex;
+  background: var(--cx-side);
 }
 
 .cx-root {
@@ -253,6 +254,7 @@
   --cx-del: #fa423e;
   --cx-send-bg: #ffffff;
   --cx-send-fg: #0d0d0d;
+  --cx-warm: #9a5b34;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -275,6 +277,7 @@
     --cx-del: #fa423e;
     --cx-send-bg: #ffffff;
     --cx-send-fg: #0d0d0d;
+    --cx-warm: #d9a17a;
   }
 }
 
@@ -436,23 +439,22 @@
 }
 
 .cx-group__label {
-  font-size: 11px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--cx-text-3);
-  padding: 6px 8px;
-  letter-spacing: 0.02em;
+  padding: 16px 10px 6px;
 }
 
 .cx-thread {
   display: flex;
+  align-items: center;
   min-width: 0;
   overflow: hidden;
-  flex-direction: column;
-  gap: 2px;
   width: 100%;
   text-align: left;
-  padding: 7px 9px;
+  padding: 8px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: var(--cx-text);
   cursor: pointer;
@@ -470,7 +472,8 @@
   min-width: 0;
   width: 100%;
   display: block;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 20px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -543,6 +546,7 @@
 
 /* ── 主区 ─────────────────────────────────────────────────────────────── */
 
+/* 官方内容区是右下方一整块白卡：只有左上角带圆角，右侧与底部贴窗口边 */
 .cx-main {
   flex: 1;
   min-width: 0;
@@ -550,6 +554,7 @@
   display: flex;
   flex-direction: column;
   background: var(--cx-main);
+  border-top-left-radius: 12px;
 }
 
 /* 新对话：时间线为空，输入框仍固定在底部（官方就是贴底，不居中） */
@@ -1065,7 +1070,7 @@
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
-  color: #9a5b34;
+  color: var(--cx-warm, #9a5b34);
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
@@ -1391,6 +1396,11 @@
   flex: 1;
   min-height: 0;
   display: flex;
+  background: var(--cx-side);
+}
+
+.cx-set-main {
+  border-top-left-radius: 12px;
 }
 
 /* 侧栏 */

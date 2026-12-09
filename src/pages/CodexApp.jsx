@@ -7,7 +7,7 @@ import {
   Copy,
   FolderOpen,
   Loader2,
-  MessageSquarePlus,
+  SquarePen,
   PanelLeft,
   Settings2,
   Square,
@@ -95,17 +95,6 @@ function basenameParts(p) {
   if (!p) return { name: '未选择工作区', dir: '' };
   const parts = String(p).split(/[\\/]+/).filter(Boolean);
   return { name: parts[parts.length - 1] || p, dir: p };
-}
-
-function relTime(ts) {
-  if (!ts) return '';
-  const ms = ts > 1e12 ? ts : ts * 1000;
-  const delta = Date.now() - ms;
-  if (delta < 60_000) return '刚刚';
-  if (delta < 3_600_000) return `${Math.floor(delta / 60_000)} 分钟前`;
-  if (delta < 86_400_000) return `${Math.floor(delta / 3_600_000)} 小时前`;
-  const d = new Date(ms);
-  return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
 }
 
 /* ── 时间线 ─────────────────────────────────────────────────────────────── */
@@ -541,7 +530,7 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
       ) : null}
 
       <button type="button" className="cx-new" onClick={onNew}>
-        <MessageSquarePlus size={15} />
+        <SquarePen size={16} />
         新聊天
       </button>
 
@@ -553,9 +542,6 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
         <div className="cx-group">
           <div className="cx-group__label">最近</div>
         </div>
-        {groups.length === 0 && (
-          <div className="cx-rail__empty">{query.trim() ? '没有匹配的对话' : '还没有对话'}</div>
-        )}
         {groups.map(([label, list]) => (
           <div key={label} className="cx-group">
             <div className="cx-group__label">{label}</div>
@@ -568,7 +554,6 @@ function ThreadRail({ threads, activeId, onPick, onNew, settings, onSettings, hi
                 title={thread.preview || ''}
               >
                 <span className="cx-thread__title">{thread.name || thread.preview || '新对话'}</span>
-                <span className="cx-thread__time">{relTime(thread.updatedAt || thread.createdAt)}</span>
               </button>
             ))}
           </div>
