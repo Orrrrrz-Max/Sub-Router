@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Plus, Square } from 'lucide-react';
+import { prettyModel } from './modelName';
 
 const EFFORTS = [
   ['minimal', '极低'],
@@ -33,9 +34,8 @@ export default function CodexComposer({ models, settings, running, waiting, onSe
 
   const canSend = Boolean(draft.trim()) && !waiting;
   const modelShort = (() => {
-    const raw = String(settings?.model || '模型');
-    /* 官方这里显示成「6.2 Sol」这种短名，把厂商前缀砍掉 */
-    const tail = raw.split('/').pop().split(':').pop();
+    /* 只显示短名，且不把引擎品牌词带到界面上 */
+    const tail = prettyModel(settings?.model);
     return tail.length > 18 ? `${tail.slice(0, 17)}…` : tail;
   })();
 

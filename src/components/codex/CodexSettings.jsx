@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import CodexRail from './CodexRail';
 import CodexTitlebar from './CodexTitlebar';
+import { prettyModel } from './modelName';
 import { getTokens } from '../../api';
 
 /**
@@ -771,8 +772,13 @@ export default function CodexSettings({
                 value={settings?.model || ''}
                 options={
                   models.length
-                    ? models.map((model) => [model.id, model.label || model.id])
-                    : [[settings?.model || 'gpt-5-codex', settings?.model || 'gpt-5-codex']]
+                    ? models.map((model) => [model.id, prettyModel(model.label || model.id)])
+                    : [
+                        [
+                          settings?.model || 'gpt-5-codex',
+                          prettyModel(settings?.model || 'gpt-5-codex'),
+                        ],
+                      ]
                 }
                 onChange={(value) => patch({ model: value, modelTouched: true })}
                 width={224}

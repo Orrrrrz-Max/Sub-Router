@@ -29,6 +29,7 @@ import CodexComposer from '../components/codex/CodexComposer';
 import CodexRail from '../components/codex/CodexRail';
 import CodexTitlebar from '../components/codex/CodexTitlebar';
 import CodexSettings from '../components/codex/CodexSettings';
+import { prettyModel } from '../components/codex/modelName';
 import { getSiteModels } from '../api';
 import '../styles/agentapp.css';
 import '../styles/codex.css';
@@ -338,7 +339,7 @@ function Item({ item, live }) {
         <ToolLine
           item={item}
           label={`协作 · ${item.tool || 'agent'}`}
-          detail={item.model || ''}
+          detail={item.model ? prettyModel(item.model) : ''}
           status={item.status}
         >
           {item.prompt && <pre className="cx-pre">{item.prompt}</pre>}
@@ -346,7 +347,7 @@ function Item({ item, live }) {
       );
     case 'subAgentActivity':
       return (
-        <ToolLine item={item} label={`子任务 · ${item.agentPath || item.kind || 'agent'}`} detail={item.model || ''} status="completed" />
+        <ToolLine item={item} label={`子任务 · ${item.agentPath || item.kind || 'agent'}`} detail={item.model ? prettyModel(item.model) : ''} status="completed" />
       );
     case 'functionCallOutput':
       return (
@@ -1010,8 +1011,6 @@ export default function CodexApp() {
   }
 
   const { dir } = basenameParts(settings?.cwd);
-  const modelLabel = models.find((m) => m.id === settings?.model)?.label || settings?.model || '';
-
   /* 字号走变量，行高按 1.5 跟；官方正文就是 14/21 */
   /* 窗口标题栏（原生三键区）跟着主题走 */
   useEffect(() => {
