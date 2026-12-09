@@ -320,6 +320,7 @@ export default function CodexSettings({
   const [check, setCheck] = useState(null);
   const [advanced, setAdvanced] = useState(false);
   const [keyQuery, setKeyQuery] = useState('');
+  const [memoryHint, setMemoryHint] = useState('');
   const [mcpQuery, setMcpQuery] = useState('');
   const [apps, setApps] = useState({});
   const colRef = useRef(null);
@@ -442,7 +443,7 @@ export default function CodexSettings({
               </span>
               <Btn onClick={pickFolder}>更改</Btn>
             </Row>
-            <Row label="默认文件打开位置" desc="默认打开文件和文件夹的位置">
+            <Row label="默认文件打开位置" desc="仅记录偏好。界面里的文件与文件夹都用系统默认应用打开，改动暂不生效。">
               <Sel
                 value={ui.openWith || 'default'}
                 options={[['default', '默认应用']]}
@@ -455,7 +456,7 @@ export default function CodexSettings({
                 }
               />
             </Row>
-            <Row label="集成终端 Shell" desc="选择要在集成终端中打开的 Shell。">
+            <Row label="集成终端 Shell" desc="仅记录偏好。引擎目前固定用 PowerShell 执行命令，改动暂不生效。">
               <Sel
                 value={ui.shell || 'powershell'}
                 options={[
@@ -640,8 +641,20 @@ export default function CodexSettings({
                 onChange={(value) => patchUi({ toolsMemory: value })}
               />
             </Row>
-            <Row label="删除 wetoken 记忆" desc="删除本机上的全部 wetoken 记忆">
-              <Btn tone="danger" onClick={() => patchUi({ memoryEnabled: false, toolsMemory: false })}>
+            <Row
+              label="删除 wetoken 记忆"
+              desc={
+                memoryHint ||
+                '删除本机上的全部 wetoken 记忆'
+              }
+            >
+              <Btn
+                tone="danger"
+                onClick={() => {
+                  patchUi({ memoryEnabled: false, toolsMemory: false });
+                  setMemoryHint('已关闭记忆功能。本项目的记忆文件在应用数据文件夹里，可手动删除。');
+                }}
+              >
                 删除
               </Btn>
             </Row>
@@ -996,7 +1009,7 @@ export default function CodexSettings({
             />
           </Section>
 
-          <Section title="控制">
+          <Section title="控制" desc="这里的开关只记录意向，目前不会拦截引擎对应用的操作；真正的边界由上面的沙箱与审批策略决定。">
             {[
               ['chrome', 'Chrome', '使用浏览器扩展程序获得更多控制权', true],
               ['edge', 'Edge', '使用浏览器扩展程序获得更多控制权', true],
