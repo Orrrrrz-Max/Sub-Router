@@ -38,6 +38,21 @@ const SYNC_PAGES = 2;
    silently re-trimmed recovered history back down to the smaller value. */
 const LOG_CEILING = 8000;
 
+/* Why the ledger used to look like it "kept only one day": `/user/logs` with
+   no timestamps answers with just "today 00:00 → now + 1h". Every read below
+   therefore sends an explicit range. */
+const SYNC_DAYS = 30;
+/* A normal user may ask for at most ~365 days per request (an admin setting),
+   and an out-of-range ask is *rejected*, not answered empty. The old backfill
+   sent a ten-year span, got refused, and reported the refusal as "reached the
+   earliest record" — so pressing it looked like it did nothing. Walk in short
+   windows that always stay inside the cap instead. */
+const BACKFILL_WINDOW_DAYS = 30;
+const BACKFILL_WINDOWS_PER_CLICK = 6;
+const MAX_LOOKBACK_DAYS = 730;
+const DAY_SECONDS = 24 * 60 * 60;
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
 const startOfMonth = (year, monthIndex) =>
   Math.floor(new Date(year, monthIndex, 1, 0, 0, 0).getTime() / 1000);
 const startOfNextMonth = (year, monthIndex) =>
@@ -176,17 +191,34 @@ export default function UsagePanel({ onTopup }) {
   }, [readPage]);
 
   /* Sync once. Pages are keyed by relay `id` and upserted, so a re-served row
-     replaces itself instead of duplicating. */
+     replaces itself instead of duplicating.
+
+     Every read carries an explicit range: with none, the relay answers only
+     "today", which is exactly the symptom users reported as "it keeps one
+     day". The range is deliberately small (30 days) so the first paint is a
+     couple of fast pages instead of a deep scan — older history is fetched on
+     demand by the walk-back button below. */
   useEffect(() => {
     (async () => {
+      const nowTs = nowSeconds();
+      const range = {
+        start_timestamp: nowTs - SYNC_DAYS * DAY_SECONDS,
+        end_timestamp: nowTs + 60 * 60,
+      };
+      /* If a relay variant rejects the range, retry bare rather than showing
+         an empty ledger: a today-only answer still beats no answer at all. */
+      const fetchPage = (pageIndex) =>
+        getUserLogs({ type: '0', p: pageIndex, page_size: 20, ...range })
+          .then((res) => (res.data?.success ? res.data.data : null))
+          .catch(() =>
+            getUserLogs({ type: '0', p: pageIndex, page_size: 20 })
+              .then((res) => (res.data?.success ? res.data.data : null))
+              .catch(() => null),
+          );
       let synced;
       try {
         synced = await Promise.all(
-          Array.from({ length: SYNC_PAGES }, (_, index) =>
-            getUserLogs({ type: '0', p: index + 1, page_size: 20 })
-              .then((res) => (res.data?.success ? res.data.data : null))
-              .catch(() => null),
-          ),
+          Array.from({ length: SYNC_PAGES }, (_, index) => fetchPage(index + 1)),
         );
       } catch (e) {
         if (aliveRef.current) setLoadingLogs(false);
@@ -244,62 +276,69 @@ export default function UsagePanel({ onTopup }) {
   const monthSpendQuota = months ? Number(months[now.getMonth()] || 0) : 0;
 
   /* ── Backfill: walk back past the newest-page window ──────────────────────
-     `/user/logs` answers newest-first with a bounded page count, which is why
-     older rows "disappeared". But the same endpoint accepts a timestamp range
-     (the Logs page drives its date filter this way), so the history is still
-     on the server — the panel just never asked for it. Each click asks for the
-     window immediately before the oldest row we hold, which reaches further
-     back on every press without re-reading anything already on disk. */
+     Older rows are still on the server; the panel simply never asked for
+     them outside "today". Each press walks a few 30-day windows backwards
+     from the oldest row we hold. Two failure modes must stay distinct:
+       • an empty window means genuinely no rows that month → keep walking;
+       • a rejected request (range too wide, rate limit) means we do NOT know
+         → say so instead of pretending the history is exhausted. */
   const [backfilling, setBackfilling] = useState(false);
   const [backfillDone, setBackfillDone] = useState(false);
-  /* A full window means the range probably holds more, so the button stays
-     available. A short one means we reached the account's first record. */
+  /* Set when the relay refused the range. Rendering a different line for it
+     is the whole point: the previous version swallowed the refusal and the
+     user was told "you have reached the first record". */
+  const [backfillBlocked, setBackfillBlocked] = useState(false);
   const BACKFILL_SIZE = 100;
-  /* The start bound must be wide enough that an empty answer really means
-     "no older rows" rather than "nothing in the last year". Ten years predates
-     any account here, so the range always covers everything older than the
-     anchor and each press advances by exactly one full page. */
-  const BACKFILL_SPAN_SECONDS = 10 * 366 * 24 * 60 * 60;
 
   const backfillOlder = useCallback(async () => {
     if (backfilling) return;
     setBackfilling(true);
+    setBackfillBlocked(false);
     try {
-      const anchor = await oldestLogTs().catch(() => 0);
+      let cursor = await oldestLogTs().catch(() => 0);
       /* No anchor (empty store) means there is nothing to walk back from —
          the initial sync already grabbed the newest window. */
-      if (!anchor) {
-        setBackfillDone(true);
-        return;
-      }
-      /* Half-open range: `end` is exclusive in the relay's filter, so this
-         lands strictly older than the anchor instead of overlapping it. */
-      const res = await getUserLogs({
-        type: '0',
-        p: 1,
-        page_size: BACKFILL_SIZE,
-        start_timestamp: anchor - BACKFILL_SPAN_SECONDS,
-        end_timestamp: anchor,
-      });
-      const items = res.data?.success ? res.data.data?.items || [] : [];
-      if (!items.length) {
+      if (!cursor) {
         setBackfillDone(true);
         return;
       }
       const before = await countLogs().catch(() => 0);
-      await putLogs(items);
+      const floor = nowSeconds() - MAX_LOOKBACK_DAYS * DAY_SECONDS;
+      let added = 0;
+      let rejected = false;
+
+      for (let step = 0; step < BACKFILL_WINDOWS_PER_CLICK; step += 1) {
+        if (cursor <= floor) break;
+        const start = Math.max(floor, cursor - BACKFILL_WINDOW_DAYS * DAY_SECONDS);
+        const res = await getUserLogs({
+          type: '0',
+          p: 1,
+          page_size: BACKFILL_SIZE,
+          start_timestamp: start,
+          end_timestamp: cursor,
+        }).catch(() => null);
+        /* `.catch(() => null)` is a rejection, not an empty month. Stop right
+           here and surface it — continuing would silently report "no more". */
+        if (!res || res.data?.success === false) {
+          rejected = true;
+          break;
+        }
+        const items = res.data?.data?.items || [];
+        if (items.length) {
+          await putLogs(items);
+          added += items.length;
+        }
+        /* Empty window: this month has nothing (or the walk already reached
+           the account's first record). Either way the next window is older,
+           so keep going rather than stopping at the first quiet month. */
+        cursor = start;
+      }
+
       await trimLogs(LOG_CEILING);
       const diskTotal = await countLogs().catch(() => 0);
       if (!aliveRef.current) return;
       setTotal(diskTotal);
-      /* The trim can hold the count steady at the ceiling; treat that as the
-         end so the button does not stay on screen doing nothing. */
-      if (diskTotal <= before) {
-        setBackfillDone(true);
-        return;
-      }
-      /* Landing on a page past the end after the repaint would show an empty
-         table under a valid pager, so clamp it to the last real page. */
+
       const lastPage = Math.max(1, Math.ceil(diskTotal / PAGE_SIZE));
       const current = Math.min(pageRef.current, lastPage);
       if (current !== pageRef.current) setPage(current);
@@ -309,10 +348,19 @@ export default function UsagePanel({ onTopup }) {
           limit: PAGE_SIZE,
         }).catch(() => []),
       );
-      if (items.length < BACKFILL_SIZE) setBackfillDone(true);
+
+      /* Distinguish the three outcomes honestly. */
+      if (rejected) {
+        setBackfillBlocked(true);
+      } else if (cursor <= floor) {
+        setBackfillDone(true);
+      } else if (added === 0 && diskTotal <= before) {
+        /* Several quiet months in a row — nothing older to find. */
+        setBackfillDone(true);
+      }
     } catch (e) {
-      /* Rate limit or a relay that rejects the range — leave the button so a
-         retry is possible, and do not claim the history is exhausted. */
+      /* Unexpected failure: keep the button so a retry is possible. */
+      if (aliveRef.current) setBackfillBlocked(true);
     } finally {
       if (aliveRef.current) setBackfilling(false);
     }
@@ -625,10 +673,31 @@ export default function UsagePanel({ onTopup }) {
             </span>
           </div>
         )}
-        {!loadingLogs && backfillDone && logs.length > 0 && (
+        {!loadingLogs && backfillBlocked && logs.length > 0 && (
           <p className="chat-usage__backfill-hint chat-usage__backfill-end">
-            {t('chat.usageBackfillDone', { defaultValue: '已读到最早一笔记录' })}
+            {t('chat.usageBackfillBlocked', {
+              defaultValue: '服务端拒绝了这次时间范围查询，旧记录暂时取不回（可稍后重试）',
+            })}
           </p>
+        )}
+        {!loadingLogs && backfillDone && !backfillBlocked && logs.length > 0 && (
+          <p className="chat-usage__backfill-hint chat-usage__backfill-end">
+            {t('chat.usageBackfillDone', { defaultValue: '已回溯到最早可查的记录' })}
+          </p>
+        )}
+        {!loadingLogs && backfillBlocked && (
+          <div className="chat-usage__backfill">
+            <button
+              type="button"
+              onClick={backfillOlder}
+              disabled={backfilling}
+              className="chat-usage__backfill-btn"
+            >
+              {backfilling
+                ? t('chat.usageBackfilling', { defaultValue: '正在读取更早记录…' })
+                : t('chat.usageBackfill', { defaultValue: '加载更早的记录' })}
+            </button>
+          </div>
         )}
       </section>
     </div>
