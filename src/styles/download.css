@@ -1,0 +1,623 @@
+/**
+ * 下载落地页（/download）的视觉层。
+ *
+ * 视觉参照 trans86.com/studio：纯白纸面、衬线大字、近黑全圆角胶囊按钮、
+ * 满屏散落的彩色斜向短线段。这里只负责"长什么样"，不含任何业务判断。
+ *
+ * 为什么单独一个 css 文件而不是塞进 index.css：这套变量只服务一个页面，
+ * 混进全局会让 theme-* 的覆盖链更难排查。所有类名以 .dl- 开头，作用域
+ * 限定在页面根节点 `.dl-page` 内，不会影响站内其它页面。
+ */
+
+/* ── 设计变量 ───────────────────────────────────────────────────────────── */
+
+.dl-page {
+  --dl-bg: #ffffff;
+  --dl-ink: #0a0a0a;
+  --dl-ink-2: #525252;
+  --dl-ink-3: #8f8f8f;
+  --dl-line: rgba(0, 0, 0, 0.08);
+  --dl-line-strong: rgba(0, 0, 0, 0.16);
+  --dl-accent: #0a0a0a;
+  --dl-accent-soft: rgba(0, 0, 0, 0.05);
+  --dl-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.12);
+  --dl-shadow-lg: 0 24px 60px -28px rgba(0, 0, 0, 0.28);
+  /* 和站点其它地方共用的缓动曲线 */
+  --dl-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dl-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+
+  position: relative;
+  overflow: hidden;
+  background: var(--dl-bg);
+  color: var(--dl-ink);
+  /* 站点主题会在 page-shell 上铺一层网格纹理，下载页要的是纯白纸面。
+     把自身背景画满整个滚动高度，纹理就不会从底部透出来。 */
+  min-height: 100vh;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* ── 粒子场 ─────────────────────────────────────────────────────────────── */
+
+/*
+ * 轨道参照物。粒子本体是 1px×10px 的线段，旋转 -60°。
+ * 不用 SVG、不用 canvas：纯 div 组，GPU 合成，100 个也不掉帧。
+ */
+.dl-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  /* 只在首屏出现，往下滚就淡出，读正文时不被干扰 */
+  mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 88%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 58%, transparent 88%);
+}
+
+.dl-streak {
+  position: absolute;
+  /* 参考站实测短划 bbox 约 12×10px，反推线宽约 1.5px；
+     1px 在白底上几乎看不见，1.5px 才有那种"淡彩浮在纸上"的感觉 */
+  width: 1.5px;
+  border-radius: 1px;
+  transform: rotate(-60deg);
+  will-change: opacity;
+  animation: dl-streak-breathe 7.5s var(--dl-ease-io) infinite;
+}
+
+@keyframes dl-streak-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ── 页面骨架 ───────────────────────────────────────────────────────────── */
+
+.dl-shell {
+  position: relative;
+  z-index: 1;
+  margin: 0 auto;
+  max-width: 1120px;
+  padding: 0 24px;
+}
+
+/* ── 顶部标识 ───────────────────────────────────────────────────────────── */
+
+.dl-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: var(--dl-shadow-sm);
+  font-size: 13px;
+  color: var(--dl-ink);
+}
+
+.dl-mark__ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--dl-accent-soft);
+}
+
+/* ── 标题 ───────────────────────────────────────────────────────────────── */
+
+/*
+ * 衬线体是本页最重的视觉语言。中文回落到宋体族 —— 衬线中文比无衬线
+ * 更有"作品感"，也更贴近参考站。
+ */
+.dl-title {
+  margin: 22px auto 0;
+  /* 用 ch 限制宽度对 CJK 是错的：ch 按 "0" 的字宽算，日文/中文的
+     实际字宽接近 1em，24ch 会把整行挤到放不下，出现溢出。
+     改成百分比 + 合理的 px 上限，让不同语言都能拿到足够宽度。 */
+  max-width: min(100%, 960px);
+  font-family: var(--dl-serif, 'Instrument Serif', 'Songti SC', 'STSong', 'Noto Serif SC', serif);
+  /* 参考站在 1440 宽下标题约 76~82px。衬线体笔画细，字号必须给足，
+     否则会显得"小气"—— 这是整页气势的主要来源。 */
+  font-size: clamp(42px, 5.6vw, 80px);
+  font-weight: 400;
+  line-height: 1.14;
+  letter-spacing: -0.015em;
+  /* balance 会把每行强行均分，长标题（日文/德文）容易把最后一个字
+     甩到下一行形成"孤字"。pretty 只避免最后一行过短，安全得多。 */
+  text-wrap: pretty;
+  /* 不按单词内部断行：德文的 AI-Arbeitsplatz 会被连字符拆成
+     "AI-" 和 "Arbeitsplatz" 两行，读起来是断的。宁可整行换位。 */
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
+/* 只有最长的几个西文标题（俄/德）才需要缩小一档，
+   中日文保持原尺寸 —— 统一缩小会让中文偏小。 */
+.dl-title[data-lang='de'],
+.dl-title[data-lang='ru'],
+.dl-title[data-lang='pt-BR'],
+.dl-title[data-lang='vi'],
+.dl-title[data-lang='id'] {
+  /* 这几个语种的标题最长（德文 5 个复合词、俄文 8 个词），
+     不缩一档就会溢出，缩太多又显得比中文页小气 —— 4.6vw 是实测折中。 */
+  font-size: clamp(36px, 4.6vw, 66px);
+}
+
+/* 德文 "an Bord" 的 Bord 会被甩到第二行成孤字：单独收窄一点，
+   让它并回第一行。只针对德语，不影响其它语种的排版。 */
+.dl-title[data-lang='de'] {
+  max-width: min(100%, 900px);
+}
+
+/* 英文/数字段用等宽体，和中文衬线形成对比 —— 参考站也是这个处理 */
+/* 中英混排的间距问题。
+ *
+ * 中文和西文之间需要一点视觉间隙，但**不能靠空格字符**：JSX 会给 JSX 文本
+ * 折叠首尾空白，跨语言时要么多一个缝、要么完全没有，且不同语言的文案
+ * 结构不一样（中文是"…内嵌 Codex 的…"，英文是"…with Codex built in"）。
+ *
+ * 解法：给 mono 两侧各 0.14em 的 margin。中文两侧本来就有字面留白，
+ * 这 0.14em 正好把它撑到接近西文空格；西文单词本身没有额外留白，
+ * 0.14em 也接近一个半宽空格——两边都不会显得"挤在一起"或"断开"。 */
+/* 中文断行不能切在词中间。
+ *
+ * 实测「新一代内嵌 Codex 的 AI 工作台」会被断成「…的 AI 工 / 作台」——
+ * 把「工作台」劈成两半，是中文排版里最刺眼的一种错。
+ * CSS 没有「中文分词」能力，`line-break: strict` 只管标点；可靠做法是
+ * 把尾巴整段设为不可断，让它只能在前一个边界（"Codex" 之后）换行。
+ */
+:lang(zh) .dl-title__tail,
+:lang(zh-TW) .dl-title__tail {
+  white-space: nowrap;
+}
+
+.dl-title__mono {
+  margin: 0 0.14em;
+  font-family: var(--dl-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 0.86em;
+  letter-spacing: -0.02em;
+  /* 允许在 Codex 前后断行：西文标题较长时，强行不换行会溢出容器 */
+  white-space: nowrap;
+}
+
+.dl-lede {
+  /* 参考站导语只有 2 行、宽度约为标题的 55%。铺满整行会让页面变"营销页"，
+     窄一点才留得出呼吸 */
+  margin: 24px auto 0;
+  max-width: 38ch;
+  font-size: 14.5px;
+  line-height: 1.95;
+  color: var(--dl-ink-2);
+  text-wrap: pretty;
+}
+
+/* ── 主按钮组 ───────────────────────────────────────────────────────────── */
+
+.dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 30px;
+}
+
+/* 主按钮：近黑全圆角胶囊。参考站就是这个形状，不描边、不加渐变 */
+.dl-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 9999px;
+  background: #1a1a1a;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.3s var(--dl-ease),
+    transform 0.3s var(--dl-ease),
+    box-shadow 0.3s var(--dl-ease);
+}
+
+.dl-btn-primary:hover {
+  background: #000;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.5);
+}
+
+.dl-btn-primary:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.dl-btn-primary:focus-visible {
+  outline: 2px solid rgba(0, 0, 0, 0.5);
+  outline-offset: 3px;
+}
+
+/* 次级按钮：白底 + 2px 半透明描边，和主按钮同高 */
+.dl-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 20px;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--dl-ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.3s var(--dl-ease),
+    background 0.3s var(--dl-ease),
+    transform 0.3s var(--dl-ease);
+}
+
+.dl-btn-ghost:hover {
+  border-color: rgba(0, 0, 0, 0.32);
+  background: #fafafa;
+  transform: translateY(-1px);
+}
+
+.dl-btn-ghost:focus-visible {
+  outline: 2px solid rgba(0, 0, 0, 0.5);
+  outline-offset: 3px;
+}
+
+/* 版本号 / 体积那行小字 */
+.dl-meta {
+  margin-top: 12px;
+  font-family: var(--dl-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 11.5px;
+  color: var(--dl-ink-3);
+}
+
+/* ── 内嵌界面预览 ──────────────────────────────────────────────────────── */
+
+/*
+ * 这一块是整个页面"证明自己是内嵌 Codex"的地方。
+ * 不用截图（截图会过时、会模糊、体积大），用真实 DOM 搭一个轻量仿写：
+ * 左侧栏 + 对话区 + 底栏输入框。它就是纯展示，不接任何状态。
+ */
+.dl-app {
+  position: relative;
+  margin: 52px auto 0;
+  max-width: 940px;
+  border: 1px solid var(--dl-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--dl-shadow-lg);
+  overflow: hidden;
+  text-align: left;
+}
+
+/* 顶部窗口条：三个圆点 + 标题 */
+.dl-app__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--dl-line);
+  background: #fafafa;
+}
+
+.dl-app__dots {
+  display: flex;
+  gap: 6px;
+}
+
+.dl-app__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d9d9d9;
+}
+
+.dl-app__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-family: var(--dl-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 11px;
+  color: var(--dl-ink-3);
+}
+
+.dl-app__body {
+  display: grid;
+  grid-template-columns: 208px 1fr;
+  min-height: 340px;
+}
+
+/* 左侧栏 */
+.dl-app__rail {
+  border-right: 1px solid var(--dl-line);
+  background: #fcfcfc;
+  padding: 14px 12px;
+}
+
+.dl-app__rail-title {
+  margin: 0 0 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dl-ink-3);
+}
+
+.dl-app__file {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  font-family: var(--dl-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 11.5px;
+  color: var(--dl-ink-2);
+}
+
+.dl-app__file.is-active {
+  background: rgba(0, 0, 0, 0.05);
+  color: var(--dl-ink);
+}
+
+.dl-app__file-ext {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+/* 对话区 */
+.dl-app__chat {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  background: #fff;
+}
+
+.dl-bubble {
+  max-width: 82%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.dl-bubble--user {
+  align-self: flex-end;
+  background: #f0f0f0;
+  color: var(--dl-ink);
+}
+
+.dl-bubble--ai {
+  align-self: flex-start;
+  border: 1px solid var(--dl-line);
+  background: #fff;
+  color: var(--dl-ink-2);
+}
+
+/* 代码块 */
+.dl-code {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: #f7f7f7;
+  font-family: var(--dl-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 11px;
+  line-height: 1.8;
+  color: #3a3a3a;
+  overflow-x: auto;
+}
+
+.dl-code__add {
+  color: #1a7f37;
+}
+
+.dl-code__del {
+  color: #b42318;
+}
+
+/* 底栏输入框 */
+.dl-app__composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--dl-line-strong);
+  border-radius: 12px;
+  background: #fff;
+  font-size: 12px;
+  color: var(--dl-ink-3);
+}
+
+.dl-app__send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #1a1a1a;
+  color: #fff;
+  flex: none;
+}
+
+/* ── 特性列表 ───────────────────────────────────────────────────────────── */
+
+.dl-feats {
+  display: grid;
+  gap: 0;
+  margin: 56px auto 0;
+  max-width: 940px;
+  text-align: left;
+  border-top: 1px solid var(--dl-line);
+}
+
+.dl-feat {
+  display: grid;
+  /* 左列必须放得下最长的一个标签（"一个账号，多家模型" = 9 个汉字）。
+     132px 会让它折成两行，和右边描述的第一行错位，看着很乱。 */
+  grid-template-columns: 176px 1fr;
+  gap: 28px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--dl-line);
+  align-items: baseline;
+}
+
+.dl-feat__name {
+  font-family: var(--dl-serif, 'Instrument Serif', 'Songti SC', 'STSong', serif);
+  font-size: 19px;
+  color: var(--dl-ink);
+}
+
+.dl-feat__desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: var(--dl-ink-2);
+}
+
+/* ── 三步安装 ───────────────────────────────────────────────────────────── */
+
+.dl-steps {
+  display: grid;
+  gap: 16px;
+  margin: 56px auto 0;
+  max-width: 940px;
+  text-align: left;
+  grid-template-columns: repeat(3, 1fr);
+  /* 三张卡描述字数不同，高度会被内容撑成参差不齐。
+     items-stretch + 卡片内部 flex 才能让底边严格对齐。 */
+  align-items: stretch;
+}
+
+.dl-step {
+  display: flex;
+  flex-direction: column;
+  padding: 22px 20px 24px;
+  border: 1px solid var(--dl-line);
+  border-radius: 14px;
+  background: #fff;
+  transition:
+    border-color 0.3s var(--dl-ease),
+    box-shadow 0.3s var(--dl-ease);
+}
+
+/* 悬停轻微浮起：三张并列卡片需要一点"可交互"的暗示，
+   否则会被当成静态示意图 */
+.dl-step:hover {
+  border-color: rgba(0, 0, 0, 0.16);
+  box-shadow: var(--dl-shadow-sm);
+}
+
+.dl-step__num {
+  font-family: var(--dl-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--dl-ink-3);
+}
+
+.dl-step__title {
+  margin: 10px 0 0;
+  font-family: var(--dl-serif, 'Instrument Serif', 'Songti SC', 'STSong', serif);
+  font-size: 18px;
+  color: var(--dl-ink);
+}
+
+.dl-step__desc {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: var(--dl-ink-2);
+  /* 短文案贴底会让三张卡"下缘留白不一致"，所以让它自然流到顶 */
+  flex: 1;
+}
+
+/* ── 底部收尾 ───────────────────────────────────────────────────────────── */
+
+.dl-foot {
+  margin: 64px auto 0;
+  padding-bottom: 96px;
+  text-align: center;
+}
+
+.dl-foot__note {
+  margin: 14px 0 0;
+  font-family: var(--dl-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 11px;
+  color: var(--dl-ink-3);
+}
+
+/* 校验和不匹配这类情况走这里，低调但不藏 */
+.dl-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px auto 0;
+  max-width: 520px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(180, 35, 24, 0.05);
+  font-size: 12px;
+  line-height: 1.7;
+  color: #b42318;
+  text-align: left;
+}
+
+/* ── 响应式 ─────────────────────────────────────────────────────────────── */
+
+@media (max-width: 820px) {
+  .dl-app__body {
+    grid-template-columns: 1fr;
+  }
+
+  .dl-app__rail {
+    display: none;
+  }
+
+  .dl-feat {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .dl-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .dl-foot {
+    padding-bottom: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-streak {
+    animation: none;
+    opacity: 0.75;
+  }
+
+  .dl-btn-primary,
+  .dl-btn-ghost {
+    transition: none;
+  }
+}

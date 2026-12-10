@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowRight, Menu, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Menu, MonitorDown, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSite } from '../../context/SiteContext';
 import LanguageSwitch from '../../components/LanguageSwitch';
@@ -311,6 +311,22 @@ export default function BrandLayout({ variant }) {
             </nav>
 
             <div className="flex shrink-0 items-center gap-2">
+              {/* 客户端下载入口。放在语言切换左侧、登录右侧：
+                  它比"登录/注册"次要，但比语言切换重要 —— 用同层级的
+                  弱化文字 + 图标，不跟主按钮抢注意力。
+                  `current` 色系让它自动适配全部 13 个主题。 */}
+              <Link
+                to="/download"
+                aria-current={isNavActive('/download') ? 'page' : undefined}
+                className={`hidden items-center gap-1.5 rounded-full px-2.5 py-2 text-sm font-semibold transition-colors sm:inline-flex hover:bg-current/10 ${
+                  isNavActive('/download') ? 'opacity-100' : 'opacity-60 hover:opacity-100'
+                }`}
+                title={t('nav.download')}
+              >
+                {/* 图标比文字先出现：窄屏时挤不下四个字，图标已经能表达"下载" */}
+                <MonitorDown className="h-4 w-4 shrink-0" />
+                <span className="hidden lg:inline">{t('nav.download')}</span>
+              </Link>
               <LanguageSwitch className={cfg.language} />
               {user ? (
                 <UserMenu
@@ -364,6 +380,14 @@ export default function BrandLayout({ variant }) {
                     {n.label}
                   </Link>
                 ))}
+                <Link
+                  to="/download"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold opacity-75 transition-colors hover:bg-current/10 hover:opacity-100"
+                >
+                  <MonitorDown className="h-4 w-4 shrink-0" />
+                  {t('nav.download')}
+                </Link>
                 {!user && (
                   <div className="mt-2 border-t border-current/10 pt-3 sm:hidden">
                     <div className="grid grid-cols-2 gap-2">
@@ -421,7 +445,9 @@ export default function BrandLayout({ variant }) {
       ))}
       {/* The console chat owns every pixel of its viewport — the floating
           node rail would sit on top of the composer and the transcript. */}
-      {location.pathname !== '/dashboard' && <NodeStatusRail />}
+      {/* 下载页是纯展示页：节点状态浮标会飘在首屏右侧压住标题区，
+          和页面的"极简白纸"气质直接冲突，这里排除掉。 */}
+      {location.pathname !== '/dashboard' && location.pathname !== '/download' && <NodeStatusRail />}
     </div>
   );
 }

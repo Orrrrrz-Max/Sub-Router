@@ -15,6 +15,7 @@ const CodexApp = lazy(() => import("./pages/CodexApp"));
 const AffiliateCenter = lazy(() => import("./pages/AffiliateCenter"));
 const Tokens = lazy(() => import("./pages/Tokens"));
 const Pricing = lazy(() => import("./pages/Pricing"));
+const Download = lazy(() => import("./pages/Download"));
 const Packages = lazy(() => import("./pages/Packages"));
 const Docs = lazy(() => import("./pages/Docs"));
 const OfficialChannels = lazy(() => import("./pages/OfficialChannels"));
@@ -112,6 +113,7 @@ function ThemedRoutes() {
           <Route path="/" element={<Home />} />
           <Route path="/pricing" element={<Pricing />} />
           <Route path="/docs" element={<Docs />} />
+          <Route path="/download" element={<Download />} />
           <Route
             path="/marketplace"
             element={
