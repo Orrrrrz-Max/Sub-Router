@@ -6,8 +6,11 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "predev": "npm run i18n:bundle",
     "dev": "vite",
+    "prebuild": "npm run i18n:bundle",
     "build": "vite build && node scripts/sync-functions.mjs",
+    "i18n:bundle": "node scripts/build-i18n-bundles.mjs",
     "i18n:audit": "node scripts/audit-i18n.mjs",
     "preview": "vite preview",
     "deploy": "node scripts/deploy.mjs",

@@ -9,6 +9,7 @@ import { useSite } from '../../context/SiteContext';
 import DotSphere from './DotSphere';
 import DotMap from './DotMap';
 import LogoWordmark from './LogoWordmark';
+import { useReveal } from '../../lib/reveal';
 
 const CARDS = [
   { key: 'endpoint', icon: Boxes, tone: '#E9D9B4' },
@@ -31,6 +32,8 @@ export default function BaiHome() {
   const [slide, setSlide] = useState(0);
   const [paused, setPaused] = useState(false);
   const areaRef = useRef(null);
+  const revealRef = useRef(null);
+  useReveal(revealRef);
 
   const siteName = site?.name || 'B.AI';
   const ctaHref = user ? '/dashboard' : '/register';
@@ -120,7 +123,7 @@ export default function BaiHome() {
   const ActiveIcon = active.icon;
 
   return (
-    <div className="bai-home">
+    <div className="bai-home" ref={revealRef}>
       {/* ── 1. Hero: typed wordmark + composer ─────────────────── */}
       <section className="bai-section bai-hero">
         <div className="bai-hero__center">
@@ -167,13 +170,13 @@ export default function BaiHome() {
       {/* ── 2. Narrative: eyebrow, headline, three capability cards ── */}
       <section className="bai-section bai-band">
         <div className="bai-wrap">
-          <p className="bai-eyebrow">{t('bai.home.eyebrow')}</p>
-          <h2 className="bai-display">{t('bai.home.title')}</h2>
-          <div className="bai-rule" />
+          <p className="bai-eyebrow" data-reveal>{t('bai.home.eyebrow')}</p>
+          <h2 className="bai-display" data-reveal style={{ '--reveal-delay': '60ms' }}>{t('bai.home.title')}</h2>
+          <div className="bai-rule" data-reveal style={{ '--reveal-delay': '120ms' }} />
 
           <div className="bai-cards">
-            {CARDS.map(({ key, icon: Icon, tone }) => (
-              <article className="bai-card" key={key}>
+            {CARDS.map(({ key, icon: Icon, tone }, i) => (
+              <article className="bai-card" key={key} data-reveal style={{ '--reveal-delay': `${i * 90}ms` }}>
                 <div className="bai-card__art" style={{ backgroundColor: tone }}>
                   <Icon className="h-12 w-12" strokeWidth={1.15} />
                 </div>
@@ -194,8 +197,8 @@ export default function BaiHome() {
         <DotSphere className="bai-vision__globe" dotCount={1500} />
 
         <div className="bai-wrap bai-vision__inner">
-          <h2 className="bai-vision__line bai-vision__line--top">{t('bai.home.visionTop')}</h2>
-          <h2 className="bai-vision__line bai-vision__line--bottom">{t('bai.home.visionBottom')}</h2>
+          <h2 className="bai-vision__line bai-vision__line--top" data-reveal>{t('bai.home.visionTop')}</h2>
+          <h2 className="bai-vision__line bai-vision__line--bottom" data-reveal style={{ '--reveal-delay': '120ms' }}>{t('bai.home.visionBottom')}</h2>
 
           <div className="bai-dots" role="tablist" aria-label={t('bai.home.visionLabel')}>
             {SLIDES.map((s, i) => (
@@ -227,9 +230,9 @@ export default function BaiHome() {
       <section className="bai-section bai-reach">
         <DotMap className="bai-reach__map" />
         <div className="bai-wrap bai-reach__inner">
-          <h2 className="bai-display bai-display--center">{t('bai.home.reachTitle')}</h2>
-          <p className="bai-reach__lede">{t('bai.home.reachDesc')}</p>
-          <div className="bai-reach__actions">
+          <h2 className="bai-display bai-display--center" data-reveal>{t('bai.home.reachTitle')}</h2>
+          <p className="bai-reach__lede" data-reveal style={{ '--reveal-delay': '80ms' }}>{t('bai.home.reachDesc')}</p>
+          <div className="bai-reach__actions" data-reveal style={{ '--reveal-delay': '160ms' }}>
             <Link to={ctaHref} className="bai-pill bai-pill--lg">
               {t('bai.hero.ctaPrimary')}
             </Link>

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useReveal } from '../lib/reveal';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Check, Download as DownloadIcon, MonitorDown, Sparkles } from 'lucide-react';
@@ -28,6 +29,8 @@ export default function Download() {
 
   /* 粒子只生成一次：种子固定，重渲染不会让背景跳 */
   const streaks = useMemo(() => buildStreaks(96), []);
+  const revealRef = useRef(null);
+  useReveal(revealRef);
 
   const size = formatSize(AGENT_BUILD.sizeMb);
   const siteName = site?.name || 'wetoken';
@@ -77,7 +80,7 @@ export default function Download() {
   ];
 
   return (
-    <div className="dl-page">
+    <div className="dl-page" ref={revealRef}>
       <div className="dl-field" aria-hidden="true">
         {streaks.map((s) => (
           <i
@@ -154,8 +157,8 @@ export default function Download() {
         <EmbeddedPreview />
 
         <div className="dl-feats">
-          {feats.map((f) => (
-            <div key={f.key} className="dl-feat">
+          {feats.map((f, i) => (
+            <div key={f.key} className="dl-feat" data-reveal style={{ '--reveal-delay': `${i * 70}ms` }}>
               <div className="dl-feat__name">{f.name}</div>
               <p className="dl-feat__desc">{f.desc}</p>
             </div>
@@ -163,8 +166,8 @@ export default function Download() {
         </div>
 
         <div className="dl-steps">
-          {steps.map((s) => (
-            <div key={s.n} className="dl-step">
+          {steps.map((s, i) => (
+            <div key={s.n} className="dl-step" data-reveal style={{ '--reveal-delay': `${i * 90}ms` }}>
               <div className="dl-step__num">{s.n}</div>
               <h3 className="dl-step__title">{s.title}</h3>
               <p className="dl-step__desc">{s.desc}</p>
@@ -172,7 +175,7 @@ export default function Download() {
           ))}
         </div>
 
-        <div className="dl-foot">
+        <div className="dl-foot" data-reveal>
           <Link to={user ? '/dashboard' : '/register'} className="dl-btn-primary">
             {user ? t('downloadPage.openConsole') : t('downloadPage.getStarted')}
             <ArrowRight size={15} />

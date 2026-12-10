@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-11 00:2x
+最后更新：2026-12-11 01:2x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -755,6 +755,45 @@
 **已排查的风险**：带 transform 的祖先元素会成为 `position: fixed` 子元素的定位参照。全文件只有两处 fixed：`.chat-viewer` 通过 `createPortal` 渲染到 body，不受影响；三个 `.chat-pop` 弹层（菜单、生图参数、模型面板，`Chat.jsx` 第 1404/1516/1640 行）都在 `.chat-box__row` 里，不在 `.chat-msg` 或 `.chat-panel__body` 里面。**以后如果要把弹层放进消息或面板内容区，必须走 portal**，否则入场动画那 0.26s 内弹层位置会偏。
 
 **验证**：`npm run build` 通过（12.47s）。体积警告是之前就有的。
+
+### 3.52 滚动显现 + 首屏动画 + 多语言分包（2026-12-11 00:3x–01:2x）
+
+**A. 滚动显现（`src/lib/reveal.js` 新增）**
+- `useReveal(rootRef, deps)`：`useEffect` 内取 `root.querySelectorAll('[data-reveal]')`，`IntersectionObserver`（`rootMargin:0px 0px -8% 0px`、`threshold:0.12`）一次性加 `is-in` 并 `unobserve`。
+- **只在 effect 里加 `reveal-ready`**，所以没 JS / 还没 hydrate 时元素不会被隐藏——这是刻意的，避免白屏。
+- 系统 `prefers-reduced-motion: reduce` 或没有 `IntersectionObserver` 时，直接全加 `is-in` 并 return，不建观察器。
+- 错落用行内 `--reveal-delay`，不用 nth-child。
+- 接入点：`themes/bai/Home.jsx` 11 个节点（眉题/标题/分隔线 +60/120ms、三张卡 `i*90ms`、愿景区两行 0/120ms、收尾标题/说明/按钮组 0/80/160ms）；`pages/Download.jsx` 7 个节点（三条特性 `i*70ms`、三张步骤卡 `i*90ms`、底部）。
+
+**B. 首屏动画（`styles/bai.css`，纯 CSS）**
+- `.bai-hero__title` → `bai-hero-fade`（0.5s，**只做 opacity，不加 transform**，避免和 wordmark 打字效果打架）。
+- `.bai-hero__foot` → `bai-hero-rise`（0.6s，`translateY(8px)`，延迟 0.25s）。
+- **故意不动 `.bai-search`**：它带 `view-transition-name: wt-composer`，半透明的 composer 会被「控制台→首页」转场截图捕获而闪一下。
+- 两者都在 `prefers-reduced-motion` 下 `animation:none`。
+
+**C. 多语言分包（本次最大的结构改动）**
+- 起因：18 个多语言覆盖模块是同步 `import`，主入口 **1.18 MB（gzip 431 kB）**，其中大部分是另外 12 种语言。
+- 做法：新增 `scripts/build-i18n-bundles.mjs`，构建前把 18 个模块按**原来的合并顺序**预先摊平成 `src/i18n/bundles/<lang>.json`（14 个）。`zh`/`en` 仍静态 import；其余 12 种走 `localeLoaders` 动态 import。
+- **合并顺序必须逐字对齐旧代码**，否则回退语义会变：
+  - `zh`/`en`（旧 `resources` 块）：`base → site → siteCore → page → highFrequency → journeyGap → legalPage → appMarket → sharedSubscription → sourceLocale → longTail → pageGap → subDistributor → affiliate → apiDocs → nodeStatus → baiTheme(ge) → chatConsole(ge) → tokensGuide(ge)`
+  - 其余 12 种（旧 `localeBackend.read`）：**最前面多一层 `siteTranslations.en` 兜底**，且 `sharedSubscription`/`affiliate`/`apiDocs`/`nodeStatus`/`baiTheme`/`chatConsole`/`tokensGuide` 用 `ge()`（缺该语言取 en），其余用 `g()`（缺就空）。
+- `package.json` 加 `predev`/`prebuild` 钩子跑 `i18n:bundle`；`deploy.mjs` 里显式再跑一次（`vite build` 不触发 npm 生命周期）。
+- **结果：主入口 1.18 MB → 485.34 kB（gzip 176.18 kB），降约 59%**；14 个语言 chunk 各 110–170 kB，按需加载。
+
+**D. 部署脚本改造（`scripts/deploy.mjs`）**
+- 不再让 Vite 清 `dist/`（本机 safe-delete 会 abort，且 `dist/` 被 git 跟踪）→ 改用 `mkdtempSync(tmpdir())` 生成全新 staging 目录，`--emptyOutDir=false`。
+- `sync-functions.mjs` 支持命令行第一个参数指定目标目录，把 `functions/` 复制进 staging。
+- 支持 `--build-only` 只构建不上传。
+
+**验证（全部通过）**
+- `npm run i18n:audit`：611 keys / 14 locales。
+- **语言包等价性**（`.pptr/verify-i18n-equivalence.mjs`）：逐语言深度比对「新 bundle」vs「旧运行时合并结果」——14 种语言 **缺失 0 / 多余 0 / 值变化 0**，完全等价。
+- **生产产物回归**（`.pptr/verify-prod.mjs`，跑真实 `dist` 而非 dev server）：
+  - 动效 8 组（2 页面 × 2 视口 × reduced-motion 开关）：`data-reveal` 节点数 11/7 正确，滚动后 0 个卡住不显示，`reveal-ready` 只在非 reduced-motion 下出现，hero 动画名正确，`scrollWidth` 无溢出，console 0 error。
+  - i18n 14 种语言：`<html lang>` 全部正确（含 `zh-TW`/`pt-BR` 区域变体不被降级），`ar` 的 `dir=rtl` 正确且无横向溢出，12 种语言确实各自**单独拉取**了自己的 chunk，无原始 key 泄漏。
+  - 路由守卫：`/create` → `/`，未登录 `/dashboard` → `/login`。
+
+**踩到的坑**：`verify-*.mjs` 里 `page.on('request')` **只能 continue/respond 一次**——在自己的 handler 里先 `req.continue()` 又调用封装的 `mockApi(page)` 会让请求永久挂起，表现为导航 30s 超时。要合并成一个 handler。
 
 ## 4. 必须遵守的坑（都踩过）
 

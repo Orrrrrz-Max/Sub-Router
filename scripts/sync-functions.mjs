@@ -1,11 +1,13 @@
 // Pages Functions live in /functions at the repo root; the direct-upload
-// deploy directory is /dist, so mirror them before every deploy.
+// deploy directory defaults to /dist; a staging directory can be passed as arg.
 // NOTE: fs.cpSync segfaults on this Node build, so copy manually.
 import { existsSync, mkdirSync, readdirSync, copyFileSync, statSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const src = 'functions';
-const dest = 'dist/functions';
+const root = fileURLToPath(new URL('..', import.meta.url));
+const src = join(root, 'functions');
+const dest = join(resolve(root, process.argv[2] || 'dist'), 'functions');
 
 if (!existsSync(src)) {
   console.log('no functions directory, skipping');

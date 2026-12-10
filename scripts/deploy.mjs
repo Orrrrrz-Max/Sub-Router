@@ -13,32 +13,48 @@
  * exporting the variable before calling.
  */
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+// A new staging directory keeps Vite away from the tracked dist/functions.
+const outDir = mkdtempSync(join(tmpdir(), 'wetoken-site-'));
+const buildOnly = process.argv.includes('--build-only');
 
 const env = {
   ...process.env,
   VITE_FORCE_THEME: process.env.VITE_FORCE_THEME || 'bai',
 };
 
-const run = (cmd, args) => {
-  const result = spawnSync(cmd, args, { stdio: 'inherit', env, shell: true });
+const run = (args) => {
+  const result = spawnSync(process.execPath, args, { stdio: 'inherit', env, cwd: root });
   if (result.status !== 0) {
-    console.error(`\n[deploy] 失败于: ${cmd} ${args.join(' ')}`);
+    if (result.error) console.error(result.error.message);
+    console.error(`\n[deploy] 失败于: node ${args.join(' ')}`);
     process.exit(result.status ?? 1);
   }
 };
 
 console.log('[deploy] VITE_FORCE_THEME =', env.VITE_FORCE_THEME);
+console.log('[deploy] 产物目录 =', outDir);
 
-run('npx', ['vite', 'build']);
-run('node', ['scripts/sync-functions.mjs']);
-run('npx', [
-  'wrangler',
-  'pages',
-  'deploy',
-  'dist',
-  '--project-name',
-  'wetoken-my',
-  '--branch',
-  'main',
-  '--commit-dirty=true',
-]);
+// npm's prebuild is not invoked by a direct Vite build; generate explicitly.
+run(['scripts/build-i18n-bundles.mjs']);
+run(['node_modules/vite/bin/vite.js', 'build', '--outDir', outDir, '--emptyOutDir=false']);
+run(['scripts/sync-functions.mjs', outDir]);
+
+if (!buildOnly) {
+  run([
+    'node_modules/wrangler/bin/wrangler.js',
+    'pages',
+    'deploy',
+    outDir,
+    '--project-name',
+    'wetoken-my',
+    '--branch',
+    'main',
+    '--commit-dirty=true',
+  ]);
+}

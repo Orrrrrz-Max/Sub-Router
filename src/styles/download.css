@@ -531,6 +531,23 @@
   box-shadow: var(--dl-shadow-sm);
 }
 
+/* 入场动画（bai.css 的 .reveal-ready [data-reveal]）会整条覆盖 transition，
+   这里把悬停过渡合并回来；入场延迟只挂在 opacity/transform 上，
+   否则第三张卡片悬停也要等 180ms 才有反应。 */
+.reveal-ready .dl-step[data-reveal] {
+  transition:
+    opacity 0.6s ease var(--reveal-delay, 0ms),
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms),
+    border-color 0.3s var(--dl-ease),
+    box-shadow 0.3s var(--dl-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-ready .dl-step[data-reveal] {
+    transition: none;
+  }
+}
+
 .dl-step__num {
   font-family: var(--dl-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
   font-size: 11px;
