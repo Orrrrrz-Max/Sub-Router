@@ -25,7 +25,7 @@
 2. 读第 0 节占用行 —— 必须是「空闲」，否则有人在改。
 3. 改任何文件**前**重新 `Read` 一遍，不许拿上下文里的旧内容整文件重写（踩过：静默覆盖另一会话的成果）。
 
-**当前线上**：入口 `assets/index-DqAnGXZO.js`（`/download` 已上线）。`wetoken.lol` 200。
+**当前线上**：入口 `assets/index-DEr1JYBk.js` + `assets/index-CFycSaIe.css`（2026-12-11 01:2x 部署，含多语言分包与滚动显现）。`wetoken.lol` 200，`/api/dist/*` 代理正常。
 **基线**：工作区干净、`web` 分支最新、`npm run i18n:audit` 611 keys / 14 locales 通过。
 
 **三条绝对禁区**（违反会毁东西）：
