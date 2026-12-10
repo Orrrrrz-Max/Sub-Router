@@ -34,8 +34,27 @@ export default function Download() {
 
   const handleDownload = () => {
     setStarted(true);
-    // 站内路径在文件就位后直接生效；mirrorUrl 给以后接 OSS/Release 留口子
+
+    /*
+     * 两种情况要走不同的打开方式，否则体验会坏：
+     *
+     * 1. 外链（GitHub Release）
+     *    `a.download` 对跨域 URL 是无效的 —— 浏览器只对同源链接尊重这个属性。
+     *    硬用 <a download> 的结果是：当前页被导航走，用户看到 GitHub 的下载页，
+     *    误以为"点错了/没反应"，还丢失了站内浏览状态。
+     *    所以改成新标签页打开，原页面原地不动，下载在后台开始。
+     *
+     * 2. 站内路径（未来若放回 public/downloads）
+     *    同源，download 属性有效，直接触发下载、不跳页，体验最好。
+     */
     const href = AGENT_BUILD.mirrorUrl || downloadHref;
+    const isExternal = /^https?:\/\//i.test(href);
+
+    if (isExternal) {
+      window.open(href, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
     const a = document.createElement('a');
     a.href = href;
     a.download = AGENT_BUILD.file;
