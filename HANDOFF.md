@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-10 23:2x
+最后更新：2026-12-11 00:2x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -743,6 +743,18 @@
 当前 gzip 428 KB 在可接受范围，且**首页不触发**（i18n 是入口依赖，所以其实会触发）。真要动，单独立项，别夹在体检轮里。
 
 
+
+### 3.51 对话控制台入场动效（2026-12-11 00:1x）
+
+只改了 `src/styles/chat.css`（+46 行），没有动 JS。
+- **新消息**：`.chat-msg` 淡入并上移 6px（0.24s，`cubic-bezier(0.2,0.7,0.2,1)`）；用户消息改用 `chat-msg-in-user`，从右下方 `translate(8px,4px)` 轻微滑入。
+- **面板切换**：`.chat-panel__head` 先淡入（0.22s），`.chat-panel__body` 晚 40ms（0.26s），两者都上移 8px。`ConsolePanel` 每次切换视图都会重新挂载，所以动画自动重放，不用写 key。
+- **减少动效**：以上三个选择器都并入已有的 `prefers-reduced-motion: reduce` 分支，开了这个系统设置就是 `animation: none`。
+- **只动 transform/opacity**，流式输出时不会触发重排。
+
+**已排查的风险**：带 transform 的祖先元素会成为 `position: fixed` 子元素的定位参照。全文件只有两处 fixed：`.chat-viewer` 通过 `createPortal` 渲染到 body，不受影响；三个 `.chat-pop` 弹层（菜单、生图参数、模型面板，`Chat.jsx` 第 1404/1516/1640 行）都在 `.chat-box__row` 里，不在 `.chat-msg` 或 `.chat-panel__body` 里面。**以后如果要把弹层放进消息或面板内容区，必须走 portal**，否则入场动画那 0.26s 内弹层位置会偏。
+
+**验证**：`npm run build` 通过（12.47s）。体积警告是之前就有的。
 
 ## 4. 必须遵守的坑（都踩过）
 

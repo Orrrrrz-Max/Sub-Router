@@ -1081,11 +1081,57 @@
   }
 }
 
+/* ── Entrance motion ──────────────────────────────────────────
+   Short and transform/opacity only, so it never janks the stream. A panel
+   remounts on every view switch, which replays its entrance for free. */
+.chat-msg {
+  animation: chat-msg-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.chat-msg.is-user {
+  animation-name: chat-msg-in-user;
+}
+
+@keyframes chat-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes chat-msg-in-user {
+  from {
+    opacity: 0;
+    transform: translate(8px, 4px);
+  }
+}
+
+.chat-panel__head {
+  animation: chat-panel-in 0.22s ease-out both;
+}
+
+.chat-panel__body {
+  animation: chat-panel-in 0.26s ease-out 0.04s both;
+}
+
+@keyframes chat-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chat-rail,
   .chat-send,
   .chat-box {
     transition: none;
+  }
+
+  .chat-msg,
+  .chat-panel__head,
+  .chat-panel__body {
+    animation: none;
   }
 }
 
