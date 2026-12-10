@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ArrowUpRight, Menu, X } from 'lucide-react';
+import { ChevronDown, ArrowUpRight, Menu, X, MonitorDown } from 'lucide-react';
 import LanguageSwitch from '../../components/LanguageSwitch';
 import BrandMark from './BrandMark';
 import { isSiteNavActive } from '../../utils/navigation';
@@ -164,6 +164,20 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
         </nav>
 
         <div className="bai-header__actions">
+          {/* 客户端下载入口。
+              bai 主题有自己独立的 Header，不走 shared/BrandLayout 那段通用顶栏，
+              所以入口必须在这里单独加一份 —— 否则线上用的是 bai 主题时看不到。
+              规格对齐 .bai-lang：34px 高、圆角胶囊、透明底，hover 才浮出浅灰底。
+              文字在 1024px 以下隐藏，只留图标，避免和 CTA 抢位置。 */}
+          <Link
+            to="/download"
+            className={`bai-nav__item bai-dl ${location.pathname === '/download' ? 'is-current' : ''}`}
+            title={t('nav.download')}
+            aria-label={t('nav.download')}
+          >
+            <MonitorDown className="h-[15px] w-[15px] shrink-0" />
+            <span className="bai-dl__label">{t('nav.download')}</span>
+          </Link>
           <LanguageSwitch className="bai-lang" />
           <Link to={ctaHref} className="bai-pill">
             {ctaLabel}
@@ -210,6 +224,15 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
             {item.label}
           </Link>
         ))}
+        {/* 下载项单列：它不在 navItems 里（后端下发的导航没有这一项），
+            但抽屉是窄屏唯一的完整导航面，必须给个入口。 */}
+        <Link
+          to="/download"
+          className={`bai-sheet__link ${location.pathname === '/download' ? 'is-current' : ''}`}
+          tabIndex={sheetOpen ? 0 : -1}
+        >
+          {t('nav.download')}
+        </Link>
       </nav>
       {!user && (
         <div className="bai-sheet__auth">

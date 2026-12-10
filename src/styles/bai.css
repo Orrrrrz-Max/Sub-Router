@@ -506,6 +506,44 @@
   background: rgba(17, 19, 24, 0.05);
 }
 
+/* 顶栏的下载入口。
+   规格逐项对齐 .bai-lang（34px 高 / 13px 字 / 透明底 / 圆角胶囊），
+   这样它和语言切换、CTA 排在同一视觉轴上，不会显得突兀。
+   颜色也用同一个 #111318，靠 opacity 分层：平时 0.62，hover 到 1。 */
+.bai-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding-inline: 9px;
+  border-radius: 999px;
+  color: #111318;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  opacity: 0.62;
+  transition: opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.bai-dl:hover,
+.bai-dl.is-current {
+  opacity: 1;
+  background: rgba(17, 19, 24, 0.05);
+}
+
+/* 1024px 以下只留图标：四个字加图标会和 CTA 抢宽度，而图标本身已经够表意。
+   这是 .bai-header__actions 里唯一允许收窄的项，语言切换和 CTA 都不收。 */
+@media (max-width: 1023px) {
+  .bai-dl {
+    padding-inline: 7px;
+  }
+
+  .bai-dl__label {
+    display: none;
+  }
+}
+
 .bai-pill {
   display: inline-flex;
   align-items: center;
