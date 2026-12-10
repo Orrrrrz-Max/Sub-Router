@@ -1,6 +1,6 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-11 01:2x
+最后更新：2026-12-11 03:1x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
@@ -25,7 +25,7 @@
 2. 读第 0 节占用行 —— 必须是「空闲」，否则有人在改。
 3. 改任何文件**前**重新 `Read` 一遍，不许拿上下文里的旧内容整文件重写（踩过：静默覆盖另一会话的成果）。
 
-**当前线上**：入口 `assets/index-DEr1JYBk.js` + `assets/index-CFycSaIe.css`（2026-12-11 01:2x 部署，含多语言分包与滚动显现）。`wetoken.lol` 200，`/api/dist/*` 代理正常。
+**当前线上**：入口 `assets/index-BUZj5BXJ.js` + CSS `assets/index-v7OuNe2F.css`（2026-12-11 03:1x 部署，含账户入口回归、默认模型对齐、弹窗遮罩修复、用量面板复用调用日志）。`wetoken.lol` 200，`/api/dist/*` 代理正常。
 **基线**：工作区干净、`web` 分支最新、`npm run i18n:audit` 611 keys / 14 locales 通过。
 
 **三条绝对禁区**（违反会毁东西）：
@@ -986,3 +986,73 @@ ar / de / es / id / ko / pt-BR 的 `locales/*.json` 里有约 796 条值等于�
 全部 13 个主题（已截图验证 market/claude/dark/minimal 四套）。桌面显图标+文字，
 `lg` 以下只留图标；移动端菜单另有一项。下载页排除 `NodeStatusRail` —— 那个浮标会飘在
 首屏右侧压住标题。
+
+### 3.53 账户入口回归 + 默认模型对齐 + 弹窗遮罩修复 + 用量面板复用（2026-12-11 02:3x–03:1x）
+
+提交 `f3b827e`（10 files, +442/−671），线上入口 `index-BUZj5BXJ.js`。
+
+**A. 默认模型与选择器不一致（已修）**
+- 现象：模型选择器第一行是 `gpt-6.2-sol`（新→旧排序），但新会话默认落在 `gpt-5.6-sol`。
+- 根因：`Chat.jsx` 用后端原始顺序 `pool[0]`；选择器用 `groupByVendor()` 排序，两套顺序。
+- 修法：新增 `firstModelInPickerOrder(pool)`，取 `groupByVendor(pool)[0].models[0]`，
+  即「用户看到的第一行」。不硬编码模型名，模型上下线自动跟随。
+- 两处回落都改：初次加载 + `imageMode` 切换。
+
+**B. 弹窗遮罩只盖住右半边（已修，本轮最隐蔽的坑）**
+- 现象：`/dashboard?view=keys` 点分组卡片弹出的「创建 API 密钥」，
+  遮罩从 x=268 开始，左侧 268px 侧边栏完全不暗。
+- 根因链：`chat-panel__head/body` 入场动画用 `animation-fill-mode: both`
+  → 动画结束后**末帧持续生效** → 末帧若是 `transform`，即使写成
+  `transform: none`，Chrome 仍报 `matrix(1,0,0,1,0,0)` →
+  **任何 transform（含单位矩阵）都会让该元素成为 `position: fixed` 后代的包含块**
+  → 弹窗挂在 `.chat-panel__body` 内，`inset-0` 于是以面板为参照，不再以视口。
+- 修法：所有入场动画改 `backwards`（动画结束即归还自身样式）；
+  末帧仍显式写出，避免隐式末帧再次引入矩阵。
+- **踩坑提醒**：`transform: none` 写在末帧里**不能**解决问题，因为 `both`
+  会把这个 none 也当动画值固化；必须改 fill-mode。
+- 影响文件：`chat.css`（chat-msg / chat-panel）、`bai.css`、`index.css` 共 6 处。
+- 顺带统一弹窗色调：中性黑遮罩 → 主题墨色 `rgba(17,19,24,.42)`
+  （压缩后是 `#1113186b`，`.42*255=107=0x6b`，测试别死认 rgba 字面量）；
+  卡片补发丝边与浅投影；分段控件加 `data-segment` 标记统一成胶囊。
+
+**C. 账户界面没有入口（已修）**
+- 现象：「完全没有账户界面」。事实是 `/account` 页面一直在，
+  但 **`BaiHeader` 只渲染「控制台」CTA**，没有任何入口能到达它。
+- 修法：`BaiHeader` 补 `UserMenu`（复用 `getUserMenuNavItems`：
+  密钥/日志/充值/账户 + 退出），样式对齐 `.bai-lang` 的 34px 胶囊；
+  对话页右上角补 `.chat-account`（32px 头像圆片）。
+- **签名注意**：`BaiHeader` 原先没有 `onLogout` 参数，`BrandLayout` 却传了，
+  加 UserMenu 时若直接引用会 `ReferenceError: onLogout is not defined`。
+
+**D. 用量面板改造（复用而非重写）**
+- 原则：**不写第二张表**。`pages/Logs.jsx` 加 `bare` 参数，只去掉页面 h1
+  与 调用日志/任务记录 页签；`UsagePanel` 直接 `<Logs bare />`。
+- 为什么：旧面板只有 7 列、**完全不能筛选**、独立分页、依赖 IndexedDB 回填；
+  `/logs` 有 11 列 + 日期范围/模型/令牌/请求 ID/上游请求 ID + 导出。
+  两套实现已经漂移，再各写一份必然继续漂移。
+- 顶部保留余额 / 本月消费两卡；本月消费改为**单次** `[月初, 月末)` stat 查询
+  （旧实现为画曲线打 12 次）。
+- `src/lib/usageStore.js` 现已**无引用**，保留并在文件头写明原因
+  （relay 滚动窗口行为仍成立，将来要离线历史可直接复用）；bundler 会 tree-shake，
+  主入口体积未变（485.35 kB）即证明。
+- 表格细节：`text-cyan-500`（全表唯一冷色）→ 中性灰；
+  面板内 `datetime-local` 原生比 text input 高 2px → 统一 `.chat-usage form`
+  控件 42px；日志块间距统一 14px，末块表格不留下边距
+  （注意 bare 模式没有 `max-w-6xl` 类名，选择器要用结构定位）。
+
+**验证（生产产物，非源码）**
+- `.pptr/verify-fixes.mjs` 21 项：默认模型、遮罩 2 视口 × 4 断言、账户 3 处入口。
+- `.pptr/verify-usage.mjs` 22 项：筛选 4 输入 + 类型下拉 + 3 快捷区间 + 查询/清除/导出、
+  统计条、11 列表格、展开行、`/logs` 自身、移动端 390px。
+- `.pptr/verify-motion.mjs` 8 组：2 页面 × 2 视口 × reduced-motion，ALL OK。
+- `.pptr/verify-i18n.mjs`：14 语言分包按需加载、无 key 泄漏、ar 为 rtl。
+- `.pptr/verify-live2.mjs` 13 项：线上实测（含「部署产物里真的含本次改动」的字节级断言）。
+
+**环境坑（重复踩过，务必先看）**
+- `npx vite build` 清 `dist/` 会被 safe-delete abort，且会误删被跟踪的
+  `dist/assets/*`。**一律用 `node scripts/deploy.mjs --build-only`**；
+  万一 `git status` 出现 dist 删除，`git checkout HEAD -- dist/assets/` 恢复。
+- 本机 `HTTP_PROXY/HTTPS_PROXY` 会让 `curl` 传大文件卡死，取线上资产必须
+  `--noproxy '*'`，否则会误判为站点故障。
+- 同一会话里 `git push` 可能因代理连不上 GitHub 失败；**部署走 wrangler 直传，
+  与 Git 无关**，推送失败不影响上线，稍后补推即可。
