@@ -861,3 +861,42 @@ ar / de / es / id / ko / pt-BR 的 `locales/*.json` 里有约 796 条值等于�
 97. **设置文案的“去公司名”边界（用户明确要求）**：可见文案里的 ChatGPT 全部换 wetoken（常规权限说明、导入/电脑操控副标题、外观主题名）；`Local` 改「本机」；`Default app` 改「默认应用」；电脑操控的应用列表只保留产品名（Chrome/Edge/Excel/Word），不写 Google/Microsoft；帮助链接从 openai.com 改成 wetoken.lol/docs。**模型名不要改**——用户明确说「模型不要换」，`prettyModel()` 只负责去掉 codex 品牌词，`claude-sonnet-5-thinking`、`gemini-3.6-flash` 这些 id 原样显示。改完用 `document.body.innerText` 扫 chatgpt/openai/google/microsoft/anthropic，全 0 命中。
 
 95+1) 设置项与功能的实测对账，见 docs/settings-audit.md（含假接口复现脚本、工具名 exec_command 的坑、以及哪些开关只是 UI 状态）。
+
+---
+
+## 下载落地页 /download（2026-12-10）
+
+**做了什么**：首页顶栏右上角加「下载客户端」入口，指向新建的 `/download` 落地页。
+视觉参照 trans86.com/studio（他们内嵌 Claude Code，我们内嵌 Codex）。
+
+**为什么用 DOM 搭预览而不是截图**：截图会随客户端改版过时、高分屏会糊、单张 300KB+。
+`src/components/download/EmbeddedPreview.jsx` 用 30 行 DOM 画出项目树 + 对话 + diff +
+输入框，零成本且永远清晰。要改文案只需动 i18n，不用重新出图。
+
+**粒子怎么做的**：`streaks.js` 用 mulberry32 + 固定种子生成 96 个 `1.5px × 6~13px` 的短划，
+旋转 -60°，色相固定在橙(18°)/品红(334°)/蓝(232°)三族，`animation-delay` 取负值错开呼吸相位。
+**种子必须固定**：用 `Math.random()` 会让每次重渲染背景重排，视觉上像"闪烁"。
+
+**四个排版坑（都实测过，别再踩）**：
+1. **标题宽度不能用 `ch`**：`ch` 按 "0" 的字宽算，CJK 实际字宽接近 1em，`24ch` 会让日文标题
+   溢出到容器外。改 `min(100%, 960px)`。
+2. **德文 `AI-Arbeitsplatz` 不许断行**：默认 `overflow-wrap: break-word` 会把它拆成
+   `AI-` / `Arbeitsplatz`。设 `overflow-wrap: normal; word-break: normal; hyphens: none`，
+   再给德文单独收窄 `max-width: 900px`（否则 `an Bord` 的 Bord 又成孤字）。
+3. **中文「工作台」会被拆成「工/作台」**：CSS 没有中文分词能力，`line-break: strict` 只管标点。
+   解法是把 `titleTail` 设 `white-space: nowrap`，让它只能在前一个边界（"Codex" 之后）换行。
+4. **`text-wrap: balance` 在长标题上会制造孤字**，改 `pretty`。
+
+**翻译**：14 种语言 × 31 个键全部补齐。`titleLead` 里**不要写 Codex** —— 标题模板中间
+已经硬编码了 `<span class="dl-title__mono">Codex</span>`，文案再写一次会变成
+「…with Codex Codex built in」。西文与中文的间距靠 `.dl-title__mono` 的 `margin: 0 0.14em`
+给，不靠空格字符（JSX 会折叠首尾空白，跨语言不可控）。
+
+**下载地址**：全部收敛在 `src/constants/agentBuild.js`。把包放进 `public/downloads/` 并按
+`AGENT_BUILD.file` 命名即生效；将来接对象存储填 `mirrorUrl` 即可。安装包未就位时按钮
+会显示明确提示，不静默失败。
+
+**顶栏入口**：`BrandLayout.jsx` 里放在语言切换左侧、登录右侧，用 `current` 色系自动适配
+全部 13 个主题（已截图验证 market/claude/dark/minimal 四套）。桌面显图标+文字，
+`lg` 以下只留图标；移动端菜单另有一项。下载页排除 `NodeStatusRail` —— 那个浮标会飘在
+首屏右侧压住标题。
