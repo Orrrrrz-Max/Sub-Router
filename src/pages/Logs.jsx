@@ -102,7 +102,11 @@ function getLogTypeLabel(type, t) {
   return labels[type] || t("logs.typeUnknown");
 }
 
-export default function Logs() {
+/* `bare` drops the page chrome (h1 + subnav) so the console can mount this
+   same ledger inside Chat's usage panel. One implementation, two surfaces:
+   /logs keeps the full page, ?view=usage shows the very same filters,
+   stats and table without a second copy drifting out of sync. */
+export default function Logs({ bare = false }) {
   const { t } = useTranslation();
   const { symbol, rate, code, usdRate } = useCurrency();
   const [logs, setLogs] = useState([]);
@@ -388,15 +392,19 @@ export default function Logs() {
   );
 
   return (
-    <div className="max-w-6xl mx-auto px-6 py-10">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-heading font-bold text-page mb-1">
-          {t("logs.title")}
-        </h1>
-        <p className="text-sm text-page-secondary">{t("logs.subtitle")}</p>
-      </div>
-      <LogSubnav active="logs" />
+    <div className={bare ? "" : "max-w-6xl mx-auto px-6 py-10"}>
+      {!bare && (
+        <>
+          {/* Header */}
+          <div className="mb-8">
+            <h1 className="text-2xl font-heading font-bold text-page mb-1">
+              {t("logs.title")}
+            </h1>
+            <p className="text-sm text-page-secondary">{t("logs.subtitle")}</p>
+          </div>
+          <LogSubnav active="logs" />
+        </>
+      )}
 
       {/* Filters */}
       <form
@@ -655,7 +663,7 @@ export default function Logs() {
                             {log.prompt_tokens?.toLocaleString() || "0"}
                             {Number(getLogOther(log.other)?.cache_tokens || 0) >
                               0 && (
-                              <span className="block text-[10px] text-cyan-500">
+                              <span className="logs-cache-hit block text-[10px]">
                                 {t("缓存↓")}{" "}
                                 {formatTokens(
                                   getLogOther(log.other).cache_tokens,

@@ -2656,7 +2656,7 @@ select:focus-visible {
   align-items: flex-start;
   margin-top: 24px;
   max-width: 640px;
-  animation: bai-slide-in 0.45s ease both;
+  animation: bai-slide-in 0.45s ease backwards;
 }
 
 .bai-slide__art {

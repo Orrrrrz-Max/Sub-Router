@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BellRing, FileText, Lock, Mail, Save, Send, UserCircle } from 'lucide-react';
+import { BellRing, FileText, Lock, Mail, Save, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useSite } from '../context/SiteContext';
@@ -257,7 +257,7 @@ export default function Account() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-10">
+    <div className="acc-page mx-auto max-w-5xl px-6 py-10">
       <div className="mb-8">
         <h1 className="text-2xl font-heading font-bold text-page mb-1">{t('account.title')}</h1>
         <p className="text-sm text-page-secondary">{t('account.subtitle')}</p>
@@ -266,8 +266,14 @@ export default function Account() {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-6">
         <section className="glass rounded-2xl p-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-page-surface text-page-link">
-              <UserCircle className="h-6 w-6" />
+            {/* The disc carries the user's initial, the same mark the header
+                menu and the console top-right use, so "this is you" reads
+                the same way across all three surfaces. */}
+            <div className="acc-avatar">
+              {String(user?.display_name || user?.username || user?.email || 'U')
+                .trim()
+                .slice(0, 1)
+                .toUpperCase() || 'U'}
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-lg font-semibold text-page">{user?.display_name || user?.username || '-'}</h2>

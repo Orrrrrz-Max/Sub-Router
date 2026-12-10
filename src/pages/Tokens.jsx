@@ -54,7 +54,7 @@ const ROUTING_SORT_MODES = [
 const RoutingSortModeSelector = ({ value, onChange, t }) => {
   return (
     <div
-      className='grid grid-cols-2 gap-1 rounded-lg border border-page-divider bg-page-surface p-1'
+      className='tokens-seg grid grid-cols-2 gap-1 rounded-lg border border-page-divider bg-page-surface p-1'
       role='group'
       aria-label={t('tokens.routeSortMode')}
     >
@@ -65,6 +65,7 @@ const RoutingSortModeSelector = ({ value, onChange, t }) => {
             key={option.value}
             type='button'
             aria-pressed={isSelected}
+            data-segment={isSelected ? 'on' : 'off'}
             onClick={() => onChange(option.value)}
             className={`flex min-h-11 items-center justify-center rounded-md px-2 py-2 text-center text-xs font-medium leading-snug transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/40 ${
               isSelected

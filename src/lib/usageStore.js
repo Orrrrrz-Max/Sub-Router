@@ -1,6 +1,24 @@
 /**
  * Local ledger for consumption records.
  *
+ * ── CURRENT STATUS: NOT MOUNTED ─────────────────────────────
+ * As of the 2026-12-11 console rework the usage panel renders the real
+ * /logs page instead of its own table, so nothing imports this module any
+ * more. It is kept deliberately, not forgotten:
+ *
+ *   1. The relay behaviour it works around is still true. `/user/logs`
+ *      answers from a rolling window, so records older than the window stop
+ *      being returned even though nothing deleted them. /logs sends explicit
+ *      date ranges to stay inside that window (see the form's start/end
+ *      inputs), which is why the page does not need this cache.
+ *   2. If a future surface ever needs offline history again, this is the
+ *      working implementation of the IndexedDB + date-walk scheme, already
+ *      hardened against private-mode and quota failures.
+ *
+ * Adding it back means: import it, call putLogs() on every successful
+ * /user/logs read, and read from here before the wire. Until then it ships
+ * as dead code that the bundler drops.
+ *
  * The relay only answers `/user/logs` with a rolling window — the older
  * records stop being returned once the window slides past them, which is why
  * the detail table looked like "data keeps only one day". Nothing in the

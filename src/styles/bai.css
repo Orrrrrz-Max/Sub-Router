@@ -1055,7 +1055,7 @@
   align-items: flex-start;
   margin-top: 24px;
   max-width: 640px;
-  animation: bai-slide-in 0.45s ease both;
+  animation: bai-slide-in 0.45s ease backwards;
 }
 
 .bai-slide__art {
@@ -1359,11 +1359,11 @@
    transition and flash. The title only fades (no transform) so it does not
    fight the wordmark's own typing effect. */
 .bai-hero__title {
-  animation: bai-hero-fade 0.5s ease both;
+  animation: bai-hero-fade 0.5s ease backwards;
 }
 
 .bai-hero__foot {
-  animation: bai-hero-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s both;
+  animation: bai-hero-rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s backwards;
 }
 
 @keyframes bai-hero-fade {
@@ -1403,4 +1403,192 @@
     transform: none;
     transition: none;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Dialogs — scrim tuned to the b.ai paper palette
+   ═══════════════════════════════════════════════════════════
+   The generic overlay is a neutral black (rgba(0,0,0,.55)). Over this
+   theme's warm paper (#FFFDF7) a neutral black reads cold and slightly
+   green, so the sheet behind a dialog and the dialog's own paper surface
+   looked like two different designs. Re-tint the scrim toward the page's
+   own ink (#111318) instead of pure black: same darkness, but it belongs
+   to the same family as every other grey here. */
+.theme-bai .modal-overlay {
+  background-color: rgba(17, 19, 24, 0.42) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(0.94) !important;
+  backdrop-filter: blur(6px) saturate(0.94) !important;
+}
+
+/* A hairline plus a shallow shadow gives the card an edge over the paper
+   scrim; without it the dialog and the blurred page blur into one field. */
+.theme-bai .modal-overlay > .glass,
+.theme-bai .modal-overlay > .glass-sm {
+  border: 1px solid rgba(17, 19, 24, 0.08);
+  box-shadow:
+    0 1px 2px rgba(17, 19, 24, 0.04),
+    0 24px 64px -28px rgba(17, 19, 24, 0.34);
+}
+
+/* The "price order" control is a two-up segmented switch. Its selected half
+   was painted with a raw #0A0A0A pill that ignored the theme's radius
+   language and its warm ink, so it read as a foreign element dropped into
+   the form. Match the pill vocabulary used by .bai-pill. */
+.theme-bai .tokens-seg {
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.theme-bai .tokens-seg [data-segment] {
+  border-radius: 999px;
+}
+
+.theme-bai .tokens-seg [data-segment="on"] {
+  background: #111318;
+  color: #FFFDF7;
+  box-shadow: none;
+}
+
+/* ── Header account menu ─────────────────────────────────
+   Sits between the language switch and the CTA, sized to the same 34px
+   capsule so the action row keeps one baseline. The default UserMenu button
+   carries a border from the generic header; here everything is drawn with
+   the theme's ink-on-paper vocabulary instead, matching .bai-lang. */
+.bai-user__btn {
+  height: 34px;
+  padding: 0 8px 0 5px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #111318;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 0.2s ease;
+}
+
+.bai-user__btn:hover {
+  background: rgba(17, 19, 24, 0.05);
+}
+
+/* The avatar disc is the only filled shape in the row, so it reads as
+   "this is you" without adding another button-looking element. */
+.bai-user__btn > span:first-child {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #111318;
+  color: #FFFDF7;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.bai-user__menu {
+  min-width: 196px;
+  border: 1px solid rgba(17, 19, 24, 0.1);
+  border-radius: 14px;
+  background: #FFFDF7;
+  color: #111318;
+  box-shadow:
+    0 1px 2px rgba(17, 19, 24, 0.04),
+    0 18px 44px -20px rgba(17, 19, 24, 0.28);
+}
+
+.bai-user__item {
+  border-radius: 9px;
+  color: #3A3A3A;
+}
+
+.bai-user__item:hover {
+  background: rgba(17, 19, 24, 0.05);
+  color: #111318;
+}
+
+.bai-user__item--danger:hover {
+  background: rgba(185, 28, 28, 0.08);
+  color: #B91C1C;
+}
+
+/* Below 1024 the name would push the CTA out of the row; the disc alone
+   already says who is signed in. */
+@media (max-width: 1279px) {
+  .bai-user__btn > span:nth-child(2) {
+    display: none;
+  }
+}
+
+/* ── Account page ────────────────────────────────────────
+   The avatar disc mirrors the header menu and the console top-right button:
+   ink fill, paper initial, fully round. Everything else on this page already
+   speaks the .glass + .btn-* vocabulary the theme restyles globally. */
+.theme-bai .acc-avatar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 999px;
+  background: #111318;
+  color: #FFFDF7;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* A little more air between stacked sections: the generic `mt-6` crowds the
+   two-factor block, which opens its own dialog. */
+.theme-bai .acc-page > section + section,
+.theme-bai .acc-page > section + div {
+  margin-top: 22px;
+}
+
+/* ── Log ledger, shared by /logs and the console usage panel ──
+   The ledger is mounted in two very different widths: a 6xl marketing page
+   and a ~1080px console column beside a 268px rail. Two adjustments are
+   needed for the console copy, and one for the palette.
+
+   1. `text-cyan-500` on the cache-hit sub-line was the only blue in an
+      otherwise ink-and-paper table; it also sat next to a warm `page-warning`
+      line, so one cell carried two unrelated accent colours. Both sub-lines
+      now use the theme's own muted/warning tints.
+   2. Inside the console the ledger's `mb-6` on the stat strip plus the
+      panel's own 20px gap double-stacked, leaving an obvious band of dead
+      space between the cards and the filters. */
+.theme-bai .logs-cache-hit {
+  color: #6B7280;
+}
+
+.theme-bai .chat-usage .max-w-6xl {
+  max-width: none;
+  padding: 0;
+}
+
+/* The panel already provides the vertical rhythm; the ledger's own top
+   margin would push the filter card away from the wallet cards. */
+.theme-bai .chat-usage > div > form {
+  margin-bottom: 14px;
+}
+
+/* `datetime-local` gets an extra pixel pair of intrinsic padding from the
+   browser's own date field, so those two controls stood 2px taller than the
+   text inputs and the select beside them in the same grid row. Pin every
+   control in the ledger's filter form to one height. */
+.theme-bai .chat-usage form input,
+.theme-bai .chat-usage form select {
+  height: 42px;
+  padding-block: 0;
+}
+
+/* The stat strip carries `mb-6` from the shared page; inside the panel the
+   ledger is one continuous block, so that margin read as a hole between the
+   stats and the table. The bare container has no max-width class of its own,
+   so target the strip structurally: the second glass block after the form. */
+/* Also exclude the table shell: it is the last block and a trailing margin
+   there would only inflate the panel's bottom padding. */
+.theme-bai .chat-usage .glass + .glass {
+  margin-bottom: 14px;
+}
+
+.theme-bai .chat-usage .glass + .glass:has(table) {
+  margin-bottom: 0;
 }

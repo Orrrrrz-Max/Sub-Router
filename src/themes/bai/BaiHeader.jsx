@@ -1,10 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ArrowUpRight, Menu, X, MonitorDown } from 'lucide-react';
 import LanguageSwitch from '../../components/LanguageSwitch';
+import UserMenu from '../../components/UserMenu';
 import BrandMark from './BrandMark';
-import { isSiteNavActive } from '../../utils/navigation';
+import {
+  getSiteNavItems,
+  getUserMenuNavItems,
+  isSiteNavActive,
+} from '../../utils/navigation';
 
 /* Groups are built from routes that actually exist, so no menu item dead-ends. */
 const GROUP_ROUTES = [
@@ -12,7 +17,7 @@ const GROUP_ROUTES = [
   { key: 'developers', routes: ['/docs', '/dashboard', '/marketplace'] },
 ];
 
-export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user }) {
+export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user, onLogout }) {
   const { t } = useTranslation();
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -87,6 +92,16 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
 
   const ctaHref = user ? '/dashboard' : '/register';
   const ctaLabel = user ? t('nav.dashboard') : t('nav.signUp');
+
+  /* Signed in, the header used to show only "控制台": /account existed but had
+     no door of its own, so the whole profile surface was unreachable from the
+     marketing pages. The avatar menu restores that door and carries the same
+     destinations the generic header lists (keys, logs, top-up, account). */
+  const accountItems = useMemo(() => {
+    if (!user) return [];
+    const all = getSiteNavItems({ t, site });
+    return getUserMenuNavItems(all, user);
+  }, [user, t, site]);
 
   return (
     <>
@@ -179,6 +194,19 @@ export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user
             <span className="bai-dl__label">{t('nav.download')}</span>
           </Link>
           <LanguageSwitch className="bai-lang" />
+          {user ? (
+            <UserMenu
+              user={user}
+              items={accountItems}
+              onLogout={onLogout}
+              logoutLabel={t('nav.logout')}
+              className="bai-user"
+              buttonClassName="bai-user__btn"
+              menuClassName="bai-user__menu"
+              itemClassName="bai-user__item"
+              logoutClassName="bai-user__item bai-user__item--danger"
+            />
+          ) : null}
           <Link to={ctaHref} className="bai-pill">
             {ctaLabel}
             <ArrowUpRight className="h-3.5 w-3.5" />

@@ -170,6 +170,21 @@ const MAX_SESSIONS = 60;
 const RETENTION_DAYS = 7;
 const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
+/* Which model a fresh session lands on.
+   The relay's own order is whatever its aggregate happened to return, so
+   `pool[0]` used to be an arbitrary older generation while the picker showed
+   the newest one first — the composer said one thing and the list another.
+   Read the first entry of the same vendor-grouped, tier-sorted list the
+   picker renders, so the default is literally the first row a user sees
+   (currently `gpt-6.2-sol`). Falls back to the raw first entry if grouping
+   somehow yields nothing. */
+const firstModelInPickerOrder = (pool) => {
+  if (!pool?.length) return '';
+  const groups = groupByVendor(pool, '');
+  const head = groups[0]?.models?.[0]?.model_name;
+  return head || pool[0]?.model_name || '';
+};
+
 /* A picture in a message is `{ id, url }` while the tab is open: `id` points
    at the blob in IndexedDB, `url` is the live object URL used by <img>.
    Older threads (and relays that hand back an http link instead of base64)
@@ -491,7 +506,7 @@ export default function Chat() {
         const pool = list.filter((m) => m.category === 'chat');
         setModel((prev) => {
           if (prev && pool.some((m) => m.model_name === prev)) return prev;
-          return pool[0]?.model_name || '';
+          return firstModelInPickerOrder(pool);
         });
       })
       .catch(() => {});
@@ -508,7 +523,9 @@ export default function Chat() {
     );
     if (!pool.length) return;
     setModel((prev) =>
-      pool.some((m) => m.model_name === prev) ? prev : pool[0].model_name,
+      pool.some((m) => m.model_name === prev)
+        ? prev
+        : firstModelInPickerOrder(pool),
     );
   }, [imageMode, models]);
 
@@ -1940,6 +1957,26 @@ export default function Chat() {
             >
               <MessageSquarePlus className="h-4 w-4" />
             </button>
+            {/* The console hides the site header, so this row is the only
+                place a signed-in user can reach /account from. It opens the
+                same menu the marketing header does, in console colours. */}
+            {user ? (
+              <Link
+                to="/account"
+                className="chat-account"
+                aria-label={t('nav.account')}
+                title={t('nav.account')}
+              >
+                <span className="chat-account__disc">
+                  {String(
+                    user.display_name || user.username || user.email || 'U',
+                  )
+                    .trim()
+                    .slice(0, 1)
+                    .toUpperCase() || 'U'}
+                </span>
+              </Link>
+            ) : null}
           </div>
         </div>
 
@@ -1983,10 +2020,9 @@ export default function Chat() {
           >
             {view === 'usage' && (
               <ConsolePanel
-                centered
                 title={t('chat.usageTitle', { defaultValue: '用量信息' })}
                 note={t('chat.usageNote', {
-                  defaultValue: '余额、每月消耗与每一笔计费明细',
+                  defaultValue: '余额、每月消耗与每一笔调用记录',
                 })}
               >
                 <UsagePanel onTopup={() => openView('topup')} />

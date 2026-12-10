@@ -1083,9 +1083,17 @@
 
 /* ── Entrance motion ──────────────────────────────────────────
    Short and transform/opacity only, so it never janks the stream. A panel
-   remounts on every view switch, which replays its entrance for free. */
+   remounts on every view switch, which replays its entrance for free.
+
+   `backwards`, not `both`: a forwards fill would keep re-applying the last
+   keyframe after the animation ends. Chrome reports even a `transform: none`
+   end frame as `matrix(1, 0, 0, 1, 0, 0)`, and any transform — identity
+   included — turns the element into a containing block for `position: fixed`
+   children. The key dialog mounts inside .chat-panel__body, so with `both`
+   its scrim anchored to the panel and stopped at the rail's right edge,
+   leaving the 268px sidebar undimmed. */
 .chat-msg {
-  animation: chat-msg-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: chat-msg-in 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
 .chat-msg.is-user {
@@ -1097,6 +1105,12 @@
     opacity: 0;
     transform: translateY(6px);
   }
+  /* Same reason as chat-panel-in: spell out the resting frame so no identity
+     matrix is left behind to re-anchor fixed-position popovers. */
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @keyframes chat-msg-in-user {
@@ -1104,20 +1118,35 @@
     opacity: 0;
     transform: translate(8px, 4px);
   }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .chat-panel__head {
-  animation: chat-panel-in 0.22s ease-out both;
+  animation: chat-panel-in 0.22s ease-out backwards;
 }
 
 .chat-panel__body {
-  animation: chat-panel-in 0.26s ease-out 0.04s both;
+  animation: chat-panel-in 0.26s ease-out 0.04s backwards;
 }
 
 @keyframes chat-panel-in {
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+  /* The end frame must be stated explicitly. With `animation-fill-mode: both`
+     the final keyframe keeps applying forever, so an implicit end left a
+     `transform: matrix(1,0,0,1,0,0)` on the element — and any transform, even
+     an identity one, makes it a containing block for `position: fixed`
+     descendants. The key dialog rendered inside this body was therefore
+     anchored to the panel instead of the viewport: its scrim started at the
+     rail's right edge and left the 268px sidebar undimmed. */
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -2549,4 +2578,41 @@
   .chat-usage__table-wrap {
     overflow-x: auto;
   }
+}
+
+/* ── Account entry (console top-right) ───────────────────────
+   The console renders without the site header, so /account needs a door of
+   its own on this surface. Same 32px square as the neighbouring icon
+   buttons, but filled: a disc of the user's initial is recognisable at a
+   glance and marks it as identity rather than a tool. */
+.chat-account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  transition: background-color 0.15s ease;
+}
+
+.chat-account:hover {
+  background: var(--page-surface);
+}
+
+.chat-account__disc {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgb(var(--page-text));
+  color: var(--wt-chat-bg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.chat-account:focus-visible {
+  outline: 2px solid rgb(var(--page-text) / 0.35);
+  outline-offset: 2px;
 }
