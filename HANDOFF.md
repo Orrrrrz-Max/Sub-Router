@@ -1,14 +1,47 @@
 # HANDOFF — wetoken.lol 前端（Sub-Router）
 
-最后更新：2026-12-10 00:xx
+最后更新：2026-12-10 23:2x
 给下一个会话：**先读完本文件再动手，不要重放旧对话**。这里记录的是已验证的结论，不是猜测。
 本文件 = 这个项目的全部有效上下文。旧对话里除了本文件已记录的内容，没有别的东西值得带走。
 
 ---
 
-## 0. 串行编辑约定（本目录同一时间只允许一个会话动手）
+## ⚡ 30 秒速读（新会话先看这一节，再决定往下读哪块）
 
-原因：两个会话共享同一份 `src/`，各自只持有开工时读到的旧快照；一方整文件重写，就会把另一方刚改好的内容静默覆盖回去（已实际发生过一次）。
+**如果你只读一段，读这段。**
+
+**在哪干**：`E:/新建文件夹 (2)/2026-12-02-21-13-56/wetoken-site` —— 分支 `web`。
+这是官网前端。**不是** `Sub-Router/`（那是 `main` 分支的旧检出，落后 17 个提交，别在那儿改）。
+
+**一个仓库三个 worktree**（共用同一 `.git`，各占一个分支，别搞混）：
+| 目录 | 分支 | 是什么 |
+|---|---|---|
+| `wetoken-site/` | `web` | **官网前端 ← 99% 的活儿在这** |
+| `wetoken-agent/` | `agent` | 桌面客户端（Electron + Codex） |
+| `Sub-Router/` | `main` | 旧检出，只读参考，勿改 |
+
+**开门三件事**（顺序不能变）：
+1. `git status --porcelain` —— 非空说明上个会话没提交，先问用户，别直接干。
+2. 读第 0 节占用行 —— 必须是「空闲」，否则有人在改。
+3. 改任何文件**前**重新 `Read` 一遍，不许拿上下文里的旧内容整文件重写（踩过：静默覆盖另一会话的成果）。
+
+**当前线上**：入口 `assets/index-DqAnGXZO.js`（`/download` 已上线）。`wetoken.lol` 200。
+**基线**：工作区干净、`web` 分支最新、`npm run i18n:audit` 611 keys / 14 locales 通过。
+
+**三条绝对禁区**（违反会毁东西）：
+- 禁 `git checkout -- .` / `git reset --hard` / 批量删未提交文件 → 会抹掉另一会话的成果。
+- 禁手删 `dist/`（被 git 跟踪，且 safe-delete 会拦）；误删用 `git checkout -- dist`。
+- 禁把 API key、上游地址、后台凭据写进代码或本文件。
+
+**改完必须**：`npm run i18n:audit` → 构建 → 部署 → **核对线上入口 hash 与本地一致**（不是看源码，是看产物）。详见第 6 节。
+
+---
+
+## 0. 串行编辑约定（同一分支同一时间只允许一个会话动手）
+
+原因：同一个 worktree 里的 `src/` 只有一份，两个会话各自只持有开工时读到的旧快照；一方整文件重写，就会把另一方刚改好的内容静默覆盖回去（已实际发生过一次）。
+
+注意：`wetoken-site`(`web`) / `wetoken-agent`(`agent`) / `Sub-Router`(`main`) 是**同一仓库的三个 worktree**，目录互不重叠，不同分支上可以并行改；但**同一个目录内必须串行**。本节约定只管「同一个目录不要开两个会话」。
 
 **占用声明**（每个会话开工第一件事就是改写这一行，收工再清空）
 
@@ -39,14 +72,16 @@
 
 ## 1. 项目与运行
 
-- 目录：`E:/新建文件夹 (2)/2026-12-02-21-13-56/Sub-Router`
+- 目录：`E:/新建文件夹 (2)/2026-12-02-21-13-56/wetoken-site`（分支 `web`）。**不是** `Sub-Router/`。
+  > 本节原本写的是 `Sub-Router`，但那是 `main` 分支的旧检出，已落后 `web` 17 个提交（2026-12-10 实测）。照着旧路径开工会对着过期代码干活，已改正。
 - 栈：React 18 + Vite 5 + Tailwind + react-router 6，Cloudflare Pages（`functions/` 为 API 代理）
 - 主题：`bai`（b.ai 风格）。后端仍上报 `theme_template: market`，所以**必须**用构建变量强制：
   - `VITE_FORCE_THEME=bai`
   - `VITE_ALLOW_MAINLAND=1`
   两者已在 `scripts/deploy.mjs` 里固化，直接用 `npm run deploy` 即可。
 - 部署：`npm run deploy` = `vite build` → `sync-functions` → `wrangler pages deploy dist --project-name wetoken-my --branch main`
-- 最近一次部署：https://c33f409d.wetoken-my.pages.dev（2026-12-10 02:3x，全站体检轮：应用市场破图 + 14 语言补键 + 用量类型枚举）。线上入口 `assets/index-0UcFS0YU.js`（1,178.68 kB / gzip 428.74 kB）、`Chat-BsCutWGL.js`、`AppMarket-BnBRTcql.js`。已核对线上与本地构建入口 hash 一致、`Chat-*.js` 含 7 条 `logs.type*`、`AppMarket-*.js` 只含新图片路径（旧路径 0 残留）。线上真机复验：`/` `/pricing` `/apps` `/docs` 零报错、`/apps` 16 图 0 破图、390px 四个页面无横向溢出。上一版 https://86d2ebd6.wetoken-my.pages.dev（2026-12-07 18:0x，对话页支持上传文件分析；入口 `index-CbXCnmcp.js`、`Chat-DvGj-emw.js` 80,615B；懒加载 `pdf-*.js` 501KB + `pdf.worker.min-*.mjs` 1.27MB + `xlsx-*.js` 429KB + mammoth 共享块 308KB）。再上一版 https://e0b59a6a.wetoken-my.pages.dev（17:1x，套餐卡片照片背景）。
+- 最近一次部署：线上入口 `assets/index-DqAnGXZO.js`（2026-12-10 晚，含 `/download` 落地页；已用无头浏览器复验线上 `/download` 200、`h1 = 新一代内嵌Codex的 AI 工作台`、`.dl-title__mono` 存在、`dl-page/dl-streak` 类齐全、pageerror 0）。
+- 上一轮部署：https://c33f409d.wetoken-my.pages.dev（2026-12-10 02:3x，全站体检轮：应用市场破图 + 14 语言补键 + 用量类型枚举）。当时入口 `assets/index-0UcFS0YU.js`（1,178.68 kB / gzip 428.74 kB）、`Chat-BsCutWGL.js`、`AppMarket-BnBRTcql.js`。已核对线上与本地构建入口 hash 一致、`Chat-*.js` 含 7 条 `logs.type*`、`AppMarket-*.js` 只含新图片路径（旧路径 0 残留）。线上真机复验：`/` `/pricing` `/apps` `/docs` 零报错、`/apps` 16 图 0 破图、390px 四个页面无横向溢出。更早：https://86d2ebd6.wetoken-my.pages.dev（2026-12-07 18:0x，对话页支持上传文件分析）。再早：https://e0b59a6a.wetoken-my.pages.dev（17:1x，套餐卡片照片背景）。
 - 本次部署走了临时目录（`vite build` 清 `dist/functions` 被 safe-delete 拦截）：`npx vite build --outDir ../.deploy-stage --emptyOutDir` → `cp -rf functions ../.deploy-stage/` → `wrangler pages deploy ../.deploy-stage`。
 - 验证：`npm run i18n:audit`（当前 611 keys / 14 locales 通过）
 - 若 `vite build` 清空 `dist` 被 safe-delete 拦截：改用 `--outDir <临时目录> --emptyOutDir`，再手动复制 `functions/` 后 wrangler 部署。`dist/` 被 git 跟踪，**不要手删 dist**，误删用 `git checkout -- dist` 复原。
