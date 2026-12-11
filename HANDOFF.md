@@ -1056,3 +1056,69 @@ ar / de / es / id / ko / pt-BR 的 `locales/*.json` 里有约 796 条值等于�
   `--noproxy '*'`，否则会误判为站点故障。
 - 同一会话里 `git push` 可能因代理连不上 GitHub 失败；**部署走 wrangler 直传，
   与 Git 无关**，推送失败不影响上线，稍后补推即可。
+
+### 3.54 恢复「模型价格上限」：它从来不是完整模式专属（2026-12-11 16:xx–17:2x）
+
+提交 `7b690f7`（1 file, +65/−31），线上入口 `index-C9Ymh8OM.js`，线上入口字节与本地
+构建 `cmp` 一致（530093 字节）。
+
+**现象与误判（先纠正上一条的错误结论）**
+- 用户报「分组创建界面原站的模型白名单和价格上限被你去了」。
+- 线上真实配置：`/api/dist/site/info` → `full_mode=false`、`display_mode="simple"`。
+- **两个字段的门控并不相同**，此前把二者混为一谈是错的：
+  - 模型白名单 `model_limits`：门控是 `canLimitModels`（`Tokens.jsx`，
+    值取 `createType === 'normal'`），**不依赖 fullMode**，普通密钥线上一直可见；
+    它在官方渠道 Key 弹窗里不显示，这是既有行为，不是被删。
+  - 模型价格上限 `subrouter_model_price_limits`：原先整块放在
+    `TokenControlFields` 的 `fullMode` 条件里 → simple 模式下永远不渲染。
+- 结论：本仓库内**没有任何**删除这两个字段的改动；线上构建里
+  `tokens.modelLimits` / `tokens.modelPriceLimit` 文案都在（chunk 内各 1 次）。
+
+**为什么不能靠「改站点模式」解决**
+- `full_mode` / `display_mode` 是上游分销后台下发的配置。本仓库 `src/api.js`
+  对 `/api/dist/site/*` 只有 8 个 GET + 1 个无关 POST（分销商付款），**没有写接口**。
+- 更硬的约束：simple 模式下 `/api/dist/marketplace/providers` 直接回
+  `403 {"message":"当前站点未开启完整模式"}`。所以单靠前端把 `fullMode` 掰成 true，
+  商家列表也是空的，`模型商家过滤` / `普通商家范围` 会变成空控件。
+- 因此采纳「照原版模板渲染、不依赖开关」：把价格上限从 fullMode 组里摘出来。
+
+**改动（`src/pages/Tokens.jsx`）**
+- 价格上限移出 `fullMode` 块，改挂 `canLimitModels`（仅普通密钥），顺序：
+  `价格排序方式 → 模型白名单 → 模型价格上限 → IP 白名单`。
+- `模型商家过滤` **仍留在 fullMode 内**（依赖 provider 列表，simple 下 403）。
+- 提交同步移组：`subrouter_model_price_limits` 从 `fullMode && includeModelLimits`
+  移到 `includeModelLimits`，与白名单同源。
+- **防误清空（本轮最关键的防御）**：`buildTokenControlPayload` 新增 `loadedForm`。
+  编辑时仅当文本相对「加载时的值」变化才提交：
+  - 读回来有值、未改 → **不提交**（不会覆盖）；
+  - 主动清空 → 提交空串（清空生效）；
+  - relay 不返回该字段（弹窗空白）、未改 → **不提交**（不会用空串抹掉线上上限）；
+  - 空白里填入 → 提交新值。
+  创建路径不传快照，输入即提交。
+- 若日后 relay 确认 simple 模式也采信此字段，这个防御仍然正确，无需回退。
+
+**验证（部署产物，62 项全通过）**
+- `.pptr/verify-model-limits.mjs` 19 项：1440/390 创建与编辑可见、白名单在前、
+  控件是 textarea、无横向溢出、console 干净、提交体含上限、编辑回填原值。
+- `.pptr/verify-ceiling-save.mjs` 8 项：A 未改保存不提交 / B 主动清空提交空串 /
+  C relay 缺字段不覆盖 / D 空白填入可提交 / E 创建提交。
+- `.pptr/verify-ceiling-reach.mjs` 6 项：390px 滚动可达（top=456 bottom=542 h=86）、
+  白名单候选下拉命中真实模型。**注意**：白名单的 `<label>` 只含标题，
+  输入框与下拉在其**兄弟节点**，选择器要 `label.parentElement` 再 query。
+- `.pptr/verify-ceiling-scope.mjs` 8 项：官方渠道 Key、订阅共享 Key 均不出现该字段，
+  普通密钥对照组通过。
+- `.pptr/verify-fixes.mjs` 21 项：3.53 的四项无回归。
+- `.pptr/verify-live-limits.mjs` 6 项：**用线上真实 site/info 驱动**
+  （`full_mode=false display_mode=simple`），部署产物里白名单与价格上限均可见，
+  而 `模型商家过滤` / `普通商家范围` 仍隐藏。
+
+**环境坑（新增）**
+- 验证产物必须用 `VITE_FORCE_THEME=bai` 构建，否则 mock 的
+  `theme_template:"market"` 会让 bai 主题样式整体不加载，
+  `.pptr/verify-fixes.mjs` 会假失败 5 项（遮罩色、账户菜单三项）。
+- `npm run deploy` **不能**清空代理：wrangler 的 OAuth 刷新需要本机代理，
+  清空后会报「auth token has expired ... auth server could not be reached」，
+  而 `npx wrangler whoami` 却是正常的。构建要 `--noproxy '*'`，部署要保留代理。
+- puppeteer 直连 `https://wetoken.lol` 会 `ERR_CONNECTION_CLOSED`（本机需代理）。
+  线上核验的可靠做法：`npm run deploy` 后用 `cmp` 确认本地构建与线上入口字节一致，
+  再本地起静态服务 + mock 真实 `site/info`。
