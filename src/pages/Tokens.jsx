@@ -180,6 +180,7 @@ const buildTokenControlPayload = (
   includeModelLimits = true,
   fullMode = false,
   includeSharedSubscriptionRouting = false,
+  loadedForm = null,
 ) => {
   const expiredTime = parseDateTimeLocal(form.expired_time);
   if (expiredTime === null) {
@@ -206,11 +207,31 @@ const buildTokenControlPayload = (
 	     full-mode-only fields below are a separate, opt-in scope. */
 	  const routePriority = String(form.subrouter_route_preference || '').trim();
 	  if (routePriority) payload.subrouter_route_preference = routePriority;
+	  /* The per-model price ceiling travels with the whitelist, not with the
+	     provider scope. It is a token field the relay accepts on any ordinary
+	     key; the form renders it beside the whitelist in every display mode,
+	     so it has to be submitted here or the input would be a dead control.
+
+	     Sending it unconditionally has one hazard. `tokenToEditForm` seeds the
+	     field from `token.subrouter_model_price_limits`, so if a relay ever
+	     omits that field on read (a real possibility on a site that does not
+	     advertise full mode), the edit dialog opens blank and a blind save
+	     would overwrite a live ceiling with "". So on EDIT only send when the
+	     text actually differs from what was loaded — i.e. when the user typed
+	     something. On CREATE there is nothing to clobber and the field is sent
+	     as-is. Callers that pass no `loadedForm` (create) keep the direct
+	     behaviour. */
+	  if (loadedForm) {
+	    const next = String(form.subrouter_model_price_limits || '').trim();
+	    const prev = String(loadedForm.subrouter_model_price_limits || '').trim();
+	    if (next !== prev) payload.subrouter_model_price_limits = next;
+	  } else {
+	    payload.subrouter_model_price_limits = String(form.subrouter_model_price_limits || '').trim();
+	  }
 	}
 	if (fullMode && includeModelLimits) {
 	  payload.subrouter_providers = parseModelLimits(form.subrouter_providers).join(',');
 	  payload.subrouter_model_providers = String(form.subrouter_model_providers || '').trim();
-	  payload.subrouter_model_price_limits = String(form.subrouter_model_price_limits || '').trim();
 	  payload.include_provider_self = Boolean(form.include_provider_self);
 	}
 	if (includeSharedSubscriptionRouting) {
@@ -636,6 +657,9 @@ export default function Tokens({ embedded = false }) {
 	  !isOfficialToken && !isSharedToken,
 	  fullMode && !isOfficialToken && !isSharedToken,
 		!isOfficialToken && !isSharedToken && sharedSubscriptionsEnabled,
+	  /* Loaded snapshot: lets the price ceiling distinguish "cleared by the
+	     user" from "never present on read", so a blind save cannot wipe it. */
+	  tokenToEditForm(editingToken, rate),
 	);
 	if (!payload) return;
 	payload.name = String(editForm.name || '').trim();
@@ -1852,39 +1876,32 @@ function TokenControlFields({
               />
             </label>
           </div>
-          <div className='grid min-w-0 gap-4 md:grid-cols-2'>
-            <label className='min-w-0'>
-              <span className='mb-1.5 block text-sm font-medium text-page-label'>
-                {t('tokens.modelProviderFilter')}
-              </span>
-              <textarea
-                rows={4}
-                className='input max-w-full resize-y break-all font-mono text-xs'
-                value={form.subrouter_model_providers}
-                onChange={(event) =>
-                  onChange('subrouter_model_providers', event.target.value)
-                }
-                placeholder={'{"gpt-5":["provider-slug"]}'}
-              />
-            </label>
-            <label className='min-w-0'>
-              <span className='mb-1.5 block text-sm font-medium text-page-label'>
-                {t('tokens.modelPriceLimit')}
-              </span>
-              <textarea
-                rows={4}
-                className='input max-w-full resize-y break-all font-mono text-xs'
-                value={form.subrouter_model_price_limits}
-                onChange={(event) =>
-                  onChange('subrouter_model_price_limits', event.target.value)
-                }
-                placeholder={'{"gpt-5":{"input":1,"output":5}}'}
-              />
-            </label>
-          </div>
+          <label className='min-w-0'>
+            <span className='mb-1.5 block text-sm font-medium text-page-label'>
+              {t('tokens.modelProviderFilter')}
+            </span>
+            <textarea
+              rows={4}
+              className='input max-w-full resize-y break-all font-mono text-xs'
+              value={form.subrouter_model_providers}
+              onChange={(event) =>
+                onChange('subrouter_model_providers', event.target.value)
+              }
+              placeholder={'{"gpt-5":["provider-slug"]}'}
+            />
+          </label>
         </>
       )}
 
+      {/* The model whitelist and the per-model price ceiling are two halves of
+          the same decision: which models this key may call, and the most it may
+          pay for each of them. The ceiling used to sit inside the `fullMode`
+          block above, next to the provider scope — a grouping inherited from a
+          layout where all three shipped together. It does not belong there:
+          `subrouter_model_price_limits` is a plain token field, accepted on
+          ordinary keys regardless of site display mode, so hiding it made the
+          key configurable by model but not by price. Both now render under
+          `canLimitModels` (ordinary keys only) and are submitted together. */}
       {canLimitModels && (
         <div>
           <label className="block text-sm font-medium text-page-label mb-1.5">{t('tokens.modelLimits')}</label>
@@ -1930,6 +1947,23 @@ function TokenControlFields({
             )}
           </div>
         </div>
+      )}
+
+      {canLimitModels && (
+        <label className='min-w-0 block'>
+          <span className='mb-1.5 block text-sm font-medium text-page-label'>
+            {t('tokens.modelPriceLimit')}
+          </span>
+          <textarea
+            rows={4}
+            className='input max-w-full resize-y break-all font-mono text-xs'
+            value={form.subrouter_model_price_limits}
+            onChange={(event) =>
+              onChange('subrouter_model_price_limits', event.target.value)
+            }
+            placeholder={'{"gpt-5":{"input":1,"output":5}}'}
+          />
+        </label>
       )}
 
       <div className="min-w-0">
