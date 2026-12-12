@@ -1122,3 +1122,77 @@ ar / de / es / id / ko / pt-BR 的 `locales/*.json` 里有约 796 条值等于�
 - puppeteer 直连 `https://wetoken.lol` 会 `ERR_CONNECTION_CLOSED`（本机需代理）。
   线上核验的可靠做法：`npm run deploy` 后用 `cmp` 确认本地构建与线上入口字节一致，
   再本地起静态服务 + mock 真实 `site/info`。
+
+### 3.55 访问变慢：静态资源长缓存 + site/info 失败降级（2026-12-12 13:3x–14:0x）
+
+提交 `5e72bfa`（4 files, +151/−18），线上入口 `index-BNxRHCO3.js`。
+
+**先定性：不是代码变慢。** 上一提交 `7b690f7` 只动 `Tokens.jsx`（+65/−31），
+入口体积 530083 → 530093 字节，差 10 B。慢在网络链路。
+
+**实测证据（2026-12-12 13:30 前后）**
+- 边缘节点固定为 LAX：连续 5 次 `CF-RAY` 结尾全是 `-LAX`，RTT ~250 ms。
+- 丢包：ping `172.66.45.4` 10%，`www.cloudflare.com` 16%，上游
+  `ai.orbitlink.me` 100%；同期百度 16 ms **零丢包**（本机网络正常）。
+- `/api/dist/site/info` 连续 10 次：**3 次 20 s 超时**，成功者 1.6–20 s。
+- 资源：`index-*.js` 530 KB（br 后 172 KB）单次下载 8.3 s，最差 39 s；
+  CSS（br 后仅 18 KB）一次 90 s 超时。**体积不是瓶颈，重复校验才是。**
+- 关键：所有响应 `Cache-Control: public, max-age=0, must-revalidate`
+  （Vite 默认），回访用户每次重新校验全部资源。
+
+**由此暴露的真实功能故障（本轮最有价值的发现）**
+`site/info` 失败 → `site` 为 null → 受门控路由
+（`FullModeRoute` / `SharedSubscriptionsRoute` / `OfficialChannelsRoute`）
+读到 `site?.show_*` 为 `undefined` → **把已登录用户重定向回首页**。
+用户感受到的就是「突然掉登录」。且**过期缓存（>24h）也会走到这条路径**，
+因为 `readCachedSite()` 过期即返回 null。
+
+**改动**
+- `public/_headers`（新增）：
+  - `/assets/*` → `max-age=31536000, immutable`。前提是 Vite 产物带内容哈希，
+    实测 **173 个文件全部符合**（`verify-cache-effect` 断言）。
+  - `/fonts/*` 30 天；根级 `*.png|svg|webmanifest` 1 天；`/downloads/*` 7 天。
+  - **`index.html` 绝不可加规则**，否则部署到不了回访用户。
+- `functions/api/[[path]].js`：`outputHeaders.set("Cache-Control","no-store")`。
+  **必须写在函数里**：官方文档明确 `_headers` 不作用于 Pages Functions 响应，
+  写在 `_headers` 里会被静默忽略（第一版就踩了这个，已修）。
+- `src/context/SiteContext.jsx`：
+  - 新增 `readCachedSiteWithAge()` 返回 `{site, stale}`。**过期缓存仍可用于渲染**，
+    `stale` 只决定是否重拉——这一步直接修掉上面的「掉登录」。
+  - `cachedPayload` 与 `themeHint` 严格分离：theme hint 只有主题名，
+    不含各类开关，**不能**用它清 `loading`，否则路由用空值判断。
+  - 请求 `.catch` 不再把 `site` 置空，保留屏上数据。
+- `src/api.js`：`getSiteInfo` 增加**一次**重试（30% → ~9%），封顶两次。
+
+**`_headers` 的两个易错点（已在文件内注释，勿踩回）**
+1. 多条规则同时命中时，重复的 `Cache-Control` 会被**逗号拼接**
+   （`max-age=31536000, max-age=86400`），RFC 9111 下行为不确定。
+   而 `/*.png` 的 splat 是**贪婪**的，会命中 `/assets/maoqiao-ai-*.png`，
+   与 `/assets/*` 重叠。已用官方给出的 `! Cache-Control` 先分离再设定。
+2. 规则按文件顺序应用，`!` 只能移除**前面**规则加的 header。
+
+**验证（6 组 68 项全通过）**
+- `verify-perf-resilience` 10 项，含 **A/B 对照**：在改动前产物上跑同一脚本，
+  「过期缓存不跳首页」「发出重试」「重试后正常渲染」三项**确实失败**
+  （path=/ 与 calls=1）。证明断言测的是本次改动，不是既有行为。
+- `verify-cache-effect` 2 项：173 个 assets 全部内容哈希；冷/热访问均为
+  31 个资源请求（当前零缓存的现状，部署后才改变）。
+- `verify-fixes` 21 / `verify-model-limits` 19 / `verify-ceiling-save` 8 /
+  `verify-ceiling-scope` 8：无回归。
+
+**线上复核（部署后）**
+```
+/assets/index-BNxRHCO3.js   Cache-Control: public, max-age=31536000, immutable ✓
+/assets/index-v7OuNe2F.css  Cache-Control: public, max-age=31536000, immutable ✓
+/                (HTML)     Cache-Control: public, max-age=0, must-revalidate ✓
+/api/dist/site/info         Cache-Control: no-store ✓
+```
+部署日志含 `✨ Uploading _headers`，说明该文件被 Pages 识别。
+
+**已知边界（不要误判为没修好）**
+- **边缘固定 LAX 无法由前端改变**。根治需 Cloudflare 侧开 Argo Smart Routing
+  或更换接入方式，属账号权限操作。
+- 缓存只让**回访**用户跳过资源下载；**首次**访问仍要走这条链路。
+  curl 每次都是冷启动，测不出缓存收益，必须在浏览器里看第二次访问。
+- 未改 i18n 同步加载（主包内 zh+en 约 220 KB）。改异步有首屏语言闪烁风险，
+  收益不确定，留待单独评估。
