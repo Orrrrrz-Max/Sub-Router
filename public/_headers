@@ -1,0 +1,76 @@
+# Cloudflare Pages response headers for wetoken.lol
+#
+# Why this file exists
+# --------------------
+# Before it, every response carried Vite's default
+#
+#     Cache-Control: public, max-age=0, must-revalidate
+#
+# so a returning visitor revalidated all ~485 KB of JS and ~18 KB of CSS over
+# the wire. On the route Cloudflare pins this site to from CN (LAX, ~250 ms
+# RTT, 10-16 % packet loss measured), a run of revalidations took 8-90 s and
+# 3 in 10 requests failed outright. Nothing in the bundle had changed; the
+# browser was simply not allowed to trust its copy.
+#
+# The rule below is safe because Vite fingerprints every emitted asset
+# (`index-BNxRHCO3.js`): a source change produces a new filename, so an
+# `immutable` copy stored under the old name can never go stale. The HTML
+# entry point is NOT fingerprinted and is deliberately left out.
+#
+# Two Cloudflare Pages behaviours these rules must respect (both documented at
+# developers.cloudflare.com/pages/configuration/headers/):
+#
+#   1. A request matching several rules inherits ALL of them, and a repeated
+#      `Cache-Control` is joined with a comma — `max-age=604800, max-age=0` is
+#      a conflict that caches resolve unpredictably. So the patterns below are
+#      kept mutually exclusive: none of the narrower rules can also match
+#      /assets/*. If you add a rule that overlaps /assets/*, detach the header
+#      first (`! Cache-Control`), as the docs prescribe.
+#
+#   2. `_headers` does NOT apply to responses produced by Pages Functions.
+#      /api/* is served by functions/api/[[path]].js, so a rule for it here
+#      would be silently ignored — the proxy sets its own no-store instead.
+#      Do not add an /api/* block here expecting it to work.
+#
+# Do not add `/` or `/*.html`. The entry point must keep revalidating or a
+# deploy would never reach a returning visitor.
+
+# ---- Fingerprinted build output: cache forever ------------------------------
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# ---- Fonts: stable names, content effectively frozen -------------------------
+/fonts/*
+  Cache-Control: public, max-age=2592000
+
+# ---- Images and icons at the root: stable names, replaceable ----------------
+# One day, so a logo swap propagates without a hard refresh, while repeat
+# navigations inside a session never refetch them.
+#
+# Root-scoped only. `/*.png` would ALSO match /assets/maoqiu-ai-C-5AcUJY.png
+# (the splat is greedy and crosses into subdirectories), and that file is
+# already covered by the immutable rule above — two matching rules join their
+# Cache-Control values into `max-age=31536000, max-age=86400`, which caches
+# resolve unpredictably. The detach below is the documented way to resolve it:
+# strip the blanket header, then set the one that should win.
+/*.png
+  Cache-Control: public, max-age=86400
+/*.svg
+  Cache-Control: public, max-age=86400
+/*.webmanifest
+  Cache-Control: public, max-age=86400
+
+# Re-assert immutable for fingerprinted images under /assets/. This block is
+# narrower than `/*.png` and comes after it, so it wins for those paths only.
+/assets/*.png
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*.svg
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# ---- Desktop client downloads: large, versioned by filename ------------------
+# Multi-megabyte installers, otherwise re-downloaded on every visit to
+# /download.
+/downloads/*
+  Cache-Control: public, max-age=604800

@@ -327,14 +327,28 @@ export const getSiteInfo = () => {
     });
   }
   if (!siteInfoPromise) {
-    siteInfoPromise = api
-      .get("/api/dist/site/info", {
-        timeout: 8000,
-        skipErrorHandler: true,
-      })
-      .finally(() => {
-        siteInfoPromise = undefined;
-      });
+    /* One retry, deliberately. Measured against the live site from CN, a
+       single attempt at /api/dist/site/info failed outright (20 s timeout, no
+       response) in 3 of 10 samples — the LAX edge drops this route often
+       enough that a lone attempt is a coin flip on a bad minute. A second
+       attempt turns ~30 % into ~9 %. No third: past two tries the visitor has
+       either got a cached payload to render with or is on a link where more
+       attempts will not help. The retry stays inside the cached-payload path,
+       so it costs latency only for first-time visitors. */
+    const fetchSiteInfo = (attempt) =>
+      api
+        .get("/api/dist/site/info", {
+          timeout: 8000,
+          skipErrorHandler: true,
+        })
+        .catch((err) => {
+          if (attempt >= 2) throw err;
+          return fetchSiteInfo(attempt + 1);
+        });
+
+    siteInfoPromise = fetchSiteInfo(1).finally(() => {
+      siteInfoPromise = undefined;
+    });
   }
   return siteInfoPromise;
 };

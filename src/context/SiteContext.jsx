@@ -11,19 +11,35 @@ const SITE_CACHE_TTL = 24 * 60 * 60 * 1000;
    loads and a visible flash. One string, kept forever. */
 const THEME_HINT_KEY = "dist-theme-name";
 
-function readCachedSite() {
+/* Returns { site, stale } or null.
+ *
+ * `stale` marks a payload older than SITE_CACHE_TTL. Callers treat it
+ * differently: a stale payload is good enough to paint with (the flags it
+ * carries change on the order of a deployment, not a page view) but the
+ * refresh still runs. The distinction exists because of the network this site
+ * is served on: requests to the LAX edge from CN failed outright in roughly
+ * one sample in three, and when the payload was rejected the gated routes
+ * (`FullModeRoute`, `SharedSubscriptionsRoute`) had no site to test against
+ * and redirected a signed-in user to the home page — the user reads that as
+ * being logged out. A day-old answer beats a wrong redirect.
+ */
+function readCachedSiteWithAge() {
   if (typeof window === "undefined") return null;
   try {
     const cached = JSON.parse(localStorage.getItem(SITE_CACHE_KEY) || "null");
     if (!cached?.site || typeof cached.cachedAt !== "number") return null;
-    if (Date.now() - cached.cachedAt > SITE_CACHE_TTL) return null;
     // Country is request-specific; do not trust a value cached by another network.
     const site = { ...cached.site };
     delete site.client_country;
-    return site;
+    return { site, stale: Date.now() - cached.cachedAt > SITE_CACHE_TTL };
   } catch (e) {
     return null;
   }
+}
+
+function readCachedSite() {
+  const cached = readCachedSiteWithAge();
+  return cached && !cached.stale ? cached.site : null;
 }
 
 /* When the full payload is stale, the theme name alone is still true — themes
@@ -133,12 +149,23 @@ function applySiteDocumentMeta(site) {
 }
 
 export function SiteProvider({ children }) {
-  const [initialSite] = useState(() => readCachedSite() || readThemeHint());
+  /* Seed with the freshest thing we have, including an expired payload. The
+     expiry only governs whether we re-fetch, not whether the flags are usable:
+     a visitor returning after a day would otherwise get a null `site` while
+     the request is in flight (or if it never lands), and `site?.show_*` checks
+     read undefined → the route guards treat the visitor as unauthorised.
+
+     `cachedPayload` is a real payload (possibly expired) and is enough to
+     render. `themeHint` is only a theme name: it fixes the layout early but
+     says nothing about the flags, so it must NOT clear `loading` — that is
+     what the two variables keep separate here. */
+  const [cachedPayload] = useState(() => {
+    const cached = readCachedSiteWithAge();
+    return cached ? cached.site : null;
+  });
+  const [initialSite] = useState(() => cachedPayload || readThemeHint());
   const [site, setSite] = useState(initialSite);
-  /* A theme hint is not a payload: settings like top-up flags are still
-     unknown, so `loading` stays true and the gates in App.jsx keep waiting —
-     only the layout choice is resolved early. */
-  const [loading, setLoading] = useState(() => !readCachedSite());
+  const [loading, setLoading] = useState(() => !cachedPayload);
   const [siteResolved, setSiteResolved] = useState(false);
 
   useEffect(() => {
@@ -191,7 +218,14 @@ export function SiteProvider({ children }) {
             applySiteDocumentMeta(res.data.data);
           }
         })
-        .catch(() => {})
+        .catch(() => {
+          /* The request failed — timeout, reset, or the edge dropping the
+             connection, all of which are common on this route. Keep whatever
+             payload we already have on screen rather than flipping `site` to
+             null, which would make every `site?.show_*` test read undefined
+             and bounce gated routes home. If there was no cache at all, the
+             starter theme is still a coherent site; the next load retries. */
+        })
         .finally(() => {
           setLoading(false);
           setSiteResolved(true);
