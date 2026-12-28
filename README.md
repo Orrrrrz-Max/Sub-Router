@@ -95,19 +95,7 @@ The template automatically fetches site configuration from the backend API:
 - **Pricing**: `GET /api/dist/site/pricing` — per-model pricing
 - **Packages**: `GET /api/dist/site/packages` — subscription packages
 
-## Developer Center (`/development`)
-
-`/development` (with `/distributor/development` redirecting to it) is the distributor-side
-developer console. It shows the resolved API origins, runs same-origin connectivity checks
-against `/api/dist/site/info|models|packages`, and lists 13 request/response examples plus
-the full site API catalog (73 endpoints) and owner management catalog (68 endpoints) with a
-shared search box. Deployment proxy templates for Vite, Vercel and Nginx — and the SaaS
-activation notes — are generated from `src/constants/developmentCenter.js`.
-
-The page only calls same-origin relative paths: the backend does not send CORS headers on
-`GET` responses that carry an `Origin`, so cross-origin probing from the browser fails.
-
-### API proxy functions
+## API proxy functions
 
 `functions/api/[[path]].js` and `functions/v1/[[path]].js` keep browser requests
 same-origin and tell the backend which site is being served:

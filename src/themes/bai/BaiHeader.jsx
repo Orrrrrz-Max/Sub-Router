@@ -9,7 +9,7 @@ import { isSiteNavActive } from '../../utils/navigation';
 /* Groups are built from routes that actually exist, so no menu item dead-ends. */
 const GROUP_ROUTES = [
   { key: 'services', routes: ['/pricing', '/packages', '/apps'] },
-  { key: 'developers', routes: ['/docs', '/development', '/dashboard', '/marketplace'] },
+  { key: 'developers', routes: ['/docs', '/dashboard', '/marketplace'] },
 ];
 
 export default function BaiHeader({ navItems = [], site, siteName = 'B.AI', user }) {

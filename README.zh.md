@@ -14,7 +14,6 @@ SubRouter 分销商的开源前端模板。基于 React、Vite、Tailwind CSS �
 - 套餐订阅
 - 完全响应式
 - OpenAI 兼容 API 端点展示
-- **二次开发中心** — `/development` 页面集中提供接口 Origin、连通检测、请求/响应示例、完整接口目录、部署代理配置与 SaaS 激活说明
 
 ## 快速开始
 
@@ -95,28 +94,6 @@ npx wrangler pages deploy dist --project-name wetoken-my --branch main
 3. **中国大陆访问会被后端拦截**（`dist_site_mainland_china_access_block_enabled: true`），
    这是后端配置，与本前端无关。需要放行请在后台关闭该开关。
 > 字体：`public/fonts/dm-sans-*.woff2`、`public/fonts/instrument-serif-400.woff2`（均为 OFL 授权，可商用）。
-
-### 二次开发中心（`/development`）
-
-`/development` 是一级路由（`/distributor/development` 会重定向到这里），入口在页头导航
-（`bai` 主题在「开发者」下拉内）、页脚「资源」列以及 `/docs` 页头按钮。页面内容全部来自
-`src/constants/developmentCenter.js`（数据与纯函数）与 `src/i18n/development*.js`（中英翻译），
-修改接口目录或示例时只需改这一处：
-
-| 区块 | 内容 |
-|------|------|
-| 接入地址 `#integration` | 分站 API Origin、站长管理 Origin、代理 Host，均由 `resolveOrigins(site)` 推导，可复制 |
-| 连通检测 `#diagnostics` | 浏览器同源请求 `/api/dist/site/info`、`/api/dist/site/models`、`/api/dist/site/packages`，显示 HTTP 状态、耗时与错误信息 |
-| 请求与响应 `#api-examples` | 13 个真实调用示例（cURL / JavaScript），搜索框同时过滤示例与下方接口目录 |
-| 鉴权方式 `#api-auth` | 公开 / 分站用户 / 站长管理 / SaaS 内部四类接口的鉴权速查 |
-| 接口目录 `#api-catalog` | 分站公开与用户 API（73 条）、站长管理 API（68 条），含 410 已停用标记与 `success` 约定说明 |
-| 部署代理 `#deployment` | Vite、Vercel、Nginx 三份同源代理模板（真实 Origin 已代入）与常用命令 |
-| SaaS 激活 `#saas-token` | 只读说明与主站开发中心外链（分站页面不会请求或展示激活密钥） |
-
-连通检测只使用同源相对路径（`fetch('/api/dist/...')`），不直接跨域请求分站子域名：
-后端带 Origin 的 GET 响应不回 `Access-Control-Allow-Origin`，跨域探测在浏览器里必然失败。
-部署模板中 `https://site.example` / `https://main.example` 会由 `applyOrigins()` 替换为当前推导出的
-真实 Origin；`VITE_DIST_ORIGIN`、`VITE_MANAGEMENT_ORIGIN`、`VITE_SUBDOMAIN_SUFFIX` 可在构建时覆盖。
 
 ### 工作原理
 

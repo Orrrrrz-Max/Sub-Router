@@ -9,7 +9,6 @@ export function getSiteNavItems({ t, site }) {
     { to: "/", label: t("nav.home"), auth: false },
     { to: "/pricing", label: t("nav.pricing"), auth: false },
     { to: "/docs", label: t("nav.docs"), auth: false },
-    { to: "/development", label: t("nav.development"), auth: false },
     ...(fullMode
       ? [{ to: "/marketplace", label: t("nav.marketplace"), auth: false }]
       : []),
