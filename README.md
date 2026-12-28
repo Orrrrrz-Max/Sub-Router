@@ -21,7 +21,7 @@ A beautiful, open-source frontend template for SubRouter distributors. Built wit
 # Install dependencies
 npm install
 
-# Development server (port 3001, proxies /api to localhost:3000)
+# Development server (port 3001, proxies /api and /v1 to localhost:3000)
 npm run dev
 
 # Production build
@@ -94,6 +94,34 @@ The template automatically fetches site configuration from the backend API:
 - **Models**: `GET /api/dist/site/models` — available AI models
 - **Pricing**: `GET /api/dist/site/pricing` — per-model pricing
 - **Packages**: `GET /api/dist/site/packages` — subscription packages
+
+## Developer Center (`/development`)
+
+`/development` (with `/distributor/development` redirecting to it) is the distributor-side
+developer console. It shows the resolved API origins, runs same-origin connectivity checks
+against `/api/dist/site/info|models|packages`, and lists 13 request/response examples plus
+the full site API catalog (73 endpoints) and owner management catalog (68 endpoints) with a
+shared search box. Deployment proxy templates for Vite, Vercel and Nginx — and the SaaS
+activation notes — are generated from `src/constants/developmentCenter.js`.
+
+The page only calls same-origin relative paths: the backend does not send CORS headers on
+`GET` responses that carry an `Origin`, so cross-origin probing from the browser fails.
+
+### API proxy functions
+
+`functions/api/[[path]].js` and `functions/v1/[[path]].js` keep browser requests
+same-origin and tell the backend which site is being served:
+
+- `/api/dist/*` → distributor upstream with `X-Forwarded-Host: <distributor host>`;
+  every other `/api/*` → API upstream with `X-Forwarded-Host: <main site host>`.
+  A single upstream answers 403 for one of the two families.
+- `/v1/*` → API upstream with the main site host (it is an API-key surface, never the
+  distributor subdomain).
+- Geo headers (`cf-ipcountry`, `cf-connecting-ip`, ...) are stripped, responses carry
+  `Cache-Control: no-store` (Pages Functions ignore `_headers`), and `location` on 302
+  responses is rewritten back to the visitor's origin.
+- Upstreams and hosts can be overridden with Pages environment variables
+  (`DIST_UPSTREAM`, `API_UPSTREAM`, `DIST_SITE_HOST`, `MAIN_SITE_HOST`, `V1_UPSTREAM`).
 
 ## Customization
 

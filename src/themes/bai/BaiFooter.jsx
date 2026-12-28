@@ -24,6 +24,7 @@ export default function BaiFooter({ navItems = [], site, siteName = 'B.AI' }) {
   })).filter((col) => col.items.length);
 
   const docs = navItems.find((n) => n.to === '/docs');
+  const development = navItems.find((n) => n.to === '/development');
 
   return (
     <footer className="bai-footer">
@@ -51,6 +52,11 @@ export default function BaiFooter({ navItems = [], site, siteName = 'B.AI' }) {
             {docs && (
               <Link to={docs.to} className="bai-footer__link">
                 {docs.label}
+              </Link>
+            )}
+            {development && (
+              <Link to={development.to} className="bai-footer__link">
+                {development.label}
               </Link>
             )}
             <Link to="/user-agreement" className="bai-footer__link">

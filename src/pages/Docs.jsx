@@ -538,6 +538,11 @@ while (true) {
                 {t('docs.viewModels')}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
+              <Link to="/development" className="docs-secondary-action inline-flex items-center gap-2 rounded-lg border border-page-divider bg-page-surface px-4 py-2.5 text-sm font-semibold text-page transition-colors hover:bg-page-surface-hover">
+                <Code2 className="h-4 w-4" aria-hidden="true" />
+                {t('nav.development')}
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
           </div>
 

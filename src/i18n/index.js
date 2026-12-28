@@ -19,6 +19,7 @@ import affiliateTranslations from "./affiliateTranslations";
 import apiDocsTranslations from "./apiDocsTranslations";
 import nodeStatusTranslations from "./nodeStatusTranslations";
 import baiThemeTranslations from "./baiThemeTranslations";
+import developmentTranslations from "./developmentTranslations";
 import {
   APP_LANGUAGE_CODES,
   DIST_SITE_LANGUAGE_STORAGE_KEY,
@@ -80,6 +81,9 @@ const localeBackend = {
           ...(baiThemeTranslations[normalizedLanguage] ||
             baiThemeTranslations.en ||
             {}),
+          ...(developmentTranslations[normalizedLanguage] ||
+            developmentTranslations.en ||
+            {}),
         }),
       )
       .catch((error) => callback(error, false));
@@ -113,6 +117,7 @@ i18n
           ...(apiDocsTranslations.zh || {}),
           ...(nodeStatusTranslations.zh || {}),
           ...(baiThemeTranslations.zh || baiThemeTranslations.en || {}),
+          ...(developmentTranslations.zh || developmentTranslations.en || {}),
         },
       },
       en: {
@@ -134,6 +139,7 @@ i18n
           ...(apiDocsTranslations.en || {}),
           ...(nodeStatusTranslations.en || {}),
           ...(baiThemeTranslations.en || {}),
+          ...(developmentTranslations.en || {}),
         },
       },
     },
